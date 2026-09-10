@@ -1,0 +1,96 @@
+rules_version = '2';
+
+/**
+ * Who can read and write what.
+ *
+ * This file is the security boundary, not the app code — anyone can call the
+ * Firestore API directly with their login, so a check that only exists in the
+ * React app is not a check at all. Paste these rules into the Firebase console
+ * (Firestore Database -> Rules) and publish them.
+ *
+ * The shape of it:
+ *   - You must be signed in to see anything. The household's bills are not public.
+ *   - Admins may write everything.
+ *   - A room may read everything (they are splitting these bills together, so
+ *     they are entitled to check the workings) but may only write one thing:
+ *     a payment claim about their own room, which an admin then confirms.
+ *   - Nobody can grant themselves a role or change which room they speak for.
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function profile() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data;
+    }
+
+    function profileExists() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function isAdmin() {
+      return signedIn() && profileExists() && profile().role == 'admin';
+    }
+
+    /** The room this login speaks for, or null. */
+    function myRoomId() {
+      return profileExists() ? profile().get('roomId', null) : null;
+    }
+
+    /** No admin exists yet, so the household has not been claimed. */
+    function noAdminYet() {
+      return !exists(/databases/$(database)/documents/meta/settings);
+    }
+
+    match /users/{uid} {
+      allow read: if signedIn();
+
+      allow create: if signedIn()
+                    && request.auth.uid == uid
+                    && request.resource.data.uid == uid
+                    && (
+                         (request.resource.data.role == 'room' && !('roomId' in request.resource.data))
+                         || (noAdminYet() && request.resource.data.role == 'admin')
+                       );
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /meta/{document} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (signedIn() && noAdminYet());
+    }
+
+    match /rooms/{roomId} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (signedIn() && noAdminYet());
+    }
+
+    match /periods/{periodId} {
+      allow read: if signedIn();
+      allow write: if isAdmin() || (signedIn() && noAdminYet());
+    }
+
+    match /payments/{paymentId} {
+      allow read: if signedIn();
+
+      allow create: if isAdmin() || (
+        signedIn()
+        && request.resource.data.roomId == myRoomId()
+        && request.resource.data.status == 'claimed'
+        && request.resource.data.recordedBy == request.auth.uid
+        && request.resource.data.amountCents is number
+        && request.resource.data.amountCents > 0
+      );
+
+      allow update, delete: if isAdmin();
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

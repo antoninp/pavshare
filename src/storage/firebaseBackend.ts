@@ -17,7 +17,6 @@ import {
   deleteDoc,
   doc,
   getDoc,
-  getDocs,
   getFirestore,
   onSnapshot,
   setDoc,
@@ -86,8 +85,8 @@ export class FirebaseBackend implements Backend {
   async register(email: string, password: string, displayName: string): Promise<void> {
     const credential = await createUserWithEmailAndPassword(this.auth, email.trim(), password);
     if (displayName) await updateProfile(credential.user, { displayName });
-    const existing = await getDocs(collection(this.db, 'users'));
-    const isFirst = existing.empty;
+    const claimed = await getDoc(doc(this.db, SETTINGS_DOC));
+    const isFirst = !claimed.exists();
     const profile: UserProfile = {
       uid: credential.user.uid,
       email: credential.user.email ?? email.trim(),
