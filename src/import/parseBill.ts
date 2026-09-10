@@ -1,0 +1,260 @@
+/** Turning the text of a bill into draft charges. */
+
+import { parseAmount } from '../domain/money';
+import { daysBetween } from '../domain/calc';
+
+export type Supplier = 'mercury' | 'water-statement' | 'unknown';
+
+export interface ParsedCharge {
+  label: string;
+  amountCents: number;
+  coversFrom?: string;
+  coversTo?: string;
+  daysCovered?: number;
+  quantity?: number;
+  unit?: string;
+  unitRateCents?: number;
+  suggestSharedWithB: boolean;
+  confidence: 'high' | 'low';
+}
+
+export interface ParsedBill {
+  supplier: Supplier;
+  supplierName: string;
+  reference?: string;
+  issueDate?: string;
+  dueDate?: string;
+  charges: ParsedCharge[];
+  statedTotalCents?: number;
+  notes: string[];
+}
+
+const MONTHS: Record<string, number> = {
+  jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6,
+  jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12,
+};
+
+export function parseLongDate(input: string): string | undefined {
+  const match = /(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})/.exec(input);
+  if (!match) return undefined;
+  const month = MONTHS[match[2]!.slice(0, 3).toLowerCase()];
+  if (!month) return undefined;
+  return iso(Number(match[3]), month, Number(match[1]));
+}
+
+export function parseSlashDate(input: string): string | undefined {
+  const match = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(input);
+  if (!match) return undefined;
+  const year = Number(match[3]!.length === 2 ? `20${match[3]}` : match[3]);
+  const month = Number(match[2]);
+  const day = Number(match[1]);
+  if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
+  return iso(year, month, day);
+}
+
+function iso(year: number, month: number, day: number): string {
+  return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function span(from?: string, to?: string): Pick<ParsedCharge, 'coversFrom' | 'coversTo' | 'daysCovered'> {
+  if (!from || !to) return {};
+  const days = daysBetween(from, to);
+  return days > 0 ? { coversFrom: from, coversTo: to, daysCovered: days } : {};
+}
+
+export function parseBill(text: string): ParsedBill {
+  const normalised = text.replace(/ /g, ' ');
+  if (/mercury/i.test(normalised)) return parseMercury(normalised);
+  if (/wastewater|tenancy\s+invoice|property\s+services/i.test(normalised)) {
+    return parseWaterStatement(normalised);
+  }
+  return parseUnknown(normalised);
+}
+
+function parseMercury(text: string): ParsedBill {
+  const notes: string[] = [];
+  const charges: ParsedCharge[] = [];
+
+  const electricity =
+    money(/ELECTRICITY\s+TOTAL\s+\$?([\d,]+\.\d{2})/i, text) ??
+    money(/^\s*Electricity\s+\$([\d,]+\.\d{2})/im, text);
+  const broadband =
+    money(/BROADBAND\s+TOTAL\s+\$?([\d,]+\.\d{2})/i, text) ??
+    money(/^\s*Broadband\s+\$([\d,]+\.\d{2})/im, text);
+  const other =
+    money(/OTHER\s+CHARGES\s+AND\s+CREDITS\s+TOTAL\s+\$?([\d,]+\.\d{2})/i, text) ??
+    money(/Other\s+Charges\s+and\s+Credits\s+\$([\d,]+\.\d{2})/i, text);
+
+  const elecPeriod = /Billing\s+period\s+(\d{1,2}\s+\w+\s+\d{4})\s*[-–]\s*(\d{1,2}\s+\w+\s+\d{4})/i.exec(text);
+  const bbPeriod = /(?:Fibre\w*|Broadband)\s+(\d{1,2}\s+\w+\s+\d{4})\s*[-–]\s*(\d{1,2}\s+\w+\s+\d{4})/i.exec(text);
+
+  if (electricity != null) {
+    charges.push({
+      label: 'Electricity',
+      amountCents: electricity,
+      ...span(parseLongDate(elecPeriod?.[1] ?? ''), parseLongDate(elecPeriod?.[2] ?? '')),
+      suggestSharedWithB: false,
+      confidence: 'high',
+    });
+  } else {
+    notes.push('No electricity total found — check the bill and add it by hand.');
+  }
+
+  if (broadband != null) {
+    charges.push({
+      label: 'Broadband',
+      amountCents: broadband,
+      ...span(parseLongDate(bbPeriod?.[1] ?? ''), parseLongDate(bbPeriod?.[2] ?? '')),
+      suggestSharedWithB: true,
+      confidence: 'high',
+    });
+  }
+
+  if (other != null && other !== 0) {
+    const router = /router/i.test(text);
+    charges.push({
+      label: router ? 'Router instalment' : 'Other charges and credits',
+      amountCents: other,
+      suggestSharedWithB: true,
+      confidence: 'high',
+    });
+  }
+
+  const statedTotalCents =
+    money(/Amount\s+due\s+by[^$]*\$([\d,]+\.\d{2})/i, text) ??
+    money(/Amount\s+due\s+\$([\d,]+\.\d{2})/i, text) ??
+    money(/Current\s+bill\s+\$([\d,]+\.\d{2})/i, text);
+
+  const sum = charges.reduce((a, c) => a + c.amountCents, 0);
+  if (statedTotalCents != null && sum !== statedTotalCents) {
+    notes.push(
+      `The lines add up to ${fmt(sum)} but the invoice says ${fmt(statedTotalCents)}. ` +
+        'There may be an opening balance or a credit that is not part of this month.',
+    );
+  }
+
+  return {
+    supplier: 'mercury',
+    supplierName: 'Mercury NZ',
+    reference: first(/Tax\s+Invoice\s+(\d{6,})/i, text),
+    issueDate: parseLongDate(first(/Tax\s+Invoice\s+Date\s+(\d{1,2}\s+\w+\s+\d{4})/i, text) ?? ''),
+    dueDate:
+      parseLongDate(first(/bill\s+due\s+(\d{1,2}\s+\w+\s+\d{4})/i, text) ?? '') ??
+      parseLongDate(first(/Amount\s+due\s+by\s+(\d{1,2}\s+\w+\s+\d{4})/i, text) ?? ''),
+    charges,
+    statedTotalCents,
+    notes,
+  };
+}
+
+function parseWaterStatement(text: string): ParsedBill {
+  const notes: string[] = [];
+  const charges: ParsedCharge[] = [];
+
+  const linePattern =
+    /(Wastewater|Water)\s+for\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(\s*([\d.]+)\s*(kL|m3|L)?\s*at\s*\$([\d.]+)\s*\/\s*(?:kL|m3|L)\s*\)\s*[-–]?\s*\$([\d,]+\.\d{2})/gi;
+
+  for (const match of text.matchAll(linePattern)) {
+    charges.push({
+      label: /wastewater/i.test(match[1]!) ? 'Wastewater' : 'Water',
+      amountCents: parseAmount(match[7]!),
+      ...span(parseSlashDate(match[2]!), parseSlashDate(match[3]!)),
+      quantity: Number(match[4]),
+      unit: match[5] ?? 'kL',
+      unitRateCents: Math.round(Number(match[6]) * 100),
+      suggestSharedWithB: true,
+      confidence: 'high',
+    });
+  }
+
+  const deduped = dedupe(charges);
+  charges.length = 0;
+  charges.push(...deduped);
+
+  const statedTotalCents =
+    money(/Total\s+Outstanding:?\s*\$([\d,]+\.\d{2})/i, text) ??
+    money(/Amount\s+Due:?\s*\$([\d,]+\.\d{2})/i, text);
+
+  if (charges.length === 0 && statedTotalCents != null) {
+    charges.push({
+      label: 'Water and wastewater',
+      amountCents: statedTotalCents,
+      suggestSharedWithB: true,
+      confidence: 'low',
+    });
+    notes.push(
+      'Could not read the separate water and wastewater lines, so this is the invoice total as a single charge. Split it in two if you want the detail.',
+    );
+  }
+
+  const sum = charges.reduce((a, c) => a + c.amountCents, 0);
+  if (statedTotalCents != null && charges.length > 1 && sum !== statedTotalCents) {
+    notes.push(`The lines add up to ${fmt(sum)} but the invoice total is ${fmt(statedTotalCents)}.`);
+  }
+
+  return {
+    supplier: 'water-statement',
+    supplierName: readWaterStatementName(text),
+    reference: first(/Tax\s+Invoice\s+#:?\s*(\d+)/i, text) ?? first(/Invoice\s+#\s*(\d{4,})/i, text),
+    issueDate: parseSlashDate(first(/Issued\s+On:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i, text) ?? ''),
+    dueDate:
+      parseSlashDate(first(/Due\s+By:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i, text) ?? '') ??
+      parseSlashDate(first(/Due\s+Date:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i, text) ?? ''),
+    charges,
+    statedTotalCents,
+    notes,
+  };
+}
+
+function parseUnknown(text: string): ParsedBill {
+  const amounts = [...text.matchAll(/\$\s?([\d,]+\.\d{2})/g)]
+    .map((m) => parseAmount(m[1]!))
+    .filter((cents) => cents > 0);
+
+  const unique = [...new Set(amounts)].sort((a, b) => b - a).slice(0, 8);
+
+  return {
+    supplier: 'unknown',
+    supplierName: 'Unrecognised bill',
+    charges: unique.map((amountCents) => ({
+      label: 'Charge',
+      amountCents,
+      suggestSharedWithB: false,
+      confidence: 'low' as const,
+    })),
+    notes: [
+      unique.length
+        ? 'This supplier is not recognised, so these are just the amounts found on the page. Keep the ones that are real charges, name them, and delete the rest.'
+        : 'No amounts could be read from this file. Add the charges by hand.',
+    ],
+  };
+}
+
+function readWaterStatementName(text: string): string {
+  const line = /^([^\n]*Property\s+Services[^\n]*)$/im.exec(text)?.[1];
+  if (!line) return 'Water statement';
+  return line.split(/\s+ABN\b|\s+Generated\s+on\b|\s{2,}/i)[0]!.trim() || 'Water statement';
+}
+
+function dedupe(charges: ParsedCharge[]): ParsedCharge[] {
+  const seen = new Set<string>();
+  return charges.filter((c) => {
+    const key = `${c.label}|${c.amountCents}|${c.coversFrom ?? ''}|${c.coversTo ?? ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+function first(pattern: RegExp, text: string): string | undefined {
+  return pattern.exec(text)?.[1];
+}
+
+function money(pattern: RegExp, text: string): number | undefined {
+  const raw = first(pattern, text);
+  return raw == null ? undefined : parseAmount(raw);
+}
+
+function fmt(cents: number): string {
+  return `$${(cents / 100).toFixed(2)}`;
+}

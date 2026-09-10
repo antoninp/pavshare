@@ -1,0 +1,9 @@
+{
+  "_comment": "Paste your Firebase web app config here to turn on the shared database. See README section 'Set up the free database'. Leaving it blank keeps the app in browser-only demo mode. These values are not secrets - access is controlled by firestore.rules.",
+  "apiKey": "",
+  "authDomain": "",
+  "projectId": "",
+  "appId": "",
+  "storageBucket": "",
+  "messagingSenderId": ""
+}

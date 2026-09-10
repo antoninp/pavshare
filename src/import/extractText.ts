@@ -1,0 +1,104 @@
+/** Getting text out of a bill, entirely in the browser. */
+
+export type ExtractSource = 'pdf' | 'image';
+
+export interface ExtractedText {
+  text: string;
+  source: ExtractSource;
+  pages: number;
+}
+
+export function isPdf(file: File): boolean {
+  return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
+}
+
+export function isImage(file: File): boolean {
+  return file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|heic)$/i.test(file.name);
+}
+
+export async function extractText(
+  file: File,
+  onProgress?: (message: string, ratio?: number) => void,
+): Promise<ExtractedText> {
+  if (isPdf(file)) return extractFromPdf(file, onProgress);
+  if (isImage(file)) return extractFromImage(file, onProgress);
+  throw new Error(`${file.name} is not a PDF or an image.`);
+}
+
+async function extractFromPdf(
+  file: File,
+  onProgress?: (message: string, ratio?: number) => void,
+): Promise<ExtractedText> {
+  onProgress?.('Reading the PDF…');
+  const pdfjs = await import('pdfjs-dist');
+  const workerUrl = (await import('pdfjs-dist/build/pdf.worker.mjs?url')).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+
+  const buffer = await file.arrayBuffer();
+  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+
+  const pages: string[] = [];
+  for (let i = 1; i <= doc.numPages; i++) {
+    onProgress?.(`Reading page ${i} of ${doc.numPages}…`, i / doc.numPages);
+    const page = await doc.getPage(i);
+    const content = await page.getTextContent();
+    pages.push(itemsToLines(content.items as TextItemLike[]));
+  }
+  await doc.destroy();
+
+  return { text: pages.join('\n'), source: 'pdf', pages: doc.numPages };
+}
+
+interface TextItemLike {
+  str?: string;
+  transform?: number[];
+  hasEOL?: boolean;
+}
+
+function itemsToLines(items: TextItemLike[]): string {
+  const lines: string[] = [];
+  let currentY: number | null = null;
+  let current = '';
+
+  for (const item of items) {
+    const str = item.str ?? '';
+    const y = item.transform?.[5];
+    if (y == null) {
+      current += str;
+      continue;
+    }
+    if (currentY !== null && Math.abs(y - currentY) > 3) {
+      lines.push(current.trim());
+      current = '';
+    }
+    currentY = y;
+    current += str + (item.hasEOL ? '' : ' ');
+  }
+  if (current.trim()) lines.push(current.trim());
+  return lines.join('\n');
+}
+
+async function extractFromImage(
+  file: File,
+  onProgress?: (message: string, ratio?: number) => void,
+): Promise<ExtractedText> {
+  onProgress?.('Starting text recognition…');
+  let Tesseract: typeof import('tesseract.js');
+  try {
+    Tesseract = await import('tesseract.js');
+  } catch {
+    throw new Error(
+      'Could not load the text recogniser for screenshots. Import the PDF instead, or type the amounts in by hand.',
+    );
+  }
+
+  const result = await Tesseract.recognize(file, 'eng', {
+    logger: (m: { status?: string; progress?: number }) => {
+      if (m.status === 'recognizing text') {
+        onProgress?.('Reading the screenshot…', m.progress ?? 0);
+      }
+    },
+  });
+
+  return { text: result.data.text ?? '', source: 'image', pages: 1 };
+}
