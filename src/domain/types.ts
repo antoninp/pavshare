@@ -1,0 +1,105 @@
+/** Domain model for splitting utility bills. */
+
+export interface House {
+  id: string;
+  name: string;
+}
+
+export interface Room {
+  id: string;
+  name: string;
+  houseId: string;
+  persons: number;
+  active: boolean;
+  note?: string;
+}
+
+export type SplitBasis =
+  | 'perPerson'
+  | 'perRoom'
+  | 'custom';
+
+export interface Charge {
+  id: string;
+  label: string;
+  source: string;
+  reference?: string;
+  amountCents: number;
+  coversFrom?: string;
+  coversTo?: string;
+  daysCovered?: number;
+  quantity?: number;
+  unit?: string;
+  unitRateCents?: number;
+  dueDate?: string;
+  houseIds: string[];
+  basis: SplitBasis;
+  customWeights?: Record<string, number>;
+  prepaidDays?: Record<string, number>;
+  collect: boolean;
+}
+
+export interface Occupancy {
+  persons: number;
+  occupiedDays: number;
+}
+
+export type PeriodStatus = 'draft' | 'published' | 'closed';
+
+export interface BillPeriod {
+  id: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  daysInPeriod: number;
+  dueDate?: string;
+  status: PeriodStatus;
+  charges: Charge[];
+  occupancy: Record<string, Occupancy>;
+  notes?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export type PaymentStatus = 'claimed' | 'confirmed' | 'rejected';
+
+export interface Payment {
+  id: string;
+  periodId: string;
+  roomId: string;
+  amountCents: number;
+  paidOn: string;
+  method?: string;
+  note?: string;
+  status: PaymentStatus;
+  recordedBy: string;
+  recordedAt: string;
+  reviewedBy?: string;
+  reviewedAt?: string;
+}
+
+export type Role = 'admin' | 'room';
+
+export interface UserProfile {
+  uid: string;
+  email: string;
+  displayName?: string;
+  role: Role;
+  roomId?: string;
+}
+
+export interface HouseholdData {
+  houses: House[];
+  rooms: Room[];
+  periods: BillPeriod[];
+  payments: Payment[];
+  users: UserProfile[];
+  settings: Settings;
+}
+
+export interface Settings {
+  currencySymbol: string;
+  locale: string;
+  payTo: string;
+  householdName: string;
+}

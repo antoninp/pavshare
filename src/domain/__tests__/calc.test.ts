@@ -1,0 +1,308 @@
+import { describe, expect, it } from 'vitest';
+import { buildLedger, computePeriod, daysBetween, splitCharge } from '../calc';
+import { HOUSE_A, HOUSE_B, buildSeedData } from '../seed';
+import type { BillPeriod, Charge, Payment, Room } from '../types';
+
+const rooms: Room[] = [
+  { id: 'r1', name: 'Marlo', houseId: HOUSE_A, persons: 2, active: true },
+  { id: 'r2', name: 'Tessa', houseId: HOUSE_A, persons: 2, active: true },
+  { id: 'r3', name: 'Ruby', houseId: HOUSE_A, persons: 3, active: true },
+  { id: 'r4', name: 'Hugo', houseId: HOUSE_A, persons: 3, active: true },
+  { id: 'r5', name: 'Otis', houseId: HOUSE_A, persons: 2, active: true },
+  { id: 'rb', name: 'House B', houseId: HOUSE_B, persons: 4, active: true },
+];
+
+function period(charges: Charge[], overrides: Partial<BillPeriod> = {}): BillPeriod {
+  return {
+    id: 'p1',
+    label: 'Test period',
+    startDate: '2026-07-08',
+    endDate: '2026-08-08',
+    daysInPeriod: 32,
+    status: 'published',
+    charges,
+    occupancy: {},
+    createdAt: '',
+    updatedAt: '',
+    ...overrides,
+  };
+}
+
+function charge(overrides: Partial<Charge> = {}): Charge {
+  return {
+    id: 'c1',
+    label: 'Test charge',
+    source: 'Test',
+    amountCents: 10_000,
+    houseIds: [HOUSE_A, HOUSE_B],
+    basis: 'perPerson',
+    collect: true,
+    ...overrides,
+  };
+}
+
+const total = (ns: number[]) => ns.reduce((a, b) => a + b, 0);
+
+describe('scope: who is billed for what', () => {
+  it("keeps A's electricity inside house A", () => {
+    const elec = charge({ id: 'elec', amountCents: 88_802, houseIds: [HOUSE_A] });
+    const result = splitCharge(elec, rooms, period([elec]));
+
+    expect(result.roomIds).toEqual(['r1', 'r2', 'r3', 'r4', 'r5']);
+    expect(result.shares.find((s) => s.roomId === 'rb')).toBeUndefined();
+    expect(total(result.shares.map((s) => s.shareCents))).toBe(88_802);
+  });
+
+  it('shares broadband and the router fees with B', () => {
+    const broadband = charge({ id: 'bb', amountCents: 11_100 });
+    const result = splitCharge(broadband, rooms, period([broadband]));
+
+    expect(result.roomIds).toContain('rb');
+    expect(result.shares.find((s) => s.roomId === 'rb')?.shareCents).toBe(2_775);
+    expect(total(result.shares.map((s) => s.shareCents))).toBe(11_100);
+  });
+
+  it("records B's own power bill without collecting it", () => {
+    const theirBPower = charge({
+      id: 'elec-b',
+      amountCents: 40_000,
+      houseIds: [HOUSE_B],
+      collect: false,
+    });
+    const result = computePeriod(period([theirBPower]), rooms, []);
+    const statement = result.statements.find((s) => s.roomId === 'rb')!;
+
+    expect(statement.directDueCents).toBe(40_000);
+    expect(statement.totalDueCents).toBe(0);
+    expect(result.collectibleCents).toBe(0);
+  });
+});
+
+describe('splitting weights', () => {
+  it('divides per person, not per room', () => {
+    const c = charge({ amountCents: 16_000 });
+    const shares = splitCharge(c, rooms, period([c])).shares;
+    const byRoom = Object.fromEntries(shares.map((s) => [s.roomId, s.shareCents]));
+
+    expect(byRoom['r1']).toBe(2_000);
+    expect(byRoom['r3']).toBe(3_000);
+    expect(byRoom['rb']).toBe(4_000);
+  });
+
+  it('divides equally when the basis is per room', () => {
+    const c = charge({ amountCents: 12_000, basis: 'perRoom' });
+    const shares = splitCharge(c, rooms, period([c])).shares;
+    expect(shares.every((s) => s.shareCents === 2_000)).toBe(true);
+  });
+
+  it('honours custom weights verbatim', () => {
+    const c = charge({
+      amountCents: 10_000,
+      basis: 'custom',
+      customWeights: { r1: 1, r3: 3, rb: 0 },
+    });
+    const result = splitCharge(c, rooms, period([c]));
+    expect(result.roomIds).toEqual(['r1', 'r3']);
+    expect(result.shares.map((s) => s.shareCents)).toEqual([2_500, 7_500]);
+  });
+});
+
+describe('reconciliation', () => {
+  it('allocates every cent of every charge in the seeded household', () => {
+    const data = buildSeedData();
+    for (const p of data.periods) {
+      const result = computePeriod(p, data.rooms, []);
+      expect(result.warnings).toEqual([]);
+      for (const c of result.charges) {
+        expect(total(c.shares.map((s) => s.shareCents))).toBe(c.amountCents);
+      }
+    }
+  });
+
+  it('collects exactly the billed amount when nobody has prepaid', () => {
+    const charges = [
+      charge({ id: 'a', amountCents: 88_802, houseIds: [HOUSE_A] }),
+      charge({ id: 'b', amountCents: 11_100 }),
+      charge({ id: 'c', amountCents: 1_000 }),
+      charge({ id: 'd', amountCents: 18_204 }),
+      charge({ id: 'e', amountCents: 24_863 }),
+    ];
+    const result = computePeriod(period(charges), rooms, []);
+
+    expect(result.billedCents).toBe(143_969);
+    expect(result.collectibleCents).toBe(143_969);
+    expect(total(result.statements.map((s) => s.totalDueCents))).toBe(143_969);
+  });
+
+  it('warns instead of quietly dropping money when a charge has nobody to pay it', () => {
+    const orphan = charge({ id: 'orphan', houseIds: ['house-that-does-not-exist'] });
+    const result = computePeriod(period([orphan]), rooms, []);
+
+    expect(result.collectibleCents).toBe(0);
+    expect(result.warnings.join(' ')).toMatch(/no room to pay it/);
+  });
+});
+
+describe('prepaid days', () => {
+  it('shrinks the pot rather than pushing the cost onto everyone else', () => {
+    const c = charge({ amountCents: 16_000, daysCovered: 32, prepaidDays: { r3: 32 } });
+    const result = splitCharge(c, rooms, period([c]));
+
+    const ruby = result.shares.find((s) => s.roomId === 'r3')!;
+    expect(ruby.shareCents).toBe(3_000);
+    expect(ruby.creditCents).toBe(3_000);
+    expect(ruby.dueCents).toBe(0);
+
+    expect(result.shares.find((s) => s.roomId === 'r1')?.dueCents).toBe(2_000);
+    expect(result.creditedCents).toBe(3_000);
+    expect(result.collectibleCents).toBe(13_000);
+    expect(result.amountCents).toBe(16_000);
+  });
+
+  it('credits a part month pro rata', () => {
+    const c = charge({ amountCents: 16_000, daysCovered: 32, prepaidDays: { r1: 8 } });
+    const share = splitCharge(c, rooms, period([c])).shares.find((s) => s.roomId === 'r1')!;
+
+    expect(share.shareCents).toBe(2_000);
+    expect(share.creditCents).toBe(500);
+    expect(share.dueCents).toBe(1_500);
+  });
+
+  it("measures prepaid days against the line's own window, not the period's", () => {
+    const c = charge({
+      amountCents: 16_000,
+      coversFrom: '2026-08-01',
+      coversTo: '2026-08-31',
+      prepaidDays: { r1: 31 },
+    });
+    const share = splitCharge(c, rooms, period([c])).shares.find((s) => s.roomId === 'r1')!;
+
+    expect(share.dueCents).toBe(0);
+  });
+
+  it('never credits more than the share itself', () => {
+    const c = charge({ amountCents: 16_000, daysCovered: 32, prepaidDays: { r1: 999 } });
+    const share = splitCharge(c, rooms, period([c])).shares.find((s) => s.roomId === 'r1')!;
+    expect(share.creditCents).toBe(share.shareCents);
+    expect(share.dueCents).toBe(0);
+  });
+});
+
+describe('part-period occupancy', () => {
+  it('redistributes the rest of the bill when a room moves out mid-period', () => {
+    const c = charge({ amountCents: 16_000, houseIds: [HOUSE_A] });
+    const p = period([c], { occupancy: { r1: { persons: 2, occupiedDays: 16 } } });
+    const result = splitCharge(c, rooms, p);
+
+    const marlo = result.shares.find((s) => s.roomId === 'r1')!;
+    expect(marlo.shareCents).toBe(1_454);
+    expect(total(result.shares.map((s) => s.shareCents))).toBe(16_000);
+  });
+
+  it('drops a room that was not there at all', () => {
+    const c = charge({ amountCents: 16_000, houseIds: [HOUSE_A] });
+    const p = period([c], { occupancy: { r1: { persons: 2, occupiedDays: 0 } } });
+    const result = splitCharge(c, rooms, p);
+
+    expect(result.roomIds).not.toContain('r1');
+    expect(total(result.shares.map((s) => s.shareCents))).toBe(16_000);
+  });
+});
+
+describe('payments and balances', () => {
+  const c = charge({ amountCents: 16_000 });
+
+  function payment(overrides: Partial<Payment>): Payment {
+    return {
+      id: 'pay1',
+      periodId: 'p1',
+      roomId: 'r1',
+      amountCents: 2_000,
+      paidOn: '2026-08-20',
+      status: 'confirmed',
+      recordedBy: 'uid',
+      recordedAt: '',
+      ...overrides,
+    };
+  }
+
+  it('counts confirmed payments and holds claimed ones aside', () => {
+    const result = computePeriod(period([c]), rooms, [
+      payment({ id: 'a', status: 'confirmed', amountCents: 1_500 }),
+      payment({ id: 'b', roomId: 'r2', status: 'claimed', amountCents: 2_000 }),
+      payment({ id: 'c', roomId: 'r3', status: 'rejected', amountCents: 3_000 }),
+    ]);
+
+    const marlo = result.statements.find((s) => s.roomId === 'r1')!;
+    expect(marlo.paidCents).toBe(1_500);
+    expect(marlo.balanceCents).toBe(500);
+
+    const tessa = result.statements.find((s) => s.roomId === 'r2')!;
+    expect(tessa.pendingCents).toBe(2_000);
+    expect(tessa.paidCents).toBe(0);
+    expect(tessa.balanceCents).toBe(2_000);
+
+    expect(result.statements.find((s) => s.roomId === 'r3')?.paidCents).toBe(0);
+    expect(result.collectedCents).toBe(1_500);
+    expect(result.outstandingCents).toBe(14_500);
+  });
+
+  it('ignores payments filed against another period', () => {
+    const result = computePeriod(period([c]), rooms, [payment({ periodId: 'other' })]);
+    expect(result.collectedCents).toBe(0);
+  });
+});
+
+describe('ledger', () => {
+  it('carries an underpayment forward to the next month', () => {
+    const p1 = period([charge({ id: 'c1', amountCents: 16_000 })], {
+      id: 'p1',
+      label: 'July',
+      startDate: '2026-07-01',
+      status: 'closed',
+    });
+    const p2 = period([charge({ id: 'c2', amountCents: 16_000 })], {
+      id: 'p2',
+      label: 'August',
+      startDate: '2026-08-01',
+      status: 'published',
+    });
+    const payments: Payment[] = [
+      {
+        id: 'pay1',
+        periodId: 'p1',
+        roomId: 'r1',
+        amountCents: 1_500,
+        paidOn: '2026-07-20',
+        status: 'confirmed',
+        recordedBy: 'uid',
+        recordedAt: '',
+      },
+    ];
+
+    const ledger = buildLedger('r1', [p2, p1], rooms, payments);
+    expect(ledger.entries.map((e) => e.label)).toEqual(['July', 'August']);
+    expect(ledger.entries[0]!.runningBalanceCents).toBe(500);
+    expect(ledger.entries[1]!.runningBalanceCents).toBe(2_500);
+    expect(ledger.balanceCents).toBe(2_500);
+  });
+
+  it('leaves draft periods out of the balance', () => {
+    const draft = period([charge({ amountCents: 16_000 })], { id: 'd', status: 'draft' });
+    expect(buildLedger('r1', [draft], rooms, []).balanceCents).toBe(0);
+  });
+});
+
+describe('daysBetween', () => {
+  it('counts both end dates, matching how suppliers state a period', () => {
+    expect(daysBetween('2026-07-08', '2026-08-05')).toBe(29);
+    expect(daysBetween('2026-08-01', '2026-08-31')).toBe(31);
+    expect(daysBetween('2026-07-17', '2026-08-17')).toBe(32);
+  });
+
+  it('copes with leap days and bad input', () => {
+    expect(daysBetween('2028-02-01', '2028-03-01')).toBe(30);
+    expect(daysBetween('2026-08-05', '2026-07-08')).toBe(0);
+    expect(daysBetween('nonsense', '2026-08-05')).toBe(0);
+  });
+});
