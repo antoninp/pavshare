@@ -14,16 +14,12 @@ export interface ChargeShare {
   roomId: string;
   weight: number;
   shareCents: number;
-  prepaidDays: number;
-  creditCents: number;
-  dueCents: number;
 }
 
 export interface ChargeResult {
   charge: Charge;
   shares: ChargeShare[];
   amountCents: number;
-  creditedCents: number;
   collectibleCents: number;
   roomIds: string[];
 }
@@ -35,7 +31,6 @@ export interface RoomStatement {
   lines: ChargeShare[];
   totalDueCents: number;
   directDueCents: number;
-  totalCreditCents: number;
   paidCents: number;
   pendingCents: number;
   balanceCents: number;
@@ -93,38 +88,18 @@ export function splitCharge(
 
   const shareCents = allocate(charge.amountCents, eligible.map((e) => e.weight));
 
-  const chargeDays = chargeDaysFor(charge, period);
-
-  const shares: ChargeShare[] = eligible.map((entry, i) => {
-    const share = shareCents[i] ?? 0;
-    const liableDays =
-      period.daysInPeriod > 0
-        ? (chargeDays * entry.occ.occupiedDays) / period.daysInPeriod
-        : 0;
-    const prepaidDays = clamp(charge.prepaidDays?.[entry.room.id] ?? 0, 0, liableDays);
-    const creditCents =
-      liableDays > 0 && prepaidDays > 0
-        ? Math.min(share, Math.round((share * prepaidDays) / liableDays))
-        : 0;
-    return {
-      chargeId: charge.id,
-      roomId: entry.room.id,
-      weight: entry.weight,
-      shareCents: share,
-      prepaidDays,
-      creditCents,
-      dueCents: share - creditCents,
-    };
-  });
-
-  const creditedCents = shares.reduce((a, s) => a + s.creditCents, 0);
+  const shares: ChargeShare[] = eligible.map((entry, i) => ({
+    chargeId: charge.id,
+    roomId: entry.room.id,
+    weight: entry.weight,
+    shareCents: shareCents[i] ?? 0,
+  }));
 
   return {
     charge,
     shares,
     amountCents: charge.amountCents,
-    creditedCents,
-    collectibleCents: charge.amountCents - creditedCents,
+    collectibleCents: charge.collect ? charge.amountCents : 0,
     roomIds: eligible.map((e) => e.room.id),
   };
 }
@@ -153,11 +128,9 @@ export function computePeriod(
       const lines = byRoom.get(room.id) ?? [];
       let totalDueCents = 0;
       let directDueCents = 0;
-      let totalCreditCents = 0;
       for (const line of lines) {
-        totalCreditCents += line.creditCents;
-        if (collectsById.get(line.chargeId)) totalDueCents += line.dueCents;
-        else directDueCents += line.dueCents;
+        if (collectsById.get(line.chargeId)) totalDueCents += line.shareCents;
+        else directDueCents += line.shareCents;
       }
       const mine = periodPayments.filter((p) => p.roomId === room.id);
       const paidCents = sum(mine.filter((p) => p.status === 'confirmed').map((p) => p.amountCents));
@@ -169,7 +142,6 @@ export function computePeriod(
         lines,
         totalDueCents,
         directDueCents,
-        totalCreditCents,
         paidCents,
         pendingCents,
         balanceCents: totalDueCents - paidCents,
@@ -191,11 +163,11 @@ export function computePeriod(
     collectibleCents,
     collectedCents,
     outstandingCents: collectibleCents - collectedCents,
-    warnings: warningsFor(period, charges, rooms),
+    warnings: warningsFor(period, charges),
   };
 }
 
-function warningsFor(period: BillPeriod, charges: ChargeResult[], rooms: Room[]): string[] {
+function warningsFor(period: BillPeriod, charges: ChargeResult[]): string[] {
   const warnings: string[] = [];
   if (period.daysInPeriod <= 0) {
     warnings.push('The period length is 0 days, so nothing can be split.');
@@ -213,15 +185,6 @@ function warningsFor(period: BillPeriod, charges: ChargeResult[], rooms: Room[])
       warnings.push(
         `"${result.charge.label}" only allocated ${allocated} of ${result.amountCents} cents — this is a bug, please report it.`,
       );
-    }
-  }
-  const roomIds = new Set(rooms.map((r) => r.id));
-  for (const charge of period.charges) {
-    for (const id of Object.keys(charge.prepaidDays ?? {})) {
-      if (!roomIds.has(id)) {
-        warnings.push(`"${charge.label}" has prepaid days for a room that no longer exists.`);
-        break;
-      }
     }
   }
   return warnings;
@@ -274,15 +237,6 @@ export function daysBetween(startISO: string, endISO: string): number {
   const end = Date.parse(`${endISO}T00:00:00Z`);
   if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return 0;
   return Math.round((end - start) / 86_400_000) + 1;
-}
-
-export function chargeDaysFor(charge: Charge, period: BillPeriod): number {
-  if (charge.daysCovered && charge.daysCovered > 0) return charge.daysCovered;
-  if (charge.coversFrom && charge.coversTo) {
-    const days = daysBetween(charge.coversFrom, charge.coversTo);
-    if (days > 0) return days;
-  }
-  return period.daysInPeriod;
 }
 
 function clamp(value: number, min: number, max: number): number {

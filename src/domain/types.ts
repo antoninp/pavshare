@@ -35,7 +35,6 @@ export interface Charge {
   houseIds: string[];
   basis: SplitBasis;
   customWeights?: Record<string, number>;
-  prepaidDays?: Record<string, number>;
   collect: boolean;
 }
 

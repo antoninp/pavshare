@@ -118,16 +118,9 @@ export default function RoomView({ household }: { household: Household }) {
                           : ` · house ${charge.houseIds[0]} only`}
                         {!charge.collect && ' · paid direct, not collected'}
                       </div>
-                      {line.creditCents > 0 && (
-                        <div className="mt-0.5 text-xs text-ink-500">
-                          your share {formatMoney(line.shareCents, symbol)}, less{' '}
-                          {line.prepaidDays} {line.prepaidDays === 1 ? 'day' : 'days'} already
-                          paid (−{formatMoney(line.creditCents, symbol)})
-                        </div>
-                      )}
                     </div>
                     <div className="shrink-0 font-medium tabular text-ink-900">
-                      {formatMoney(line.dueCents, symbol)}
+                      {formatMoney(line.shareCents, symbol)}
                     </div>
                   </li>
                 );

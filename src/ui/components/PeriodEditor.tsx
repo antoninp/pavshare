@@ -1,7 +1,7 @@
 /** Admin: everything about one billing period. */
 
 import { useMemo, useState } from 'react';
-import { chargeDaysFor, daysBetween } from '../../domain/calc';
+import { daysBetween } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
@@ -236,10 +236,8 @@ export default function PeriodEditor({
                       <div className="font-medium tabular text-ink-900">
                         {formatMoney(charge.amountCents, symbol)}
                       </div>
-                      {chargeResult && chargeResult.creditedCents > 0 && (
-                        <div className="text-xs tabular text-ink-500">
-                          {formatMoney(chargeResult.collectibleCents, symbol)} to collect
-                        </div>
+                      {chargeResult && !charge.collect && (
+                        <div className="text-xs text-ink-500">not collected</div>
                       )}
                     </div>
                   </button>
@@ -260,10 +258,7 @@ export default function PeriodEditor({
                 {formatMoney(result.collectibleCents, symbol)}
               </span>
               {result.billedCents !== result.collectibleCents && (
-                <span className="text-ink-400">
-                  {' '}
-                  (the rest was prepaid or is paid direct)
-                </span>
+                <span className="text-ink-400"> (the rest is paid direct)</span>
               )}
             </span>
           </div>
@@ -282,7 +277,6 @@ export default function PeriodEditor({
       {editingCharge && (
         <ChargeEditor
           household={household}
-          period={period}
           charge={editingCharge}
           onSave={saveCharge}
           onDelete={
@@ -425,17 +419,7 @@ function ResultsCard({ household, period }: { household: Household; period: Bill
                   return (
                     <td key={charge.id} className="px-3 text-right tabular text-ink-600">
                       {line ? (
-                        <>
-                          {formatMoney(line.dueCents, symbol)}
-                          {line.creditCents > 0 && (
-                            <span
-                              className="block text-[11px] text-ink-400"
-                              title={`${line.prepaidDays} days prepaid, worth ${formatMoney(line.creditCents, symbol)}`}
-                            >
-                              was {formatMoney(line.shareCents, symbol)}
-                            </span>
-                          )}
-                        </>
+                        formatMoney(line.shareCents, symbol)
                       ) : (
                         <span className="text-ink-300">—</span>
                       )}
@@ -468,8 +452,6 @@ function ResultsCard({ household, period }: { household: Household; period: Bill
       </div>
       <p className="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
         Every charge is divided to the cent, so the room shares always add back up to the bill.
-        {period.charges.some((c) => chargeDaysFor(c, period) !== period.daysInPeriod) &&
-          ' Some charges cover a different stretch of days than the period itself; prepaid days are measured against each charge’s own window.'}
       </p>
     </Card>
   );

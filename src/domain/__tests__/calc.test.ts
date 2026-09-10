@@ -119,7 +119,7 @@ describe('reconciliation', () => {
     }
   });
 
-  it('collects exactly the billed amount when nobody has prepaid', () => {
+  it('collects exactly what was billed', () => {
     const charges = [
       charge({ id: 'a', amountCents: 88_802, houseIds: [HOUSE_A] }),
       charge({ id: 'b', amountCents: 11_100 }),
@@ -140,51 +140,6 @@ describe('reconciliation', () => {
 
     expect(result.collectibleCents).toBe(0);
     expect(result.warnings.join(' ')).toMatch(/no room to pay it/);
-  });
-});
-
-describe('prepaid days', () => {
-  it('shrinks the pot rather than pushing the cost onto everyone else', () => {
-    const c = charge({ amountCents: 16_000, daysCovered: 32, prepaidDays: { r3: 32 } });
-    const result = splitCharge(c, rooms, period([c]));
-
-    const ruby = result.shares.find((s) => s.roomId === 'r3')!;
-    expect(ruby.shareCents).toBe(3_000);
-    expect(ruby.creditCents).toBe(3_000);
-    expect(ruby.dueCents).toBe(0);
-
-    expect(result.shares.find((s) => s.roomId === 'r1')?.dueCents).toBe(2_000);
-    expect(result.creditedCents).toBe(3_000);
-    expect(result.collectibleCents).toBe(13_000);
-    expect(result.amountCents).toBe(16_000);
-  });
-
-  it('credits a part month pro rata', () => {
-    const c = charge({ amountCents: 16_000, daysCovered: 32, prepaidDays: { r1: 8 } });
-    const share = splitCharge(c, rooms, period([c])).shares.find((s) => s.roomId === 'r1')!;
-
-    expect(share.shareCents).toBe(2_000);
-    expect(share.creditCents).toBe(500);
-    expect(share.dueCents).toBe(1_500);
-  });
-
-  it("measures prepaid days against the line's own window, not the period's", () => {
-    const c = charge({
-      amountCents: 16_000,
-      coversFrom: '2026-08-01',
-      coversTo: '2026-08-31',
-      prepaidDays: { r1: 31 },
-    });
-    const share = splitCharge(c, rooms, period([c])).shares.find((s) => s.roomId === 'r1')!;
-
-    expect(share.dueCents).toBe(0);
-  });
-
-  it('never credits more than the share itself', () => {
-    const c = charge({ amountCents: 16_000, daysCovered: 32, prepaidDays: { r1: 999 } });
-    const share = splitCharge(c, rooms, period([c])).shares.find((s) => s.roomId === 'r1')!;
-    expect(share.creditCents).toBe(share.shareCents);
-    expect(share.dueCents).toBe(0);
   });
 });
 

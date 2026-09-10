@@ -1,11 +1,11 @@
 /** Editing one charge. */
 
 import { useState } from 'react';
-import { chargeDaysFor, daysBetween } from '../../domain/calc';
+import { daysBetween } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
-import type { BillPeriod, Charge, SplitBasis } from '../../domain/types';
+import type { Charge, SplitBasis } from '../../domain/types';
 import type { Household } from '../useHousehold';
-import { Badge, Banner, Button, Field, inputClass } from './primitives';
+import { Badge, Button, Field, inputClass } from './primitives';
 
 const BASIS_LABELS: Record<SplitBasis, { label: string; hint: string }> = {
   perPerson: { label: 'Per person', hint: 'Weighted by how many people live in each room.' },
@@ -15,14 +15,12 @@ const BASIS_LABELS: Record<SplitBasis, { label: string; hint: string }> = {
 
 export default function ChargeEditor({
   household,
-  period,
   charge: initial,
   onSave,
   onDelete,
   onCancel,
 }: {
   household: Household;
-  period: BillPeriod;
   charge: Charge;
   onSave: (charge: Charge) => Promise<void>;
   onDelete?: () => void;
@@ -32,15 +30,14 @@ export default function ChargeEditor({
   const symbol = data.settings.currencySymbol;
   const [charge, setCharge] = useState<Charge>(initial);
   const [amount, setAmount] = useState(toDecimal(initial.amountCents));
-  const [showAdvanced, setShowAdvanced] = useState(
-    Boolean(initial.coversFrom || Object.keys(initial.prepaidDays ?? {}).length > 0),
-  );
+  const [showAdvanced, setShowAdvanced] = useState(Boolean(initial.coversFrom));
   const [busy, setBusy] = useState(false);
 
   const patch = (next: Partial<Charge>) => setCharge((c) => ({ ...c, ...next }));
 
   const eligibleRooms = data.rooms.filter((r) => charge.houseIds.includes(r.houseId));
-  const chargeDays = chargeDaysFor(charge, period);
+  const coveredDays =
+    charge.coversFrom && charge.coversTo ? daysBetween(charge.coversFrom, charge.coversTo) : null;
 
   const toggleHouse = (houseId: string) => {
     const has = charge.houseIds.includes(houseId);
@@ -49,13 +46,6 @@ export default function ChargeEditor({
         ? charge.houseIds.filter((h) => h !== houseId)
         : [...charge.houseIds, houseId],
     });
-  };
-
-  const setPrepaid = (roomId: string, days: number) => {
-    const next = { ...(charge.prepaidDays ?? {}) };
-    if (days > 0) next[roomId] = days;
-    else delete next[roomId];
-    patch({ prepaidDays: Object.keys(next).length ? next : undefined });
   };
 
   const setWeight = (roomId: string, weight: number) => {
@@ -227,11 +217,16 @@ export default function ChargeEditor({
               onClick={() => setShowAdvanced((v) => !v)}
               className="text-xs font-medium text-ink-500 hover:text-ink-800"
             >
-              {showAdvanced ? '− Hide' : '+ Show'} billing window and prepaid days
+              {showAdvanced ? '− Hide' : '+ Show'} the dates this charge covers
             </button>
 
             {showAdvanced && (
               <div className="mt-4 space-y-4">
+                <p className="text-xs text-ink-500">
+                  Recorded so the charge can be checked against the paper bill. Lines on one
+                  invoice often cover different weeks — on a Power bill the electricity and the
+                  broadband do. It does not change the split.
+                </p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <Field label="This charge covers, from">
                     <input
@@ -250,14 +245,7 @@ export default function ChargeEditor({
                       }}
                     />
                   </Field>
-                  <Field
-                    label="to"
-                    hint={
-                      charge.coversFrom && charge.coversTo
-                        ? `${chargeDays} days`
-                        : `Defaults to the period: ${period.daysInPeriod} days.`
-                    }
-                  >
+                  <Field label="to" hint={coveredDays ? `${coveredDays} days` : undefined}>
                     <input
                       className={inputClass}
                       type="date"
@@ -274,33 +262,6 @@ export default function ChargeEditor({
                       }}
                     />
                   </Field>
-                </div>
-
-                <div>
-                  <span className="mb-1.5 block text-xs font-medium text-ink-600">
-                    Days already paid in advance
-                  </span>
-                  <Banner tone="info">
-                    A room that has already paid for part of this charge is credited for those
-                    days. The credit comes off the total to collect — it is not passed on to
-                    anyone else.
-                  </Banner>
-                  <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                    {eligibleRooms.map((room) => (
-                      <div key={room.id} className="flex items-center gap-2">
-                        <span className="flex-1 truncate text-sm text-ink-700">{room.name}</span>
-                        <input
-                          className={`${inputClass} w-24`}
-                          type="number"
-                          min={0}
-                          max={chargeDays}
-                          value={charge.prepaidDays?.[room.id] ?? 0}
-                          onChange={(e) => setPrepaid(room.id, Number(e.target.value))}
-                        />
-                        <span className="w-14 shrink-0 text-xs text-ink-400">of {chargeDays}</span>
-                      </div>
-                    ))}
-                  </div>
                 </div>
               </div>
             )}
