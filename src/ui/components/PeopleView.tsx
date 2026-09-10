@@ -1,0 +1,294 @@
+/** Admin: the rooms, and which login speaks for each of them. */
+
+import { useState } from 'react';
+import { formatMoney } from '../../domain/money';
+import type { Room, UserProfile } from '../../domain/types';
+import { newId } from '../../storage';
+import type { Household } from '../useHousehold';
+import { Badge, Banner, Button, Card, Empty, Field, inputClass } from './primitives';
+
+export default function PeopleView({ household }: { household: Household }) {
+  const { data, backend, ledgerFor, auth } = household;
+  const symbol = data.settings.currencySymbol;
+  const [editing, setEditing] = useState<Room | null>(null);
+
+  const saveRoom = async (room: Room) => {
+    await backend?.saveRoom(room);
+    setEditing(null);
+  };
+
+  const removeRoom = async (room: Room) => {
+    const balance = ledgerFor(room.id).balanceCents;
+    const warning =
+      balance !== 0
+        ? `\n\n${room.name} still has a balance of ${formatMoney(balance, symbol)}. Consider marking the room inactive instead, so the history stays readable.`
+        : '';
+    if (!confirm(`Delete ${room.name}? Past splits will no longer show their share.${warning}`)) {
+      return;
+    }
+    await backend?.deleteRoom(room.id);
+    setEditing(null);
+  };
+
+  const assign = async (user: UserProfile, patch: Partial<UserProfile>) => {
+    await backend?.saveUser({ ...user, ...patch });
+  };
+
+  return (
+    <div className="space-y-4">
+      <Card
+        title="Rooms"
+        subtitle="Each room is one payer. House B is a single payer unless you split it up."
+        actions={
+          <Button
+            variant="primary"
+            onClick={() =>
+              setEditing({
+                id: newId('room'),
+                name: '',
+                houseId: data.houses[0]?.id ?? 'A',
+                persons: 1,
+                active: true,
+              })
+            }
+          >
+            Add room
+          </Button>
+        }
+      >
+        {data.rooms.length === 0 ? (
+          <Empty>No rooms yet.</Empty>
+        ) : (
+          <ul className="divide-y divide-ink-100">
+            {data.rooms.map((room) => {
+              const balance = ledgerFor(room.id).balanceCents;
+              const logins = data.users.filter((u) => u.roomId === room.id);
+              return (
+                <li key={room.id}>
+                  <button
+                    type="button"
+                    onClick={() => setEditing(room)}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-medium text-ink-900">{room.name}</span>
+                        <Badge>house {room.houseId}</Badge>
+                        {!room.active && <Badge tone="amber">inactive</Badge>}
+                      </div>
+                      <p className="mt-0.5 truncate text-xs text-ink-500">
+                        {room.persons} {room.persons === 1 ? 'person' : 'people'}
+                        {' · '}
+                        {logins.length === 0
+                          ? 'no login linked'
+                          : logins.map((l) => l.email).join(', ')}
+                      </p>
+                    </div>
+                    <span
+                      className={`shrink-0 text-sm font-medium tabular ${
+                        balance > 0 ? 'text-ink-900' : 'text-emerald-600'
+                      }`}
+                    >
+                      {formatMoney(balance, symbol)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </Card>
+
+      <Card
+        title="Logins"
+        subtitle="Link each account to a room. Only an admin can edit bills and confirm payments."
+      >
+        {backend?.kind === 'demo' ? (
+          <div className="px-4 py-4 sm:px-5">
+            <Banner tone="info">
+              Demo mode has no real accounts — you just pick a name to sign in as. Set up Firebase
+              (see the README) to give each room its own email and password.
+            </Banner>
+          </div>
+        ) : data.users.length === 0 ? (
+          <Empty>Nobody has signed up yet.</Empty>
+        ) : (
+          <ul className="divide-y divide-ink-100">
+            {data.users.map((user) => (
+              <li
+                key={user.uid}
+                className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+              >
+                <div className="min-w-0">
+                  <div className="font-medium text-ink-900">
+                    {user.displayName || user.email}
+                    {user.uid === auth.user?.uid && (
+                      <span className="ml-2 text-xs font-normal text-ink-400">(you)</span>
+                    )}
+                  </div>
+                  <p className="truncate text-xs text-ink-500">{user.email}</p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-sm"
+                    value={user.roomId ?? ''}
+                    onChange={(e) => void assign(user, { roomId: e.target.value || undefined })}
+                  >
+                    <option value="">No room</option>
+                    {data.rooms.map((room) => (
+                      <option key={room.id} value={room.id}>
+                        {room.name}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-sm"
+                    value={user.role}
+                    disabled={user.uid === auth.user?.uid}
+                    title={
+                      user.uid === auth.user?.uid
+                        ? 'You cannot remove your own admin rights — that would lock everyone out.'
+                        : undefined
+                    }
+                    onChange={(e) => void assign(user, { role: e.target.value as UserProfile['role'] })}
+                  >
+                    <option value="room">Room</option>
+                    <option value="admin">Admin</option>
+                  </select>
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+        {backend?.kind === 'firebase' && (
+          <p className="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
+            Housemates sign up themselves from the login screen, then appear here for you to link
+            to a room. To remove someone's access for good, delete their account in the Firebase
+            console as well.
+          </p>
+        )}
+      </Card>
+
+      {editing && (
+        <RoomDialog
+          room={editing}
+          houses={data.houses}
+          onSave={saveRoom}
+          onDelete={
+            data.rooms.some((r) => r.id === editing.id) ? () => void removeRoom(editing) : undefined
+          }
+          onCancel={() => setEditing(null)}
+        />
+      )}
+    </div>
+  );
+}
+
+function RoomDialog({
+  room: initial,
+  houses,
+  onSave,
+  onDelete,
+  onCancel,
+}: {
+  room: Room;
+  houses: Array<{ id: string; name: string }>;
+  onSave: (room: Room) => Promise<void>;
+  onDelete?: () => void;
+  onCancel: () => void;
+}) {
+  const [room, setRoom] = useState(initial);
+  const [busy, setBusy] = useState(false);
+  const patch = (next: Partial<Room>) => setRoom((r) => ({ ...r, ...next }));
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await onSave(room);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-900/40 sm:items-center sm:p-4">
+      <form
+        onSubmit={submit}
+        className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+        style={{ paddingBottom: 'calc(var(--sab) + 1.25rem)' }}
+      >
+        <h2 className="text-base font-semibold text-ink-900">
+          {onDelete ? 'Edit room' : 'Add room'}
+        </h2>
+
+        <div className="mt-4 space-y-3">
+          <Field label="Name">
+            <input
+              className={inputClass}
+              value={room.name}
+              onChange={(e) => patch({ name: e.target.value })}
+              autoFocus
+              required
+            />
+          </Field>
+          <Field label="House">
+            <select
+              className={inputClass}
+              value={room.houseId}
+              onChange={(e) => patch({ houseId: e.target.value })}
+            >
+              {houses.map((house) => (
+                <option key={house.id} value={house.id}>
+                  House {house.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field
+            label="How many people live here"
+            hint="Used as the weight for per-person charges."
+          >
+            <input
+              className={inputClass}
+              type="number"
+              min={0}
+              value={room.persons}
+              onChange={(e) => patch({ persons: Number(e.target.value) })}
+            />
+          </Field>
+          <Field label="Note (optional)">
+            <input
+              className={inputClass}
+              value={room.note ?? ''}
+              onChange={(e) => patch({ note: e.target.value || undefined })}
+            />
+          </Field>
+          <label className="flex items-center gap-2.5 text-sm text-ink-700">
+            <input
+              type="checkbox"
+              className="size-4 accent-ink-900"
+              checked={room.active}
+              onChange={(e) => patch({ active: e.target.checked })}
+            />
+            Still living here
+          </label>
+        </div>
+
+        <div className="mt-5 flex gap-2">
+          {onDelete && (
+            <Button variant="danger" onClick={onDelete} disabled={busy}>
+              Delete
+            </Button>
+          )}
+          <Button className="ml-auto" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy || !room.name.trim()}>
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}

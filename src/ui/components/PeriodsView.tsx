@@ -1,0 +1,120 @@
+/** Admin: the list of billing periods, and the editor for one of them. */
+
+import { useMemo, useState } from 'react';
+import { daysBetween } from '../../domain/calc';
+import { formatMoney } from '../../domain/money';
+import { HOUSE_A } from '../../domain/seed';
+import type { BillPeriod } from '../../domain/types';
+import { newId } from '../../storage';
+import type { Household } from '../useHousehold';
+import PeriodEditor from './PeriodEditor';
+import { Badge, Button, Card, Empty, formatDate } from './primitives';
+
+export default function PeriodsView({ household }: { household: Household }) {
+  const { data, periods, resultsById, backend } = household;
+  const [editing, setEditing] = useState<string | null>(null);
+  const symbol = data.settings.currencySymbol;
+
+  const editingPeriod = useMemo(
+    () => periods.find((p) => p.id === editing) ?? null,
+    [periods, editing],
+  );
+
+  const createPeriod = async () => {
+    if (!backend) return;
+    const today = new Date();
+    const end = new Date(today.getFullYear(), today.getMonth(), 0);
+    const start = new Date(end.getFullYear(), end.getMonth(), 1);
+    const startISO = start.toISOString().slice(0, 10);
+    const endISO = end.toISOString().slice(0, 10);
+
+    const period: BillPeriod = {
+      id: newId('period'),
+      label: end.toLocaleDateString(data.settings.locale, { month: 'long', year: 'numeric' }),
+      startDate: startISO,
+      endDate: endISO,
+      daysInPeriod: daysBetween(startISO, endISO),
+      status: 'draft',
+      charges: [],
+      occupancy: {},
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    };
+    await backend.savePeriod(period);
+    setEditing(period.id);
+  };
+
+  if (editingPeriod) {
+    return (
+      <PeriodEditor
+        household={household}
+        period={editingPeriod}
+        onClose={() => setEditing(null)}
+      />
+    );
+  }
+
+  return (
+    <Card
+      title="Billing periods"
+      subtitle="One per collection round. A period can hold bills from several suppliers."
+      actions={
+        <Button variant="primary" onClick={() => void createPeriod()}>
+          New period
+        </Button>
+      }
+    >
+      {periods.length === 0 ? (
+        <Empty>No periods yet. Create one, then import or type in the bills.</Empty>
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {periods.map((period) => {
+            const result = resultsById.get(period.id);
+            const houses = new Set(period.charges.flatMap((c) => c.houseIds));
+            return (
+              <li key={period.id}>
+                <button
+                  type="button"
+                  onClick={() => setEditing(period.id)}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <span className="font-medium text-ink-900">{period.label}</span>
+                      <StatusBadge status={period.status} />
+                    </div>
+                    <p className="mt-0.5 truncate text-xs text-ink-500">
+                      {formatDate(period.startDate, data.settings.locale)} –{' '}
+                      {formatDate(period.endDate, data.settings.locale)} ·{' '}
+                      {period.charges.length}{' '}
+                      {period.charges.length === 1 ? 'charge' : 'charges'}
+                      {houses.size > 1 ? ' · A & B' : houses.has(HOUSE_A) ? ' · A only' : ''}
+                    </p>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="font-medium tabular text-ink-900">
+                      {formatMoney(result?.billedCents ?? 0, symbol)}
+                    </div>
+                    {result && result.collectibleCents > 0 && (
+                      <div className="text-xs tabular text-ink-500">
+                        {result.outstandingCents > 0
+                          ? `${formatMoney(result.outstandingCents, symbol)} to collect`
+                          : 'all collected'}
+                      </div>
+                    )}
+                  </div>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+}
+
+export function StatusBadge({ status }: { status: BillPeriod['status'] }) {
+  if (status === 'draft') return <Badge tone="amber">draft</Badge>;
+  if (status === 'published') return <Badge tone="blue">published</Badge>;
+  return <Badge tone="green">closed</Badge>;
+}
