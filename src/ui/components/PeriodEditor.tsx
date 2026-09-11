@@ -1,6 +1,7 @@
 /** Admin: everything about one billing period. */
 
 import { useMemo, useState } from 'react';
+import { canEditPeriod } from '../../domain/access';
 import { daysBetween } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { BillPeriod, Charge } from '../../domain/types';
@@ -20,11 +21,12 @@ export default function PeriodEditor({
   period: BillPeriod;
   onClose: () => void;
 }) {
-  const { data, resultsById, backend } = household;
+  const { data, resultsById, backend, access, enterAdminMode } = household;
   const [editingCharge, setEditingCharge] = useState<Charge | null>(null);
   const [importing, setImporting] = useState(false);
   const symbol = data.settings.currencySymbol;
   const result = resultsById.get(period.id);
+  const editable = canEditPeriod(access, period);
 
   const save = async (next: Partial<BillPeriod>) => {
     if (!backend) return;
@@ -64,6 +66,18 @@ export default function PeriodEditor({
     onClose();
   };
 
+  const publish = async () => {
+    if (
+      !access.unlocked &&
+      !confirm(
+        `Publish "${period.label}" to housemates?\n\nOnce it is published, changing it needs admin mode.`,
+      )
+    ) {
+      return;
+    }
+    await save({ status: 'published' });
+  };
+
   const dateWarning = useMemo(() => {
     const derived = daysBetween(period.startDate, period.endDate);
     if (derived === 0) return 'The end date is before the start date.';
@@ -81,13 +95,15 @@ export default function PeriodEditor({
         </Button>
         <div className="flex gap-2">
           {period.status === 'draft' && (
-            <Button variant="primary" onClick={() => void save({ status: 'published' })}>
+            <Button variant="primary" onClick={() => void publish()}>
               Publish to housemates
             </Button>
           )}
           {period.status === 'published' && (
             <>
-              <Button onClick={() => void save({ status: 'draft' })}>Unpublish</Button>
+              {access.unlocked && (
+                <Button onClick={() => void save({ status: 'draft' })}>Unpublish</Button>
+              )}
               <Button variant="primary" onClick={() => void save({ status: 'closed' })}>
                 Close month
               </Button>
@@ -106,6 +122,22 @@ export default function PeriodEditor({
         </Banner>
       )}
 
+      {!editable && (
+        <Banner tone="info">
+          This bill is {period.status === 'closed' ? 'closed' : 'published'}, so it is locked
+          against accidental changes.
+          {access.hasAdminMode && (
+            <>
+              {' '}
+              <button type="button" className="font-semibold underline" onClick={enterAdminMode}>
+                Turn on admin mode
+              </button>{' '}
+              to change it.
+            </>
+          )}
+        </Banner>
+      )}
+
       {result?.warnings.map((warning) => (
         <Banner key={warning} tone="error">
           {warning}
@@ -118,6 +150,7 @@ export default function PeriodEditor({
             <input
               className={inputClass}
               value={period.label}
+              disabled={!editable}
               onChange={(e) => void save({ label: e.target.value })}
             />
           </Field>
@@ -126,6 +159,7 @@ export default function PeriodEditor({
               className={inputClass}
               type="date"
               value={period.startDate}
+              disabled={!editable}
               onChange={(e) => {
                 const startDate = e.target.value;
                 void save({ startDate, daysInPeriod: daysBetween(startDate, period.endDate) });
@@ -137,6 +171,7 @@ export default function PeriodEditor({
               className={inputClass}
               type="date"
               value={period.endDate}
+              disabled={!editable}
               onChange={(e) => {
                 const endDate = e.target.value;
                 void save({ endDate, daysInPeriod: daysBetween(period.startDate, endDate) });
@@ -148,6 +183,7 @@ export default function PeriodEditor({
               className={inputClass}
               type="date"
               value={period.dueDate ?? ''}
+              disabled={!editable}
               onChange={(e) => void save({ dueDate: e.target.value || undefined })}
             />
           </Field>
@@ -170,25 +206,27 @@ export default function PeriodEditor({
         title="Charges"
         subtitle="One line per charge on the bill. Each has its own scope and split."
         actions={
-          <>
-            <Button onClick={() => setImporting(true)}>Import a bill</Button>
-            <Button
-              variant="primary"
-              onClick={() =>
-                setEditingCharge({
-                  id: newId('charge'),
-                  label: '',
-                  source: '',
-                  amountCents: 0,
-                  houseIds: data.houses.map((h) => h.id),
-                  basis: 'perPerson',
-                  collect: true,
-                })
-              }
-            >
-              Add charge
-            </Button>
-          </>
+          editable && (
+            <>
+              <Button onClick={() => setImporting(true)}>Import a bill</Button>
+              <Button
+                variant="primary"
+                onClick={() =>
+                  setEditingCharge({
+                    id: newId('charge'),
+                    label: '',
+                    source: '',
+                    amountCents: 0,
+                    houseIds: data.houses.map((h) => h.id),
+                    basis: 'perPerson',
+                    collect: true,
+                  })
+                }
+              >
+                Add charge
+              </Button>
+            </>
+          )
         }
       >
         {period.charges.length === 0 ? (
@@ -204,7 +242,8 @@ export default function PeriodEditor({
                   <button
                     type="button"
                     onClick={() => setEditingCharge(charge)}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
+                    disabled={!editable}
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-ink-50 disabled:cursor-default disabled:hover:bg-transparent sm:px-5"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -265,16 +304,18 @@ export default function PeriodEditor({
         )}
       </Card>
 
-      <OccupancyCard household={household} period={period} onSave={save} />
+      <OccupancyCard household={household} period={period} onSave={save} editable={editable} />
       <ResultsCard household={household} period={period} />
 
-      <div className="pt-2 no-print">
-        <Button variant="danger" onClick={() => void removePeriod()}>
-          Delete this period
-        </Button>
-      </div>
+      {access.unlocked && (
+        <div className="pt-2 no-print">
+          <Button variant="danger" onClick={() => void removePeriod()}>
+            Delete this period
+          </Button>
+        </div>
+      )}
 
-      {editingCharge && (
+      {editingCharge && editable && (
         <ChargeEditor
           household={household}
           charge={editingCharge}
@@ -288,7 +329,7 @@ export default function PeriodEditor({
         />
       )}
 
-      {importing && (
+      {importing && editable && (
         <ImportDialog
           household={household}
           period={period}
@@ -304,10 +345,12 @@ function OccupancyCard({
   household,
   period,
   onSave,
+  editable,
 }: {
   household: Household;
   period: BillPeriod;
   onSave: (next: Partial<BillPeriod>) => Promise<void>;
+  editable: boolean;
 }) {
   const { data } = household;
   const [open, setOpen] = useState(
@@ -360,6 +403,7 @@ function OccupancyCard({
                         type="number"
                         min={0}
                         value={occ?.persons ?? room.persons}
+                        disabled={!editable}
                         onChange={(e) => update(room.id, { persons: Number(e.target.value) })}
                       />
                     </td>
@@ -370,6 +414,7 @@ function OccupancyCard({
                         min={0}
                         max={period.daysInPeriod}
                         value={occ?.occupiedDays ?? period.daysInPeriod}
+                        disabled={!editable}
                         onChange={(e) => update(room.id, { occupiedDays: Number(e.target.value) })}
                       />
                     </td>

@@ -9,7 +9,7 @@ import PaymentDialog from './PaymentDialog';
 import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, ledgerFor } = household;
+  const { data, periods, resultsById, backend, auth, ledgerFor, access } = household;
   const symbol = data.settings.currencySymbol;
   const collectable = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
   const [periodId, setPeriodId] = useState<string | null>(null);
@@ -202,16 +202,18 @@ export default function CollectView({ household }: { household: Household }) {
                       {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
                       {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
                       {payment.status === 'rejected' && <Badge tone="red">rejected</Badge>}
-                      <Button
-                        variant="ghost"
-                        onClick={() => {
-                          if (confirm('Delete this payment record?')) {
-                            void backend?.deletePayment(payment.id);
-                          }
-                        }}
-                      >
-                        ✕
-                      </Button>
+                      {access.unlocked && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            if (confirm('Delete this payment record?')) {
+                              void backend?.deletePayment(payment.id);
+                            }
+                          }}
+                        >
+                          ✕
+                        </Button>
+                      )}
                     </div>
                   </li>
                 );

@@ -5,15 +5,20 @@ rules_version = '2';
  *
  * This file is the security boundary, not the app code — anyone can call the
  * Firestore API directly with their login, so a check that only exists in the
- * React app is not a check at all. Paste these rules into the Firebase console
- * (Firestore Database -> Rules) and publish them.
+ * React app is not a check at all. `npm run deploy` publishes it along with the
+ * app; or paste it into the Firebase console (Firestore Database -> Rules).
  *
  * The shape of it:
  *   - You must be signed in to see anything. The household's bills are not public.
  *   - Admins may write everything.
+ *   - Managers run the bills: periods, payments and the household settings.
+ *     They cannot touch rooms, logins or roles. The app also keeps a
+ *     manager's riskier actions behind "admin mode", but that guards against
+ *     slips rather than people, so it does not appear here.
  *   - A room may read everything (they are splitting these bills together, so
  *     they are entitled to check the workings) but may only write one thing:
- *     a payment claim about their own room, which an admin then confirms.
+ *     a payment claim about their own room, which an admin or manager then
+ *     confirms.
  *   - Nobody can grant themselves a role or change which room they speak for.
  */
 service cloud.firestore {
@@ -33,6 +38,15 @@ service cloud.firestore {
 
     function isAdmin() {
       return signedIn() && profileExists() && profile().role == 'admin';
+    }
+
+    function isManager() {
+      return signedIn() && profileExists() && profile().role == 'manager';
+    }
+
+    /** Admins and managers: the people who run the bills. */
+    function runsBills() {
+      return isAdmin() || isManager();
     }
 
     /** The room this login speaks for, or null. */
@@ -62,6 +76,7 @@ service cloud.firestore {
     match /meta/{document} {
       allow read: if signedIn();
       allow write: if isAdmin() || (signedIn() && noAdminYet());
+      allow update: if isManager() && document == 'settings';
     }
 
     match /rooms/{roomId} {
@@ -71,13 +86,13 @@ service cloud.firestore {
 
     match /periods/{periodId} {
       allow read: if signedIn();
-      allow write: if isAdmin() || (signedIn() && noAdminYet());
+      allow write: if runsBills() || (signedIn() && noAdminYet());
     }
 
     match /payments/{paymentId} {
       allow read: if signedIn();
 
-      allow create: if isAdmin() || (
+      allow create: if runsBills() || (
         signedIn()
         && request.resource.data.roomId == myRoomId()
         && request.resource.data.status == 'claimed'
@@ -86,7 +101,7 @@ service cloud.firestore {
         && request.resource.data.amountCents > 0
       );
 
-      allow update, delete: if isAdmin();
+      allow update, delete: if runsBills();
     }
 
     match /{document=**} {

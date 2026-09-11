@@ -1,0 +1,25 @@
+/** Who may do what, worked out in one place so every screen agrees. */
+
+import type { BillPeriod, Role } from './types';
+
+export interface Access {
+  runBills: boolean;
+  unlocked: boolean;
+  managePeople: boolean;
+  hasAdminMode: boolean;
+}
+
+export function accessFor(role: Role | undefined, adminMode: boolean): Access {
+  switch (role) {
+    case 'admin':
+      return { runBills: true, unlocked: true, managePeople: true, hasAdminMode: false };
+    case 'manager':
+      return { runBills: true, unlocked: adminMode, managePeople: false, hasAdminMode: true };
+    default:
+      return { runBills: false, unlocked: false, managePeople: false, hasAdminMode: false };
+  }
+}
+
+export function canEditPeriod(access: Access, period: Pick<BillPeriod, 'status'>): boolean {
+  return access.runBills && (access.unlocked || period.status === 'draft');
+}

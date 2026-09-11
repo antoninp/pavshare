@@ -1,6 +1,7 @@
 /** The one place the UI talks to the backend. */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { accessFor, type Access } from '../domain/access';
 import { buildLedger, computePeriod, type PeriodResult } from '../domain/calc';
 import { DEFAULT_SETTINGS } from '../domain/seed';
 import type { HouseholdData } from '../domain/types';
@@ -16,6 +17,11 @@ const EMPTY: HouseholdData = {
   settings: DEFAULT_SETTINGS,
 };
 
+const ADMIN_MODE_PROMPT =
+  'Turn on admin mode?\n\n' +
+  'This lets you change bills that are already published, delete periods and payments, ' +
+  'and edit the settings. Switch it off again when you are done.';
+
 export interface Household {
   backend: Backend | null;
   auth: AuthState;
@@ -23,7 +29,10 @@ export interface Household {
   periods: HouseholdData['periods'];
   resultsById: Map<string, PeriodResult>;
   ledgerFor: (roomId: string) => ReturnType<typeof buildLedger>;
-  isAdmin: boolean;
+  access: Access;
+  adminMode: boolean;
+  enterAdminMode: () => void;
+  exitAdminMode: () => void;
   myRoomId: string | null;
 }
 
@@ -31,6 +40,7 @@ export function useHousehold(): Household {
   const [backend, setBackend] = useState<Backend | null>(null);
   const [auth, setAuth] = useState<AuthState>({ status: 'loading', user: null });
   const [data, setData] = useState<HouseholdData>(EMPTY);
+  const [adminMode, setAdminMode] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -48,6 +58,16 @@ export function useHousehold(): Household {
       cleanups.forEach((fn) => fn());
     };
   }, []);
+
+  const uid = auth.user?.uid;
+  useEffect(() => {
+    setAdminMode(false);
+  }, [uid]);
+
+  const enterAdminMode = useCallback(() => {
+    if (confirm(ADMIN_MODE_PROMPT)) setAdminMode(true);
+  }, []);
+  const exitAdminMode = useCallback(() => setAdminMode(false), []);
 
   const periods = useMemo(
     () =>
@@ -82,7 +102,10 @@ export function useHousehold(): Household {
     periods,
     resultsById,
     ledgerFor,
-    isAdmin: auth.user?.role === 'admin',
+    access: accessFor(auth.user?.role, adminMode),
+    adminMode,
+    enterAdminMode,
+    exitAdminMode,
     myRoomId: auth.user?.roomId ?? null,
   };
 }

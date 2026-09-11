@@ -66,8 +66,13 @@ export class DemoBackend implements Backend {
   async signIn(email: string): Promise<void> {
     const choice = email.trim();
     const user: UserProfile =
-      choice === 'admin'
-        ? { uid: 'demo-admin', email: 'admin@demo', displayName: 'House admin', role: 'admin' }
+      choice === 'admin' || choice === 'manager'
+        ? {
+            uid: `demo-${choice}`,
+            email: `${choice}@demo`,
+            displayName: choice === 'admin' ? 'House admin' : 'House manager',
+            role: choice,
+          }
         : {
             uid: `demo-${choice}`,
             email: `${choice}@demo`,

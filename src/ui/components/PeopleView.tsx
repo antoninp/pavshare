@@ -101,7 +101,7 @@ export default function PeopleView({ household }: { household: Household }) {
 
       <Card
         title="Logins"
-        subtitle="Link each account to a room. Only an admin can edit bills and confirm payments."
+        subtitle="Link each account to a room and choose its role. A manager runs the bills and collects payments; an admin can also change rooms, logins and roles."
       >
         {backend?.kind === 'demo' ? (
           <div className="px-4 py-4 sm:px-5">
@@ -152,7 +152,8 @@ export default function PeopleView({ household }: { household: Household }) {
                     }
                     onChange={(e) => void assign(user, { role: e.target.value as UserProfile['role'] })}
                   >
-                    <option value="room">Room</option>
+                    <option value="room">Housemate</option>
+                    <option value="manager">Manager</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>

@@ -77,7 +77,7 @@ export interface Payment {
   reviewedAt?: string;
 }
 
-export type Role = 'admin' | 'room';
+export type Role = 'admin' | 'manager' | 'room';
 
 export interface UserProfile {
   uid: string;

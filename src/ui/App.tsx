@@ -12,16 +12,17 @@ type Tab = 'mine' | 'bills' | 'collect' | 'people' | 'settings';
 
 const ROOM_TABS: Array<{ id: Tab; label: string }> = [{ id: 'mine', label: 'My bill' }];
 
-const ADMIN_TABS: Array<{ id: Tab; label: string }> = [
+const BILL_TABS: Array<{ id: Tab; label: string }> = [
   { id: 'bills', label: 'Bills' },
   { id: 'collect', label: 'Collect' },
-  { id: 'people', label: 'People' },
-  { id: 'settings', label: 'Settings' },
 ];
+
+const PEOPLE_TAB: { id: Tab; label: string } = { id: 'people', label: 'People' };
+const SETTINGS_TAB: { id: Tab; label: string } = { id: 'settings', label: 'Settings' };
 
 export default function App() {
   const household = useHousehold();
-  const { backend, auth, data, isAdmin } = household;
+  const { backend, auth, data, access, adminMode, enterAdminMode, exitAdminMode } = household;
   const [tab, setTab] = useState<Tab>('mine');
 
   if (!backend || auth.status === 'loading') {
@@ -36,8 +37,13 @@ export default function App() {
     return <LoginScreen backend={backend} data={data} />;
   }
 
-  const tabs = isAdmin
-    ? [...(household.myRoomId ? ROOM_TABS : []), ...ADMIN_TABS]
+  const tabs = access.runBills
+    ? [
+        ...(household.myRoomId ? ROOM_TABS : []),
+        ...BILL_TABS,
+        ...(access.managePeople ? [PEOPLE_TAB] : []),
+        ...(access.unlocked ? [SETTINGS_TAB] : []),
+      ]
     : ROOM_TABS;
   const activeTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
 
@@ -55,12 +61,22 @@ export default function App() {
               </h1>
               <p className="truncate text-xs text-ink-500">
                 {auth.user.displayName || auth.user.email}
-                {isAdmin && ' · admin'}
+                {auth.user.role !== 'room' && ` · ${auth.user.role}`}
               </p>
             </div>
-            <Button variant="ghost" onClick={() => void backend.signOut()}>
-              Sign out
-            </Button>
+            <div className="flex shrink-0 items-center gap-2">
+              {access.hasAdminMode && (
+                <Button
+                  variant={adminMode ? 'danger' : 'secondary'}
+                  onClick={adminMode ? exitAdminMode : enterAdminMode}
+                >
+                  {adminMode ? 'Exit admin mode' : 'Admin mode'}
+                </Button>
+              )}
+              <Button variant="ghost" onClick={() => void backend.signOut()}>
+                Sign out
+              </Button>
+            </div>
           </div>
 
           {tabs.length > 1 && (
@@ -92,6 +108,14 @@ export default function App() {
           <Banner tone="warn">
             You are signed in, but the house admin has not linked your account to a room yet. Ask
             them to add you under <strong>People</strong>.
+          </Banner>
+        )}
+
+        {access.hasAdminMode && adminMode && (
+          <Banner tone="warn">
+            <strong className="font-semibold">Admin mode is on.</strong> You can change published
+            bills, delete periods and payments, and edit the settings. Switch it off when you are
+            done.
           </Banner>
         )}
 

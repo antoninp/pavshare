@@ -62,6 +62,9 @@ function DemoLogin({ backend, data }: { backend: Backend; data: HouseholdData })
           >
             House admin (full access)
           </Button>
+          <Button className="w-full" disabled={busy} onClick={() => void choose('manager')}>
+            House manager (bills and payments)
+          </Button>
           {data.rooms.map((room) => (
             <Button
               key={room.id}
