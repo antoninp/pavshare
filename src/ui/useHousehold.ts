@@ -14,6 +14,7 @@ const EMPTY: HouseholdData = {
   periods: [],
   payments: [],
   users: [],
+  attachments: [],
   settings: DEFAULT_SETTINGS,
 };
 

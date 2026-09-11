@@ -1,11 +1,13 @@
 /** Admin: everything about one billing period. */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { canEditPeriod } from '../../domain/access';
 import { daysBetween } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
-import type { BillPeriod, Charge } from '../../domain/types';
+import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
+import { humanSize } from '../../storage/fileChunks';
+import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
 import ChargeEditor from './ChargeEditor';
 import ImportDialog from './ImportDialog';
@@ -304,6 +306,7 @@ export default function PeriodEditor({
         )}
       </Card>
 
+      <BillFilesCard household={household} period={period} />
       <OccupancyCard household={household} period={period} onSave={save} editable={editable} />
       <ResultsCard household={household} period={period} />
 
@@ -424,6 +427,101 @@ function OccupancyCard({
             </tbody>
           </table>
         </div>
+      )}
+    </Card>
+  );
+}
+
+function BillFilesCard({ household, period }: { household: Household; period: BillPeriod }) {
+  const { data, backend, access } = household;
+  const files = data.attachments.filter((a) => a.periodId === period.id);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const picker = useRef<HTMLInputElement>(null);
+
+  const run = async (work: () => Promise<void>) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await work();
+    } catch (err) {
+      setError((err as Error)?.message ?? 'That did not work.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = (file: Attachment) => {
+    if (!confirm(`Delete ${file.name}? The bill itself stays, only the file goes.`)) return;
+    void run(async () => backend?.deleteAttachment(file.id));
+  };
+
+  return (
+    <Card
+      title="Bill files"
+      subtitle="The PDFs and screenshots these charges came from. Everyone in the house can download them."
+      actions={
+        access.runBills && (
+          <>
+            <Button onClick={() => picker.current?.click()} disabled={busy}>
+              {busy ? 'Working…' : 'Add file'}
+            </Button>
+            <input
+              ref={picker}
+              type="file"
+              className="hidden"
+              accept="application/pdf,image/*"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) void run(async () => void backend?.addAttachment(period.id, file));
+              }}
+            />
+          </>
+        )
+      }
+    >
+      {error && (
+        <div className="px-4 pt-4 sm:px-5">
+          <Banner tone="error">{error}</Banner>
+        </div>
+      )}
+      {files.length === 0 ? (
+        <Empty>No files kept for this period yet.</Empty>
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {files.map((file) => (
+            <li
+              key={file.id}
+              className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+            >
+              <div className="min-w-0">
+                <div className="truncate font-medium text-ink-800">{file.name}</div>
+                <div className="mt-0.5 text-xs text-ink-500">
+                  {humanSize(file.sizeBytes)} · kept{' '}
+                  {formatDate(file.uploadedAt.slice(0, 10), data.settings.locale)}
+                </div>
+              </div>
+              <div className="flex shrink-0 items-center gap-1">
+                <Button
+                  disabled={busy}
+                  onClick={() =>
+                    void run(async () => {
+                      if (backend) await downloadAttachment(backend, file);
+                    })
+                  }
+                >
+                  Download
+                </Button>
+                {access.unlocked && (
+                  <Button variant="ghost" disabled={busy} onClick={() => remove(file)}>
+                    ✕
+                  </Button>
+                )}
+              </div>
+            </li>
+          ))}
+        </ul>
       )}
     </Card>
   );

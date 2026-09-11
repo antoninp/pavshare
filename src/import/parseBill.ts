@@ -149,31 +149,23 @@ function parseMercury(text: string): ParsedBill {
 
 function parseWaterStatement(text: string): ParsedBill {
   const notes: string[] = [];
-  const charges: ParsedCharge[] = [];
+  let charges = dedupe(readWaterLines(firstSection(text)));
 
-  const linePattern =
-    /(Wastewater|Water)\s+for\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(\s*([\d.]+)\s*(kL|m3|L)?\s*at\s*\$([\d.]+)\s*\/\s*(?:kL|m3|L)\s*\)\s*[-–]?\s*\$([\d,]+\.\d{2})/gi;
-
-  for (const match of text.matchAll(linePattern)) {
-    charges.push({
-      label: /wastewater/i.test(match[1]!) ? 'Wastewater' : 'Water',
-      amountCents: parseAmount(match[7]!),
-      ...span(parseSlashDate(match[2]!), parseSlashDate(match[3]!)),
-      quantity: Number(match[4]),
-      unit: match[5] ?? 'kL',
-      unitRateCents: Math.round(Number(match[6]) * 100),
-      suggestSharedWithB: true,
-      confidence: 'high',
-    });
-  }
-
-  const deduped = dedupe(charges);
-  charges.length = 0;
-  charges.push(...deduped);
+  if (charges.length === 0) charges = dedupe(readWaterLines(text));
 
   const statedTotalCents =
     money(/Total\s+Outstanding:?\s*\$([\d,]+\.\d{2})/i, text) ??
     money(/Amount\s+Due:?\s*\$([\d,]+\.\d{2})/i, text);
+
+  if (statedTotalCents != null && total(charges) > statedTotalCents) {
+    const byLabel = dedupeByLabel(charges);
+    if (total(byLabel) <= statedTotalCents && byLabel.length < charges.length) {
+      charges = byLabel;
+      notes.push(
+        'This invoice listed the same charges more than once, so only the first of each was kept. Check them against the paper bill.',
+      );
+    }
+  }
 
   if (charges.length === 0 && statedTotalCents != null) {
     charges.push({
@@ -187,7 +179,7 @@ function parseWaterStatement(text: string): ParsedBill {
     );
   }
 
-  const sum = charges.reduce((a, c) => a + c.amountCents, 0);
+  const sum = total(charges);
   if (statedTotalCents != null && charges.length > 1 && sum !== statedTotalCents) {
     notes.push(`The lines add up to ${fmt(sum)} but the invoice total is ${fmt(statedTotalCents)}.`);
   }
@@ -234,6 +226,40 @@ function readWaterStatementName(text: string): string {
   const line = /^([^\n]*Property\s+Services[^\n]*)$/im.exec(text)?.[1];
   if (!line) return 'Water statement';
   return line.split(/\s+ABN\b|\s+Generated\s+on\b|\s{2,}/i)[0]!.trim() || 'Water statement';
+}
+
+function firstSection(text: string): string {
+  const repeat = /Payment\s+Advice|^[^\n]*\bItem\s*#/im.exec(text);
+  return repeat ? text.slice(0, repeat.index) : text;
+}
+
+function readWaterLines(text: string): ParsedCharge[] {
+  const linePattern =
+    /(Wastewater|Water)\s+for\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(\s*([\d.]+)\s*(kL|m3|L)?\s*at\s*\$([\d.]+)\s*\/\s*(?:kL|m3|L)\s*\)\s*[-–]?\s*\$([\d,]+\.\d{2})/gi;
+
+  return [...text.matchAll(linePattern)].map((match) => ({
+    label: /wastewater/i.test(match[1]!) ? 'Wastewater' : 'Water',
+    amountCents: parseAmount(match[7]!),
+    ...span(parseSlashDate(match[2]!), parseSlashDate(match[3]!)),
+    quantity: Number(match[4]),
+    unit: match[5] ?? 'kL',
+    unitRateCents: Math.round(Number(match[6]) * 100),
+    suggestSharedWithB: true,
+    confidence: 'high' as const,
+  }));
+}
+
+function total(charges: ParsedCharge[]): number {
+  return charges.reduce((a, c) => a + c.amountCents, 0);
+}
+
+function dedupeByLabel(charges: ParsedCharge[]): ParsedCharge[] {
+  const seen = new Set<string>();
+  return charges.filter((c) => {
+    if (seen.has(c.label)) return false;
+    seen.add(c.label);
+    return true;
+  });
 }
 
 function dedupe(charges: ParsedCharge[]): ParsedCharge[] {

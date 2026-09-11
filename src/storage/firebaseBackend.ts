@@ -17,6 +17,7 @@ import {
   deleteDoc,
   doc,
   getDoc,
+  getDocs,
   getFirestore,
   onSnapshot,
   setDoc,
@@ -26,6 +27,7 @@ import {
 
 import { DEFAULT_SETTINGS, buildSeedData } from '../domain/seed';
 import type {
+  Attachment,
   BillPeriod,
   House,
   HouseholdData,
@@ -34,7 +36,8 @@ import type {
   Settings,
   UserProfile,
 } from '../domain/types';
-import type { AuthState, Backend } from './backend';
+import { newId, type AuthState, type Backend } from './backend';
+import { checkSize, decodeBase64, encodeBase64, splitChunks } from './fileChunks';
 import { firebaseConfig } from './firebaseConfig';
 
 const SETTINGS_DOC = 'meta/settings';
@@ -49,7 +52,13 @@ export class FirebaseBackend implements Backend {
   private db: Firestore;
 
   private authState: AuthState = { status: 'loading', user: null };
-  private data: HouseholdData = { ...buildSeedData(), periods: [], payments: [], users: [] };
+  private data: HouseholdData = {
+    ...buildSeedData(),
+    periods: [],
+    payments: [],
+    users: [],
+    attachments: [],
+  };
   private hasData = false;
 
   private authListeners = new Set<(s: AuthState) => void>();
@@ -124,6 +133,10 @@ export class FirebaseBackend implements Backend {
       batch.delete(doc(this.db, 'payments', payment.id));
     }
     await batch.commit();
+
+    for (const file of this.data.attachments.filter((a) => a.periodId === periodId)) {
+      await this.deleteAttachment(file.id);
+    }
   }
 
   async savePayment(payment: Payment): Promise<void> {
@@ -144,6 +157,51 @@ export class FirebaseBackend implements Backend {
 
   async deleteUser(uid: string): Promise<void> {
     await deleteDoc(doc(this.db, 'users', uid));
+  }
+
+  async addAttachment(periodId: string, file: File): Promise<Attachment> {
+    checkSize(file.name, file.size);
+    const parts = splitChunks(encodeBase64(new Uint8Array(await file.arrayBuffer())));
+    const id = newId('file');
+
+    for (const [index, data] of parts.entries()) {
+      await setDoc(doc(this.db, 'attachments', id, 'chunks', String(index)), { data });
+    }
+
+    const attachment: Attachment = {
+      id,
+      periodId,
+      name: file.name,
+      contentType: file.type || 'application/octet-stream',
+      sizeBytes: file.size,
+      chunks: parts.length,
+      uploadedBy: this.auth.currentUser?.uid ?? 'unknown',
+      uploadedAt: new Date().toISOString(),
+    };
+    await setDoc(doc(this.db, 'attachments', id), stripUndefined(attachment));
+    return attachment;
+  }
+
+  async readAttachment(id: string): Promise<Blob> {
+    const snapshot = await getDocs(collection(this.db, 'attachments', id, 'chunks'));
+    if (snapshot.empty) throw new Error('That file is no longer in the database.');
+
+    const parts: string[] = [];
+    snapshot.forEach((chunk) => {
+      parts[Number(chunk.id)] = (chunk.data() as { data: string }).data;
+    });
+
+    const type =
+      this.data.attachments.find((a) => a.id === id)?.contentType ?? 'application/octet-stream';
+    return new Blob([decodeBase64(parts.join(''))], { type });
+  }
+
+  async deleteAttachment(id: string): Promise<void> {
+    const snapshot = await getDocs(collection(this.db, 'attachments', id, 'chunks'));
+    const batch = writeBatch(this.db);
+    snapshot.forEach((chunk) => batch.delete(chunk.ref));
+    batch.delete(doc(this.db, 'attachments', id));
+    await batch.commit();
   }
 
   private async handleAuthChange(user: User | null): Promise<void> {
@@ -201,6 +259,7 @@ export class FirebaseBackend implements Backend {
       bind<BillPeriod>('periods', (periods) => (this.data.periods = periods)),
       bind<Payment>('payments', (payments) => (this.data.payments = payments)),
       bind<UserProfile>('users', (users) => (this.data.users = users)),
+      bind<Attachment>('attachments', (files) => (this.data.attachments = files)),
       onSnapshot(doc(this.db, SETTINGS_DOC), (snap) => {
         this.data.settings = snap.exists()
           ? { ...DEFAULT_SETTINGS, ...(snap.data() as Settings) }

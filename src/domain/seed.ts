@@ -160,6 +160,7 @@ export function buildSeedData(): HouseholdData {
     ],
     payments: [],
     users: [],
+    attachments: [],
     settings: DEFAULT_SETTINGS,
   };
 }

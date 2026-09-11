@@ -104,6 +104,16 @@ service cloud.firestore {
       allow update, delete: if runsBills();
     }
 
+    match /attachments/{attachmentId} {
+      allow read: if signedIn();
+      allow write: if runsBills();
+
+      match /chunks/{index} {
+        allow read: if signedIn();
+        allow write: if runsBills();
+      }
+    }
+
     match /{document=**} {
       allow read, write: if false;
     }

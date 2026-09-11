@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { formatMoney } from '../../domain/money';
-import type { Payment } from '../../domain/types';
+import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
+import { humanSize } from '../../storage/fileChunks';
+import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
 import PaymentDialog from './PaymentDialog';
 import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
@@ -19,6 +21,24 @@ export default function RoomView({ household }: { household: Household }) {
     () => (myRoomId ? ledgerFor(myRoomId) : null),
     [myRoomId, ledgerFor],
   );
+
+  const billFiles = useMemo(() => {
+    const shown = new Set(visible.map((p) => p.id));
+    return data.attachments
+      .filter((a) => shown.has(a.periodId))
+      .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
+  }, [data.attachments, visible]);
+
+  const [fileError, setFileError] = useState<string | null>(null);
+  const download = async (file: Attachment) => {
+    if (!backend) return;
+    setFileError(null);
+    try {
+      await downloadAttachment(backend, file);
+    } catch (err) {
+      setFileError((err as Error)?.message ?? 'Could not fetch that file.');
+    }
+  };
 
   if (!room || !myRoomId) {
     return (
@@ -201,6 +221,40 @@ export default function RoomView({ household }: { household: Household }) {
                 </div>
               </li>
             ))}
+          </ul>
+        )}
+      </Card>
+
+      <Card
+        title="Bill files"
+        subtitle="The original invoices behind these charges. Check them yourself whenever you like."
+      >
+        {fileError && (
+          <div className="px-4 pt-4 sm:px-5">
+            <Banner tone="error">{fileError}</Banner>
+          </div>
+        )}
+        {billFiles.length === 0 ? (
+          <Empty>No bills have been attached yet.</Empty>
+        ) : (
+          <ul className="divide-y divide-ink-100">
+            {billFiles.map((file) => {
+              const period = periods.find((p) => p.id === file.periodId);
+              return (
+                <li
+                  key={file.id}
+                  className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
+                >
+                  <div className="min-w-0">
+                    <div className="truncate font-medium text-ink-800">{file.name}</div>
+                    <div className="mt-0.5 text-xs text-ink-500">
+                      {period?.label ?? 'unknown month'} · {humanSize(file.sizeBytes)}
+                    </div>
+                  </div>
+                  <Button onClick={() => void download(file)}>Download</Button>
+                </li>
+              );
+            })}
           </ul>
         )}
       </Card>

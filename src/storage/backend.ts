@@ -1,6 +1,7 @@
 /** The seam between the app and wherever the data lives. */
 
 import type {
+  Attachment,
   BillPeriod,
   HouseholdData,
   Payment,
@@ -38,6 +39,10 @@ export interface Backend {
   saveSettings(settings: Settings): Promise<void>;
   saveUser(user: UserProfile): Promise<void>;
   deleteUser(uid: string): Promise<void>;
+
+  addAttachment(periodId: string, file: File): Promise<Attachment>;
+  readAttachment(id: string): Promise<Blob>;
+  deleteAttachment(id: string): Promise<void>;
 }
 
 export function newId(prefix: string): string {

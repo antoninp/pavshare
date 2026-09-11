@@ -87,12 +87,25 @@ export interface UserProfile {
   roomId?: string;
 }
 
+export interface Attachment {
+  id: string;
+  periodId: string;
+  name: string;
+  contentType: string;
+  sizeBytes: number;
+  chunks: number;
+  uploadedBy: string;
+  uploadedAt: string;
+  source?: string;
+}
+
 export interface HouseholdData {
   houses: House[];
   rooms: Room[];
   periods: BillPeriod[];
   payments: Payment[];
   users: UserProfile[];
+  attachments: Attachment[];
   settings: Settings;
 }
 

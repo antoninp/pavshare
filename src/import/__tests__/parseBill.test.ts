@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseBill, parseLongDate, parseSlashDate } from '../parseBill';
-import { MERCURY_BILL, WATER_BILL } from './fixtures';
+import { MERCURY_BILL, WATER_BILL, WATER_BILL_DOUBLED } from './fixtures';
 
 describe('date readers', () => {
   it('reads the long form Mercury prints', () => {
@@ -108,6 +108,21 @@ describe('water statement', () => {
     expect(bill.statedTotalCents).toBe(43_067);
     expect(bill.charges.reduce((a, c) => a + c.amountCents, 0)).toBe(43_067);
     expect(bill.notes).toEqual([]);
+  });
+
+  it('reads only the top section, so the repeat underneath is not billed twice', () => {
+    const doubled = parseBill(WATER_BILL_DOUBLED);
+    expect(doubled.charges.map((c) => c.label)).toEqual(['Water', 'Wastewater']);
+    expect(doubled.charges.reduce((a, c) => a + c.amountCents, 0)).toBe(43_067);
+    expect(doubled.charges[0]!.coversFrom).toBe('2026-07-17');
+  });
+
+  it('never adds up to more than the invoice says', () => {
+    const tableOnly = WATER_BILL_DOUBLED.slice(
+      WATER_BILL_DOUBLED.indexOf('Payment Advice'),
+    ).concat('\nTotal Outstanding:   $430.67\nWastewater\n');
+    const bill = parseBill(tableOnly);
+    expect(bill.charges.reduce((a, c) => a + c.amountCents, 0)).toBeLessThanOrEqual(43_067);
   });
 
   it('falls back to the total when a screenshot loses the itemised lines', () => {

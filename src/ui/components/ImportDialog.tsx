@@ -36,7 +36,7 @@ export default function ImportDialog({
   onCancel: () => void;
   onImport: (charges: Charge[]) => Promise<void>;
 }) {
-  const { data } = household;
+  const { data, backend } = household;
   const symbol = data.settings.currencySymbol;
   const otherHouses = data.houses.map((h) => h.id).filter((id) => id !== HOUSE_A);
 
@@ -46,11 +46,14 @@ export default function ImportDialog({
   const [bill, setBill] = useState<ParsedBill | null>(null);
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [busy, setBusy] = useState(false);
+  const [source, setSource] = useState<File | null>(null);
+  const [keepFile, setKeepFile] = useState(true);
 
   const handleFile = async (file: File) => {
     setError(null);
     setBill(null);
     setDrafts([]);
+    setSource(file);
     if (!isPdf(file) && !isImage(file)) {
       setError('Please choose a PDF or an image of the bill.');
       return;
@@ -98,6 +101,14 @@ export default function ImportDialog({
     if (!bill) return;
     setBusy(true);
     try {
+      if (keepFile && source && backend) {
+        try {
+          await backend.addAttachment(period.id, source);
+        } catch (err) {
+          setError((err as Error)?.message ?? 'Could not keep the file.');
+          return;
+        }
+      }
       const charges: Charge[] = drafts
         .filter((d) => d.include && parseAmount(d.amount) !== 0)
         .map((d) => ({
@@ -152,7 +163,7 @@ export default function ImportDialog({
                   Choose the bill — PDF or screenshot
                 </span>
                 <span className="text-xs text-ink-500">
-                  Read on your device. The file is never uploaded anywhere.
+                  Read on your device, and kept with the bill so anyone can check it later.
                 </span>
                 <input
                   type="file"
@@ -268,6 +279,21 @@ export default function ImportDialog({
                   </div>
                 ))}
               </div>
+
+              {source && (
+                <label className="flex items-start gap-2.5 border-t border-ink-100 pt-4 text-sm text-ink-700">
+                  <input
+                    type="checkbox"
+                    className="mt-0.5 size-4 shrink-0 accent-ink-900"
+                    checked={keepFile}
+                    onChange={(e) => setKeepFile(e.target.checked)}
+                  />
+                  <span>
+                    Keep <span className="font-medium text-ink-900">{source.name}</span> with this
+                    bill, so the whole house can check the charges against it.
+                  </span>
+                </label>
+              )}
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 pt-4">
                 <span className="text-sm text-ink-600">

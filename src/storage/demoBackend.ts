@@ -2,6 +2,7 @@
 
 import { buildSeedData } from '../domain/seed';
 import type {
+  Attachment,
   BillPeriod,
   HouseholdData,
   Payment,
@@ -9,15 +10,20 @@ import type {
   Settings,
   UserProfile,
 } from '../domain/types';
-import type { AuthState, Backend } from './backend';
+import { newId, type AuthState, type Backend } from './backend';
+import { checkSize, decodeBase64, encodeBase64 } from './fileChunks';
 
 const DATA_KEY = 'billsplit.demo.data.v1';
 const USER_KEY = 'billsplit.demo.user.v1';
+const FILE_PREFIX = 'billsplit.demo.file.';
 
 function read(): HouseholdData {
   try {
     const raw = localStorage.getItem(DATA_KEY);
-    if (raw) return JSON.parse(raw) as HouseholdData;
+    if (raw) {
+      const saved = JSON.parse(raw) as HouseholdData;
+      return { ...saved, attachments: saved.attachments ?? [] };
+    }
   } catch {
   }
   const seeded = buildSeedData();
@@ -110,10 +116,14 @@ export class DemoBackend implements Backend {
   }
 
   async deletePeriod(periodId: string): Promise<void> {
+    for (const file of this.data.attachments.filter((a) => a.periodId === periodId)) {
+      localStorage.removeItem(FILE_PREFIX + file.id);
+    }
     this.mutate((d) => ({
       ...d,
       periods: d.periods.filter((p) => p.id !== periodId),
       payments: d.payments.filter((p) => p.periodId !== periodId),
+      attachments: d.attachments.filter((a) => a.periodId !== periodId),
     }));
   }
 
@@ -135,6 +145,43 @@ export class DemoBackend implements Backend {
 
   async deleteUser(uid: string): Promise<void> {
     this.mutate((d) => ({ ...d, users: d.users.filter((u) => u.uid !== uid) }));
+  }
+
+  async addAttachment(periodId: string, file: File): Promise<Attachment> {
+    checkSize(file.name, file.size);
+    const base64 = encodeBase64(new Uint8Array(await file.arrayBuffer()));
+    const attachment: Attachment = {
+      id: newId('file'),
+      periodId,
+      name: file.name,
+      contentType: file.type || 'application/octet-stream',
+      sizeBytes: file.size,
+      chunks: 1,
+      uploadedBy: this.auth.user?.uid ?? 'demo',
+      uploadedAt: new Date().toISOString(),
+    };
+    try {
+      localStorage.setItem(FILE_PREFIX + attachment.id, base64);
+    } catch {
+      throw new Error(
+        'This browser has no room left for that file. Demo mode keeps files on the device — connect Firebase to share them with the house.',
+      );
+    }
+    this.mutate((d) => ({ ...d, attachments: [...d.attachments, attachment] }));
+    return attachment;
+  }
+
+  async readAttachment(id: string): Promise<Blob> {
+    const base64 = localStorage.getItem(FILE_PREFIX + id);
+    if (base64 == null) throw new Error('That file is not saved in this browser.');
+    const type =
+      this.data.attachments.find((a) => a.id === id)?.contentType ?? 'application/octet-stream';
+    return new Blob([decodeBase64(base64)], { type });
+  }
+
+  async deleteAttachment(id: string): Promise<void> {
+    localStorage.removeItem(FILE_PREFIX + id);
+    this.mutate((d) => ({ ...d, attachments: d.attachments.filter((a) => a.id !== id) }));
   }
 
   reset(): void {
