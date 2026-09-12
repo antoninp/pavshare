@@ -111,8 +111,9 @@ export default function RoomView({ household }: { household: Household }) {
           </p>
           {ledger && ledger.balanceCents !== owed && (
             <p className="mt-1 text-xs text-ink-500">
-              {formatMoney(ledger.balanceCents, symbol)} across every month, counting what you have
-              already paid.
+              {ledger.balanceCents < 0
+                ? `${formatMoney(-ledger.balanceCents, symbol)} in credit across every month — you have paid a little over.`
+                : `${formatMoney(ledger.balanceCents, symbol)} across every month, counting what you have already paid.`}
             </p>
           )}
 
@@ -159,14 +160,14 @@ export default function RoomView({ household }: { household: Household }) {
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  {entry.runningBalanceCents === 0 ? (
+                  {entry.balanceCents <= 0 ? (
                     <Badge tone="green">settled</Badge>
                   ) : (
                     <>
                       <div className="font-medium tabular text-ink-900">
-                        {formatMoney(entry.runningBalanceCents, symbol)}
+                        {formatMoney(entry.balanceCents, symbol)}
                       </div>
-                      <div className="text-[11px] text-ink-400">running balance</div>
+                      <div className="text-[11px] text-ink-400">still to pay</div>
                     </>
                   )}
                 </div>
@@ -257,12 +258,14 @@ function BillCard({
     >
       <div className="px-4 py-4 sm:px-5">
         <p className="text-2xl font-semibold tracking-tight tabular text-ink-900">
-          {formatMoney(statement.balanceCents, symbol)}
+          {formatMoney(Math.max(0, statement.balanceCents), symbol)}
         </p>
         <p className="mt-1 text-xs text-ink-500">
-          {statement.balanceCents <= 0
-            ? 'Nothing outstanding for this bill.'
-            : `of ${formatMoney(statement.totalDueCents, symbol)} owed`}
+          {statement.balanceCents < 0
+            ? `Paid in full — ${formatMoney(-statement.balanceCents, symbol)} over.`
+            : statement.balanceCents === 0
+              ? 'Nothing outstanding for this bill.'
+              : `of ${formatMoney(statement.totalDueCents, symbol)} owed`}
           {statement.pendingCents > 0 &&
             ` · ${formatMoney(statement.pendingCents, symbol)} waiting to be confirmed`}
         </p>

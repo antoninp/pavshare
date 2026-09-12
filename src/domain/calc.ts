@@ -195,6 +195,7 @@ export interface LedgerEntry {
   label: string;
   dueCents: number;
   paidCents: number;
+  balanceCents: number;
   runningBalanceCents: number;
 }
 
@@ -226,6 +227,7 @@ export function buildLedger(
       label: period.label,
       dueCents: statement.totalDueCents,
       paidCents: statement.paidCents,
+      balanceCents: statement.balanceCents,
       runningBalanceCents: running,
     });
   }

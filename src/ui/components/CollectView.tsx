@@ -175,7 +175,9 @@ export default function CollectView({ household }: { household: Household }) {
                       {statement.paidCents > 0 &&
                         ` · paid ${formatMoney(statement.paidCents, symbol)}`}
                       {overall !== statement.balanceCents &&
-                        ` · ${formatMoney(overall, symbol)} across all months`}
+                        (overall < 0
+                          ? ` · ${formatMoney(-overall, symbol)} in credit across all months`
+                          : ` · ${formatMoney(overall, symbol)} across all months`)}
                     </p>
                   </div>
                   <div className="flex items-center gap-3">

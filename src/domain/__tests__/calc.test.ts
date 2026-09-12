@@ -242,6 +242,43 @@ describe('ledger', () => {
     expect(ledger.balanceCents).toBe(2_500);
   });
 
+  it('settles a month that was paid, even when an earlier one was overpaid', () => {
+    const july = period([charge({ amountCents: 16_000 })], {
+      id: 'p1',
+      label: 'July',
+      status: 'published',
+    });
+    const august = period([charge({ amountCents: 16_000 })], {
+      id: 'p2',
+      label: 'August',
+      startDate: '2026-08-01',
+      status: 'published',
+    });
+
+    const due = computePeriod(july, rooms, []).statements.find((s) => s.roomId === 'r1')!
+      .totalDueCents;
+    const paid = (id: string, periodId: string, amountCents: number): Payment => ({
+      id,
+      periodId,
+      roomId: 'r1',
+      amountCents,
+      paidOn: '2026-08-20',
+      status: 'confirmed',
+      recordedBy: 'uid',
+      recordedAt: '',
+    });
+
+    const ledger = buildLedger('r1', [july, august], rooms, [
+      paid('a', 'p1', due + 1),
+      paid('b', 'p2', due),
+    ]);
+
+    expect(ledger.entries[0]!.balanceCents).toBe(-1);
+    expect(ledger.entries[1]!.balanceCents).toBe(0);
+    expect(ledger.entries[1]!.runningBalanceCents).toBe(-1);
+    expect(ledger.balanceCents).toBe(-1);
+  });
+
   it('leaves draft periods out of the balance', () => {
     const draft = period([charge({ amountCents: 16_000 })], { id: 'd', status: 'draft' });
     expect(buildLedger('r1', [draft], rooms, []).balanceCents).toBe(0);
