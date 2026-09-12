@@ -219,42 +219,38 @@ $2.296/kL) - $140.06   Wastewater for 18/5/2026-
 $191.2318/5/202615/6/2026
 $331.29   $0.00   $0.00   $331.29`;
 
-export const MERCURY_SCREENSHOT = `ELECTRICITY
-
-Location 1 EXAMPLE WAY, EXAMPLETON, AUCKLAND
-ICP 0001234567UNB2X
-
-Billing period 9 May 2026 - 8 Jun 2026
-
-Next approximate read date 7 Jul 2026
-
+export const MERCURY_SCREENSHOT = `Elechicity usage by month
+20
+ELECTRICITY .
+50
+Location 1 EXAMPLE WAY, EXAMPLETON, AUCKLAND  & 75
+ICP 0001ITI6IUNB2X ze
+Billing period 9 May 2026 - 8 Jun 2026 H -
+Next approximate read date 7 Jul 2026 hs
+(c) sun Ju Avg Sep ct Nov Dec Jan Fab ar Apr May Jun
+BAER ERT ARRAN
+Vous orl usage or he ss 365 dys = 28660 uni: (4H).
 CHARGE TYPE
-
-Anytime 3114 kWh x 19.55 cents $608.79
-Daily Fixed Charge 31 Days x 234.00 cents $72.54
+Anytime 3114 kWh x 19.55 cents. $608.79
+Daily Fixed Charge 31 Days x 234.00 cents $7254
 Subtotal $681.33
-
 GST $102.20
-
 ELECTRICITY TOTAL $783.53
-BROADBAND
-
+Meter number Previous reading Latest reading Multiplier Units used
+240100487 106737 (actual) 109851 (actual) 1 3114 kWh
+=z BROADBAND
 Location 1 EXAMPLE WAY
-
+Username 3Yxx000000AbCdEFGHij
 CHARGE TYPE BILLING PERIOD
-
-Broadband 1 Jun 2026 - 30 Jun 2026 $96.52
+Broadband 1Jun 2026 - 30 Jun 2026 $96.52
 Subtotal $96.52
-
 GST $14.48
-
-BROADBAND TOTAL $111.00
-OTHER CHARGES AND CREDITS
-
-DATE DESCRIPTION AMOUNT GST TOTAL
-10 Jun 26 Router $5.00 - $5.00
-
-10 Jun 26 Router $5.00 - $5.00
-
-12 May 26 Late PaymentFee $6.96 $1.04 $8.00
+BROADBAND TOTAL $1.00
+(+) OTHER CHARGES AND CREDITS
+DATE DESCRIPTION AMOUNT GsT TOTAL
+10Jun 26 cero device (Balance fo be $5.00 - $5.00
+charged=55.00)
+10Jun 26 cero device (Balance fo be $5.00 - $5.00
+charged=55.00)
+12 May 26 Late Payment Fee $696 $104 $8.00
 OTHER CHARGES AND CREDITS TOTAL $18.00`;

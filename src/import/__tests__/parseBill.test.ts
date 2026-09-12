@@ -112,6 +112,11 @@ describe('Mercury bill as a screenshot', () => {
     expect(bill.charges.map((c) => c.amountCents)).toEqual([78_353, 11_100, 1_000, 800]);
   });
 
+  it('rebuilds the broadband total OCR destroyed, and says it did', () => {
+    expect(bill.charges[1]!.amountCents).toBe(11_100);
+    expect(bill.notes.join(' ')).toContain('broadband total read as $1.00');
+  });
+
   it('splits the late payment fee out of the other charges total', () => {
     const other = bill.charges.filter((c) => c.label !== 'Electricity' && !c.label.startsWith('Broadband'));
     expect(other.reduce((a, c) => a + c.amountCents, 0)).toBe(1_800);
@@ -125,6 +130,35 @@ describe('Mercury bill as a screenshot', () => {
 
   it('names the period from the window, since page 1 is not in shot', () => {
     expect(suggestPeriod(bill).label).toBe('Power June 2026');
+  });
+});
+
+describe('Mercury bills that OCR has roughed up', () => {
+  const roughed = (otherCharges: string) => `ELECTRICITY
+Billing period 9 May 2026 - 8 Jun 2026
+ELECTRICITY TOTAL
+$783.53
+BROADBAND
+Broadband 1 Jun 2026 - 30 Jun 2026 $96.52
+BROADBAND TOTAL S111.00
+OTHER CHARGES AND CREDITS
+${otherCharges}
+OTHER CHARGES AND CREDITS TOTAL $18.00`;
+
+  it('finds a total that landed on the line below its label', () => {
+    const bill = parseBill(roughed('10 Jun 26 Router $5.00 - $5.00'));
+    expect(bill.charges[0]!.label).toBe('Electricity');
+    expect(bill.charges[0]!.amountCents).toBe(78_353);
+  });
+
+  it('reads an S where the dollar sign should be', () => {
+    const bill = parseBill(roughed('10 Jun 26 Router $5.00 - $5.00'));
+    expect(bill.charges[1]!.amountCents).toBe(11_100);
+  });
+
+  it('still knows the router instalments when the word itself is mangled', () => {
+    const bill = parseBill(roughed('10 Jun 26 eeto devlce (Balance to be charged=55.00) $5.00'));
+    expect(bill.charges.map((c) => c.label)).toContain('Router instalment');
   });
 });
 

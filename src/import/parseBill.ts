@@ -35,7 +35,7 @@ const MONTHS: Record<string, number> = {
 };
 
 export function parseLongDate(input: string): string | undefined {
-  const match = /(\d{1,2})\s+([A-Za-z]{3,9})\.?\s+(\d{4})/.exec(input);
+  const match = /(\d{1,2})\s*([A-Za-z]{3,9})\.?\s*(\d{4})/.exec(input);
   if (!match) return undefined;
   const month = MONTHS[match[2]!.slice(0, 3).toLowerCase()];
   if (!month) return undefined;
@@ -87,18 +87,16 @@ function parseMercury(text: string): ParsedBill {
   const notes: string[] = [];
   const charges: ParsedCharge[] = [];
 
-  const electricity =
-    money(/ELECTRICITY\s*TOTAL\s*\$?\s*([\d,]+\.\d{2})/i, text) ??
-    money(/^\s*Electricity\s+\$([\d,]+\.\d{2})/im, text);
-  const broadband =
-    money(/BROADBAND\s*TOTAL\s*\$?\s*([\d,]+\.\d{2})/i, text) ??
-    money(/^\s*Broadband\s+\$([\d,]+\.\d{2})/im, text);
+  const power = sectionTotal(/ELECTRICITY/, /ELECTRICITY\s*TOTAL/i, text);
+  const fibre = sectionTotal(/BROADBAND/, /BROADBAND\s*TOTAL/i, text);
+  const electricity = power.cents ?? amountAfter(/^\s*Electricity\b/im, text);
+  const broadband = fibre.cents ?? amountAfter(/^\s*Broadband\b/im, text);
   const other =
-    money(/OTHER\s*CHARGES\s*AND\s*CREDITS\s*TOTAL\s*\$?\s*([\d,]+\.\d{2})/i, text) ??
-    money(/Other\s+Charges\s+and\s+Credits\s+\$([\d,]+\.\d{2})/i, text);
+    amountAfter(/OTHER\s*CHARGES\s*AND\s*CREDITS\s*TOTAL/i, text) ??
+    amountAfter(/Other\s*Charges\s*and\s*Credits/i, text);
 
-  const elecPeriod = /Billing\s+period\s+(\d{1,2}\s+\w+\s+\d{4})\s*[-–]\s*(\d{1,2}\s+\w+\s+\d{4})/i.exec(text);
-  const bbPeriod = /(?:Fibre\w*|Broadband)\s+(\d{1,2}\s+\w+\s+\d{4})\s*[-–]\s*(\d{1,2}\s+\w+\s+\d{4})/i.exec(text);
+  const elecPeriod = /Billing\s*period\s*(\d{1,2}\s*\w+\s*\d{4})\s*[-–]\s*(\d{1,2}\s*\w+\s*\d{4})/i.exec(text);
+  const bbPeriod = /(?:Fibre\w*|Broadband)\s+(\d{1,2}\s*\w+\s*\d{4})\s*[-–]\s*(\d{1,2}\s*\w+\s*\d{4})/i.exec(text);
 
   if (electricity != null) {
     charges.push({
@@ -128,7 +126,9 @@ function parseMercury(text: string): ParsedBill {
 
     if (rest !== 0) {
       charges.push({
-        label: /router/i.test(text) ? 'Router instalment' : 'Other charges and credits',
+        label: /router|cero|charged\s*=/i.test(text)
+          ? 'Router instalment'
+          : 'Other charges and credits',
         amountCents: rest,
         suggestSharedWithB: true,
         confidence: 'high',
@@ -149,6 +149,17 @@ function parseMercury(text: string): ParsedBill {
     money(/Amount\s+due\s+by[^$]*\$([\d,]+\.\d{2})/i, text) ??
     money(/Amount\s+due\s+\$([\d,]+\.\d{2})/i, text) ??
     money(/Current\s+bill\s+\$([\d,]+\.\d{2})/i, text);
+
+  for (const [what, section] of [
+    ['electricity', power],
+    ['broadband', fibre],
+  ] as const) {
+    if (section.misread != null) {
+      notes.push(
+        `The ${what} total read as ${fmt(section.misread)}, which is less than its own subtotal, so it has been rebuilt from the subtotal and GST. Check it against the bill.`,
+      );
+    }
+  }
 
   const sum = charges.reduce((a, c) => a + c.amountCents, 0);
   if (statedTotalCents != null && sum !== statedTotalCents) {
@@ -468,6 +479,38 @@ function dedupe(charges: ParsedCharge[]): ParsedCharge[] {
 
 function first(pattern: RegExp, text: string): string | undefined {
   return pattern.exec(text)?.[1];
+}
+
+function sectionTotal(
+  header: RegExp,
+  label: RegExp,
+  text: string,
+): { cents?: number; misread?: number } {
+  const stated = amountAfter(label, text);
+
+  const at = label.exec(text);
+  const before = at ? text.slice(0, at.index) : '';
+  const opened = [...before.matchAll(new RegExp(header.source, 'gi'))];
+  const slice = opened.length ? before.slice(opened[opened.length - 1]!.index) : '';
+
+  const subtotal = amountAfter(/Subtotal/i, slice);
+  const gst = amountAfter(/GST/i, slice);
+  const parts = subtotal != null && gst != null ? subtotal + gst : undefined;
+
+  if (parts != null && subtotal != null && (stated == null || stated < subtotal)) {
+    return { cents: parts, misread: stated };
+  }
+  return { cents: stated };
+}
+
+function amountAfter(label: RegExp, text: string, within = 60): number | undefined {
+  const found = label.exec(text);
+  if (!found) return undefined;
+
+  const from = found.index + found[0].length;
+  const slice = text.slice(from, from + within);
+  const amount = /[\$S]?\s*([\d,]+\.\d{2})/.exec(slice);
+  return amount ? parseAmount(amount[1]!) : undefined;
 }
 
 function money(pattern: RegExp, text: string): number | undefined {
