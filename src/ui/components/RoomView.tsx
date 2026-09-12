@@ -155,31 +155,13 @@ export default function RoomView({ household }: { household: Household }) {
             {[...ledger.entries].reverse().map((entry) => {
               const files = filesFor(entry.periodId);
               return (
-                <li key={entry.periodId} className="px-4 py-3 sm:px-5">
-                  <div className="flex items-center justify-between gap-4">
-                    <div className="min-w-0">
-                      <div className="font-medium text-ink-800">{entry.label}</div>
-                      <div className="mt-0.5 text-xs text-ink-500">
-                        owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
-                        {formatMoney(entry.paidCents, symbol)}
-                      </div>
-                    </div>
-                    <div className="shrink-0 text-right">
-                      {entry.balanceCents <= 0 ? (
-                        <Badge tone="green">settled</Badge>
-                      ) : (
-                        <>
-                          <div className="font-medium tabular text-ink-900">
-                            {formatMoney(entry.balanceCents, symbol)}
-                          </div>
-                          <div className="text-[11px] text-ink-400">still to pay</div>
-                        </>
-                      )}
-                    </div>
-                  </div>
-
-                  {files.length > 0 && (
-                    <div className="mt-2 flex flex-wrap gap-1.5">
+                <li
+                  key={entry.periodId}
+                  className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5"
+                >
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      <span className="font-medium text-ink-800">{entry.label}</span>
                       {files.map((file, _index, all) => {
                         const kind = file.paymentId ? 'Your payment' : 'Invoice';
                         const sameKind = all.filter(
@@ -193,7 +175,7 @@ export default function RoomView({ household }: { household: Household }) {
                             type="button"
                             title={file.name}
                             onClick={() => setPreview(file)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-xs text-ink-600 transition hover:bg-ink-50"
+                            className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
                           >
                             <span aria-hidden>{file.paymentId ? '🧾' : '📄'}</span>
                             {label}
@@ -201,7 +183,23 @@ export default function RoomView({ household }: { household: Household }) {
                         );
                       })}
                     </div>
-                  )}
+                    <div className="mt-0.5 text-xs text-ink-500">
+                      owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
+                      {formatMoney(entry.paidCents, symbol)}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    {entry.balanceCents <= 0 ? (
+                      <Badge tone="green">settled</Badge>
+                    ) : (
+                      <>
+                        <div className="font-medium tabular text-ink-900">
+                          {formatMoney(entry.balanceCents, symbol)}
+                        </div>
+                        <div className="text-[11px] text-ink-400">still to pay</div>
+                      </>
+                    )}
+                  </div>
                 </li>
               );
             })}
