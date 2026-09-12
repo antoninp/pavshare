@@ -159,6 +159,7 @@ export default function ImportDialog({
               endDate: details.endDate,
               daysInPeriod: daysBetween(details.startDate, details.endDate),
               dueDate: details.dueDate ?? target.dueDate,
+              issueDate: details.issueDate ?? target.issueDate,
             }
           : target;
 
@@ -324,10 +325,19 @@ export default function ImportDialog({
                             onChange={(e) => patchDetails({ endDate: e.target.value })}
                           />
                         </Field>
+                        <Field label="Invoice date">
+                          <input
+                            className={inputClass}
+                            type="date"
+                            value={details.issueDate ?? ''}
+                            onChange={(e) =>
+                              patchDetails({ issueDate: e.target.value || undefined })
+                            }
+                          />
+                        </Field>
                         <Field
                           label="Payment due"
-                          className="sm:col-span-2"
-                          hint="Taken from the invoice. All of this can be changed afterwards."
+                          hint="Read off the invoice. All of this can be changed afterwards."
                         >
                           <input
                             className={inputClass}

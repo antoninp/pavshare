@@ -142,7 +142,7 @@ export default function PeriodEditor({
       ))}
 
       <Card title="Period">
-        <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-4">
+        <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-5">
           <Field label="Name" className="sm:col-span-2 lg:col-span-1">
             <input
               className={inputClass}
@@ -173,6 +173,15 @@ export default function PeriodEditor({
                 const endDate = e.target.value;
                 void save({ endDate, daysInPeriod: daysBetween(period.startDate, endDate) });
               }}
+            />
+          </Field>
+          <Field label="Invoice date">
+            <input
+              className={inputClass}
+              type="date"
+              value={period.issueDate ?? ''}
+              disabled={!editable}
+              onChange={(e) => void save({ issueDate: e.target.value || undefined })}
             />
           </Field>
           <Field label="Payment due">

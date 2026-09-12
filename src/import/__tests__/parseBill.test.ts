@@ -189,6 +189,7 @@ describe('Watercare bill', () => {
     expect(bill.supplier).toBe('watercare');
     expect(bill.supplierName).toBe('Watercare');
     expect(bill.reference).toBe('1234567-01');
+    expect(bill.dueDate).toBe('2026-04-07');
   });
 
   it('adds water, wastewater and the fixed charge into one Water charge', () => {
@@ -248,6 +249,12 @@ describe('the period a bill belongs to', () => {
     expect(suggestion.startDate).toBe('2026-06-15');
     expect(suggestion.endDate).toBe('2026-07-17');
     expect(suggestion.dueDate).toBe('2026-07-31');
+  });
+
+  it('reads the invoice date off every supplier', () => {
+    expect(suggestPeriod(parseBill(MERCURY_BILL)).issueDate).toBe('2026-08-07');
+    expect(suggestPeriod(parseBill(WATER_BILL)).issueDate).toBe('2026-08-24');
+    expect(suggestPeriod(parseBill(WATERCARE_BILL)).issueDate).toBe('2026-03-17');
   });
 
   it('falls back to a whole calendar month when nothing is dated', () => {

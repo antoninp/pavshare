@@ -52,6 +52,7 @@ export interface BillPeriod {
   endDate: string;
   daysInPeriod: number;
   dueDate?: string;
+  issueDate?: string;
   status: PeriodStatus;
   charges: Charge[];
   occupancy: Record<string, Occupancy>;

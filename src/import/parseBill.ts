@@ -233,6 +233,10 @@ function parseWatercare(text: string): ParsedBill {
   const to = parseShortDate(first(/This\s+reading\s+(\d{1,2}-[A-Za-z]{3,9}-\d{2,4})/i, text) ?? '');
   const statedDays = Number(first(/Consumption\s+period\s+(\d+)\s+days?/i, text) ?? '');
 
+  const headerDates = [...text.matchAll(/\b(\d{1,2}\s+[A-Za-z]{3,9}\s+\d{4})\b/g)].map(
+    (m) => m[1]!,
+  );
+
   const charges: ParsedCharge[] = [];
   if (currentCents != null && currentCents !== 0) {
     charges.push({
@@ -258,8 +262,12 @@ function parseWatercare(text: string): ParsedBill {
     supplierName: 'Watercare',
     reference:
       first(/Account\s+number:?[^\S\n]*([\d-]{6,})/i, text) ?? first(/\b(\d{7}-\d{2})\b/, text),
-    issueDate: parseLongDate(first(/Invoice\s+date:?\s*(\d{1,2}\s+\w{3,9}\s+\d{4})/i, text) ?? ''),
-    dueDate: parseLongDate(first(/Due\s+date:?\s*(\d{1,2}\s+\w{3,9}\s+\d{4})/i, text) ?? ''),
+    issueDate:
+      parseLongDate(first(/Invoice\s+date:?[^\S\n]*(\d{1,2}\s+\w{3,9}\s+\d{4})/i, text) ?? '') ??
+      parseLongDate(headerDates[0] ?? ''),
+    dueDate:
+      parseLongDate(first(/Due\s+date:?[^\S\n]*(\d{1,2}\s+\w{3,9}\s+\d{4})/i, text) ?? '') ??
+      parseLongDate(headerDates[1] ?? ''),
     charges,
     statedTotalCents: currentCents,
     notes,
@@ -272,6 +280,7 @@ export interface PeriodSuggestion {
   endDate: string;
   daysInPeriod: number;
   dueDate?: string;
+  issueDate?: string;
 }
 
 export function suggestPeriod(bill: ParsedBill, locale = "en-NZ"): PeriodSuggestion {
@@ -296,6 +305,7 @@ export function suggestPeriod(bill: ParsedBill, locale = "en-NZ"): PeriodSuggest
     endDate,
     daysInPeriod: daysBetween(startDate, endDate),
     dueDate: bill.dueDate,
+    issueDate: bill.issueDate,
   };
 }
 
