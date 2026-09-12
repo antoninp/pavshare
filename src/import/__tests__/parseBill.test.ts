@@ -8,6 +8,7 @@ import {
 } from '../parseBill';
 import {
   MERCURY_BILL,
+  MERCURY_SCREENSHOT,
   WATER_BILL,
   WATER_BILL_DOUBLED,
   WATER_BILL_RATES_LINE,
@@ -90,6 +91,40 @@ describe('Mercury power bill', () => {
     const doctored = MERCURY_BILL.replace('ELECTRICITY TOTAL   $888.02', 'ELECTRICITY TOTAL   $800.02');
     const notes = parseBill(doctored).notes.join(' ');
     expect(notes).toMatch(/add up to \$921\.02 but the invoice says \$1009\.02/);
+  });
+});
+
+describe('Mercury bill as a screenshot', () => {
+  const bill = parseBill(MERCURY_SCREENSHOT);
+
+  it('knows it is Mercury from its sections, with the name nowhere in the text', () => {
+    expect(MERCURY_SCREENSHOT.toLowerCase()).not.toContain('mercury');
+    expect(bill.supplier).toBe('mercury');
+  });
+
+  it('reads the totals off the pages that are in shot', () => {
+    expect(bill.charges.map((c) => c.label)).toEqual([
+      'Electricity',
+      'Broadband',
+      'Router instalment',
+      'Late payment fee',
+    ]);
+    expect(bill.charges.map((c) => c.amountCents)).toEqual([78_353, 11_100, 1_000, 800]);
+  });
+
+  it('splits the late payment fee out of the other charges total', () => {
+    const other = bill.charges.filter((c) => c.label !== 'Electricity' && !c.label.startsWith('Broadband'));
+    expect(other.reduce((a, c) => a + c.amountCents, 0)).toBe(1_800);
+  });
+
+  it('still finds the window each line covers', () => {
+    expect(bill.charges[0]!.coversFrom).toBe('2026-05-09');
+    expect(bill.charges[0]!.coversTo).toBe('2026-06-08');
+    expect(bill.charges[1]!.coversFrom).toBe('2026-06-01');
+  });
+
+  it('names the period from the window, since page 1 is not in shot', () => {
+    expect(suggestPeriod(bill).label).toBe('Power June 2026');
   });
 });
 

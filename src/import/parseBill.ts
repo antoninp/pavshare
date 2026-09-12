@@ -73,7 +73,9 @@ function span(from?: string, to?: string): Pick<ParsedCharge, 'coversFrom' | 'co
 
 export function parseBill(text: string): ParsedBill {
   const normalised = text.replace(/ /g, ' ');
-  if (/mercury/i.test(normalised)) return parseMercury(normalised);
+  if (/mercury|ELECTRICITY\s*TOTAL|BROADBAND\s*TOTAL/i.test(normalised)) {
+    return parseMercury(normalised);
+  }
   if (/watercare/i.test(normalised)) return parseWatercare(normalised);
   if (/wastewater|tenancy\s+invoice|property\s+services/i.test(normalised)) {
     return parseWaterStatement(normalised);
@@ -86,13 +88,13 @@ function parseMercury(text: string): ParsedBill {
   const charges: ParsedCharge[] = [];
 
   const electricity =
-    money(/ELECTRICITY\s+TOTAL\s+\$?([\d,]+\.\d{2})/i, text) ??
+    money(/ELECTRICITY\s*TOTAL\s*\$?\s*([\d,]+\.\d{2})/i, text) ??
     money(/^\s*Electricity\s+\$([\d,]+\.\d{2})/im, text);
   const broadband =
-    money(/BROADBAND\s+TOTAL\s+\$?([\d,]+\.\d{2})/i, text) ??
+    money(/BROADBAND\s*TOTAL\s*\$?\s*([\d,]+\.\d{2})/i, text) ??
     money(/^\s*Broadband\s+\$([\d,]+\.\d{2})/im, text);
   const other =
-    money(/OTHER\s+CHARGES\s+AND\s+CREDITS\s+TOTAL\s+\$?([\d,]+\.\d{2})/i, text) ??
+    money(/OTHER\s*CHARGES\s*AND\s*CREDITS\s*TOTAL\s*\$?\s*([\d,]+\.\d{2})/i, text) ??
     money(/Other\s+Charges\s+and\s+Credits\s+\$([\d,]+\.\d{2})/i, text);
 
   const elecPeriod = /Billing\s+period\s+(\d{1,2}\s+\w+\s+\d{4})\s*[-–]\s*(\d{1,2}\s+\w+\s+\d{4})/i.exec(text);
@@ -121,13 +123,26 @@ function parseMercury(text: string): ParsedBill {
   }
 
   if (other != null && other !== 0) {
-    const router = /router/i.test(text) && !/late\s+payment/i.test(text);
-    charges.push({
-      label: router ? 'Router instalment' : 'Other charges and credits',
-      amountCents: other,
-      suggestSharedWithB: true,
-      confidence: 'high',
-    });
+    const lateFee = money(/Late\s*Payment\s*Fee[^\n]*?\$([\d,]+\.\d{2})\s*$/im, text);
+    const rest = lateFee != null ? other - lateFee : other;
+
+    if (rest !== 0) {
+      charges.push({
+        label: /router/i.test(text) ? 'Router instalment' : 'Other charges and credits',
+        amountCents: rest,
+        suggestSharedWithB: true,
+        confidence: 'high',
+      });
+    }
+
+    if (lateFee != null && lateFee !== 0) {
+      charges.push({
+        label: 'Late payment fee',
+        amountCents: lateFee,
+        suggestSharedWithB: true,
+        confidence: 'high',
+      });
+    }
   }
 
   const statedTotalCents =
