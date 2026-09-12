@@ -168,19 +168,26 @@ function parseWaterStatement(text: string): ParsedBill {
   }
 
   if (charges.length === 0 && statedTotalCents != null) {
-    charges.push({
-      label: 'Water and wastewater',
-      amountCents: statedTotalCents,
-      suggestSharedWithB: true,
-      confidence: 'low',
-    });
+    charges = [
+      {
+        label: 'Water',
+        amountCents: statedTotalCents,
+        suggestSharedWithB: true,
+        confidence: 'low',
+      },
+    ];
+    notes.push('Could not read the itemised lines, so this is the invoice total as one charge.');
+  } else if (charges.length > 1) {
     notes.push(
-      'Could not read the separate water and wastewater lines, so this is the invoice total as a single charge. Split it in two if you want the detail.',
+      `Water and wastewater are added together: ${charges
+        .map((c) => `${c.label.toLowerCase()} ${fmt(c.amountCents)}`)
+        .join(' + ')}.`,
     );
   }
+  charges = combineAsWater(charges);
 
   const sum = total(charges);
-  if (statedTotalCents != null && charges.length > 1 && sum !== statedTotalCents) {
+  if (statedTotalCents != null && charges.length > 0 && sum !== statedTotalCents) {
     notes.push(`The lines add up to ${fmt(sum)} but the invoice total is ${fmt(statedTotalCents)}.`);
   }
 
@@ -251,6 +258,22 @@ function readWaterLines(text: string): ParsedCharge[] {
 
 function total(charges: ParsedCharge[]): number {
   return charges.reduce((a, c) => a + c.amountCents, 0);
+}
+
+function combineAsWater(charges: ParsedCharge[]): ParsedCharge[] {
+  if (charges.length === 0) return charges;
+  const froms = charges.map((c) => c.coversFrom).filter((d): d is string => !!d).sort();
+  const tos = charges.map((c) => c.coversTo).filter((d): d is string => !!d).sort();
+
+  return [
+    {
+      label: 'Water',
+      amountCents: total(charges),
+      ...span(froms[0], tos[tos.length - 1]),
+      suggestSharedWithB: true,
+      confidence: charges.every((c) => c.confidence === 'high') ? 'high' : 'low',
+    },
+  ];
 }
 
 function dedupeByLabel(charges: ParsedCharge[]): ParsedCharge[] {

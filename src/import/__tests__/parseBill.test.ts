@@ -83,37 +83,33 @@ describe('water statement', () => {
     expect(bill.dueDate).toBe('2026-09-02');
   });
 
-  it('splits water and wastewater into their own lines', () => {
-    expect(bill.charges.map((c) => c.label)).toEqual(['Water', 'Wastewater']);
-    expect(bill.charges.map((c) => c.amountCents)).toEqual([18_204, 24_863]);
-    expect(bill.charges.every((c) => c.suggestSharedWithB)).toBe(true);
+  it('adds water and wastewater together into one charge', () => {
+    expect(bill.charges.map((c) => c.label)).toEqual(['Water']);
+    expect(bill.charges[0]!.amountCents).toBe(43_067);
+    expect(bill.charges[0]!.suggestSharedWithB).toBe(true);
+    expect(bill.charges[0]!.quantity).toBeUndefined();
   });
 
-  it('keeps the volumes and rates for the record', () => {
-    const [water, wastewater] = bill.charges;
-    expect(water!.quantity).toBe(74);
-    expect(water!.unit).toBe('kL');
-    expect(water!.unitRateCents).toBe(246);
-    expect(wastewater!.quantity).toBe(58.09);
-    expect(wastewater!.unitRateCents).toBe(428);
+  it('says what it added together, so the single line can be checked', () => {
+    expect(bill.notes.join(' ')).toMatch(/water \$182\.04 \+ wastewater \$248\.63/);
   });
 
   it('reads the period even though it runs into the next value in the PDF', () => {
-    expect(bill.charges[1]!.coversFrom).toBe('2026-07-17');
-    expect(bill.charges[1]!.coversTo).toBe('2026-08-17');
-    expect(bill.charges[1]!.daysCovered).toBe(32);
+    expect(bill.charges[0]!.coversFrom).toBe('2026-07-17');
+    expect(bill.charges[0]!.coversTo).toBe('2026-08-17');
+    expect(bill.charges[0]!.daysCovered).toBe(32);
   });
 
   it('adds up to the invoice total', () => {
     expect(bill.statedTotalCents).toBe(43_067);
     expect(bill.charges.reduce((a, c) => a + c.amountCents, 0)).toBe(43_067);
-    expect(bill.notes).toEqual([]);
+    expect(bill.notes.join(' ')).not.toMatch(/add up to/);
   });
 
   it('reads only the top section, so the repeat underneath is not billed twice', () => {
     const doubled = parseBill(WATER_BILL_DOUBLED);
-    expect(doubled.charges.map((c) => c.label)).toEqual(['Water', 'Wastewater']);
-    expect(doubled.charges.reduce((a, c) => a + c.amountCents, 0)).toBe(43_067);
+    expect(doubled.charges.map((c) => c.label)).toEqual(['Water']);
+    expect(doubled.charges[0]!.amountCents).toBe(43_067);
     expect(doubled.charges[0]!.coversFrom).toBe('2026-07-17');
   });
 
@@ -132,9 +128,10 @@ describe('water statement', () => {
       Due By:   2/09/2026`;
     const result = parseBill(partial);
     expect(result.charges).toHaveLength(1);
+    expect(result.charges[0]!.label).toBe('Water');
     expect(result.charges[0]!.amountCents).toBe(43_067);
     expect(result.charges[0]!.confidence).toBe('low');
-    expect(result.notes.join(' ')).toMatch(/single charge/);
+    expect(result.notes.join(' ')).toMatch(/invoice total as one charge/);
   });
 });
 

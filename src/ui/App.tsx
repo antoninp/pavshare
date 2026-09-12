@@ -6,9 +6,10 @@ import PeriodsView from './components/PeriodsView';
 import CollectView from './components/CollectView';
 import PeopleView from './components/PeopleView';
 import SettingsView from './components/SettingsView';
+import StatsView from './components/StatsView';
 import { Banner, Button } from './components/primitives';
 
-type Tab = 'mine' | 'bills' | 'collect' | 'people' | 'settings';
+type Tab = 'mine' | 'bills' | 'collect' | 'stats' | 'people' | 'settings';
 
 const ROOM_TABS: Array<{ id: Tab; label: string }> = [{ id: 'mine', label: 'My bill' }];
 
@@ -17,6 +18,7 @@ const BILL_TABS: Array<{ id: Tab; label: string }> = [
   { id: 'collect', label: 'Collect' },
 ];
 
+const STATS_TAB: { id: Tab; label: string } = { id: 'stats', label: 'Stats' };
 const PEOPLE_TAB: { id: Tab; label: string } = { id: 'people', label: 'People' };
 const SETTINGS_TAB: { id: Tab; label: string } = { id: 'settings', label: 'Settings' };
 
@@ -41,10 +43,11 @@ export default function App() {
     ? [
         ...(household.myRoomId ? ROOM_TABS : []),
         ...BILL_TABS,
+        STATS_TAB,
         ...(access.managePeople ? [PEOPLE_TAB] : []),
         ...(access.unlocked ? [SETTINGS_TAB] : []),
       ]
-    : ROOM_TABS;
+    : [...ROOM_TABS, STATS_TAB];
   const activeTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
 
   return (
@@ -129,6 +132,7 @@ export default function App() {
         {activeTab === 'mine' && <RoomView household={household} />}
         {activeTab === 'bills' && <PeriodsView household={household} />}
         {activeTab === 'collect' && <CollectView household={household} />}
+        {activeTab === 'stats' && <StatsView household={household} />}
         {activeTab === 'people' && <PeopleView household={household} />}
         {activeTab === 'settings' && <SettingsView household={household} />}
       </main>
