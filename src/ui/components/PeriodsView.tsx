@@ -7,12 +7,14 @@ import { HOUSE_A } from '../../domain/seed';
 import type { BillPeriod } from '../../domain/types';
 import { newId } from '../../storage';
 import type { Household } from '../useHousehold';
+import ImportDialog from './ImportDialog';
 import PeriodEditor from './PeriodEditor';
 import { Badge, Button, Card, Empty, formatDate } from './primitives';
 
 export default function PeriodsView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend } = household;
   const [editing, setEditing] = useState<string | null>(null);
+  const [adding, setAdding] = useState(false);
   const symbol = data.settings.currencySymbol;
 
   const editingPeriod = useMemo(
@@ -57,15 +59,18 @@ export default function PeriodsView({ household }: { household: Household }) {
   return (
     <Card
       title="Billing periods"
-      subtitle="One per collection round. A period can hold bills from several suppliers."
+      subtitle="One per bill, named for the supplier and the month. Adding a bill fills in the rest."
       actions={
-        <Button variant="primary" onClick={() => void createPeriod()}>
-          New period
-        </Button>
+        <>
+          <Button onClick={() => void createPeriod()}>Empty period</Button>
+          <Button variant="primary" onClick={() => setAdding(true)}>
+            Add a bill
+          </Button>
+        </>
       }
     >
       {periods.length === 0 ? (
-        <Empty>No periods yet. Create one, then import or type in the bills.</Empty>
+        <Empty>Nothing yet. Add a bill and its name and dates come from the invoice.</Empty>
       ) : (
         <ul className="divide-y divide-ink-100">
           {periods.map((period) => {
@@ -108,6 +113,18 @@ export default function PeriodsView({ household }: { household: Household }) {
             );
           })}
         </ul>
+      )}
+
+      {adding && (
+        <ImportDialog
+          household={household}
+          period={null}
+          onCancel={() => setAdding(false)}
+          onDone={(id) => {
+            setAdding(false);
+            setEditing(id);
+          }}
+        />
       )}
     </Card>
   );

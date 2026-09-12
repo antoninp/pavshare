@@ -285,6 +285,52 @@ function parseWatercare(text: string): ParsedBill {
   };
 }
 
+export interface PeriodSuggestion {
+  label: string;
+  startDate: string;
+  endDate: string;
+  daysInPeriod: number;
+  dueDate?: string;
+}
+
+export function suggestPeriod(bill: ParsedBill, locale = "en-NZ"): PeriodSuggestion {
+  const dated = bill.charges.filter((c) => c.coversFrom && c.coversTo);
+  const biggest = [...dated].sort((a, b) => b.amountCents - a.amountCents)[0];
+
+  let startDate = biggest?.coversFrom;
+  let endDate = biggest?.coversTo;
+
+  if (!startDate || !endDate) {
+    const anchor = bill.issueDate ?? bill.dueDate;
+    const when = anchor ? new Date(`${anchor}T00:00:00Z`) : new Date();
+    const year = when.getUTCFullYear();
+    const month = when.getUTCMonth();
+    startDate = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);
+    endDate = new Date(Date.UTC(year, month + 1, 0)).toISOString().slice(0, 10);
+  }
+
+  return {
+    label: `${supplierWord(bill)} ${monthAndYear(bill.issueDate ?? endDate, locale)}`.trim(),
+    startDate,
+    endDate,
+    daysInPeriod: daysBetween(startDate, endDate),
+    dueDate: bill.dueDate,
+  };
+}
+
+function supplierWord(bill: ParsedBill): string {
+  if (bill.supplier === "mercury") return "Power";
+  if (bill.supplier === "watercare" || bill.supplier === "water-statement") return "Water";
+  if (bill.supplier === "unknown") return "Bill";
+  return bill.supplierName.split(/s+/)[0] ?? "Bill";
+}
+
+function monthAndYear(iso: string, locale: string): string {
+  const date = new Date(`${iso}T00:00:00Z`);
+  if (Number.isNaN(date.getTime())) return "";
+  return date.toLocaleDateString(locale, { month: "long", year: "numeric", timeZone: "UTC" });
+}
+
 function parseUnknown(text: string): ParsedBill {
   const amounts = [...text.matchAll(/\$\s?([\d,]+\.\d{2})/g)]
     .map((m) => parseAmount(m[1]!))

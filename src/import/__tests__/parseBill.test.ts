@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { parseBill, parseLongDate, parseShortDate, parseSlashDate } from '../parseBill';
+import {
+  parseBill,
+  parseLongDate,
+  parseShortDate,
+  parseSlashDate,
+  suggestPeriod,
+} from '../parseBill';
 import {
   MERCURY_BILL,
   WATER_BILL,
@@ -218,5 +224,35 @@ describe('unrecognised bills', () => {
     const bill = parseBill('a scanned page with no numbers');
     expect(bill.charges).toEqual([]);
     expect(bill.notes.join(' ')).toMatch(/by hand/);
+  });
+});
+
+describe('the period a bill belongs to', () => {
+  it('names a Mercury bill by its invoice month and dates it by the power window', () => {
+    const suggestion = suggestPeriod(parseBill(MERCURY_BILL));
+    expect(suggestion.label).toBe('Power August 2026');
+    expect(suggestion.startDate).toBe('2026-07-08');
+    expect(suggestion.endDate).toBe('2026-08-05');
+    expect(suggestion.daysInPeriod).toBe(29);
+    expect(suggestion.dueDate).toBe('2026-08-25');
+  });
+
+  it('calls both water suppliers "Water", so the house sees one kind of bill', () => {
+    expect(suggestPeriod(parseBill(WATER_BILL)).label).toBe('Water August 2026');
+    expect(suggestPeriod(parseBill(WATERCARE_BILL)).label).toBe('Water March 2026');
+  });
+
+  it('dates a water bill by the window it covers, not by when it arrived', () => {
+    const suggestion = suggestPeriod(parseBill(WATER_BILL_TWO_INVOICES));
+    expect(suggestion.label).toBe('Water July 2026');
+    expect(suggestion.startDate).toBe('2026-06-15');
+    expect(suggestion.endDate).toBe('2026-07-17');
+    expect(suggestion.dueDate).toBe('2026-07-31');
+  });
+
+  it('falls back to a whole calendar month when nothing is dated', () => {
+    const suggestion = suggestPeriod(parseBill('Some other utility. Total $54.20'));
+    expect(suggestion.label.startsWith('Bill ')).toBe(true);
+    expect(suggestion.endDate > suggestion.startDate).toBe(true);
   });
 });

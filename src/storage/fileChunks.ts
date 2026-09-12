@@ -34,6 +34,19 @@ export function humanSize(bytes: number): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+export function billFileName(label: string, originalName: string, taken: string[] = []): string {
+  const dot = originalName.lastIndexOf('.');
+  const extension = dot > 0 ? originalName.slice(dot).toLowerCase() : '';
+  const base = label.replace(/[\\/:*?"<>|]/g, ' ').replace(/\s+/g, ' ').trim() || 'Bill';
+
+  const used = new Set(taken.map((name) => name.toLowerCase()));
+  let name = `${base}${extension}`;
+  for (let n = 2; used.has(name.toLowerCase()); n++) {
+    name = `${base} (${n})${extension}`;
+  }
+  return name;
+}
+
 export function checkSize(name: string, bytes: number): void {
   if (bytes > MAX_FILE_BYTES) {
     throw new Error(

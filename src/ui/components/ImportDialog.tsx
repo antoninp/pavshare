@@ -1,12 +1,19 @@
 /** Importing a bill. */
 
 import { useState } from 'react';
+import { daysBetween } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import { HOUSE_A } from '../../domain/seed';
 import type { BillPeriod, Charge } from '../../domain/types';
 import { extractText, isImage, isPdf } from '../../import/extractText';
-import { parseBill, type ParsedBill } from '../../import/parseBill';
+import {
+  parseBill,
+  suggestPeriod,
+  type ParsedBill,
+  type PeriodSuggestion,
+} from '../../import/parseBill';
 import { newId } from '../../storage';
+import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import { Badge, Banner, Button, Field, formatDate, inputClass } from './primitives';
 
@@ -29,15 +36,16 @@ export default function ImportDialog({
   household,
   period,
   onCancel,
-  onImport,
+  onDone,
 }: {
   household: Household;
-  period: BillPeriod;
+  period: BillPeriod | null;
   onCancel: () => void;
-  onImport: (charges: Charge[]) => Promise<void>;
+  onDone: (periodId: string) => void;
 }) {
   const { data, backend } = household;
   const symbol = data.settings.currencySymbol;
+  const locale = data.settings.locale;
   const otherHouses = data.houses.map((h) => h.id).filter((id) => id !== HOUSE_A);
 
   const [status, setStatus] = useState<string | null>(null);
@@ -48,6 +56,8 @@ export default function ImportDialog({
   const [busy, setBusy] = useState(false);
   const [source, setSource] = useState<File | null>(null);
   const [keepFile, setKeepFile] = useState(true);
+  const [details, setDetails] = useState<PeriodSuggestion | null>(null);
+  const [applyDetails, setApplyDetails] = useState(true);
 
   const handleFile = async (file: File) => {
     setError(null);
@@ -66,6 +76,8 @@ export default function ImportDialog({
       });
       const parsed = parseBill(extracted.text);
       setBill(parsed);
+      setDetails(suggestPeriod(parsed, locale));
+      setApplyDetails(!period || period.charges.length === 0);
       setDrafts(
         parsed.charges.map((charge, i) => ({
           key: `${i}`,
@@ -97,18 +109,13 @@ export default function ImportDialog({
   const update = (key: string, patch: Partial<Draft>) =>
     setDrafts((list) => list.map((d) => (d.key === key ? { ...d, ...patch } : d)));
 
+  const patchDetails = (patch: Partial<PeriodSuggestion>) =>
+    setDetails((current) => (current ? { ...current, ...patch } : current));
+
   const confirm = async () => {
-    if (!bill) return;
+    if (!bill || !backend) return;
     setBusy(true);
     try {
-      if (keepFile && source && backend) {
-        try {
-          await backend.addAttachment(period.id, source);
-        } catch (err) {
-          setError((err as Error)?.message ?? 'Could not keep the file.');
-          return;
-        }
-      }
       const charges: Charge[] = drafts
         .filter((d) => d.include && parseAmount(d.amount) !== 0)
         .map((d) => ({
@@ -128,7 +135,56 @@ export default function ImportDialog({
           basis: 'perPerson',
           collect: true,
         }));
-      await onImport(charges);
+
+      const now = new Date().toISOString();
+      const target: BillPeriod = period ?? {
+        id: newId('period'),
+        label: details?.label.trim() || 'New bill',
+        startDate: details?.startDate ?? now.slice(0, 10),
+        endDate: details?.endDate ?? now.slice(0, 10),
+        daysInPeriod: details?.daysInPeriod ?? 0,
+        status: 'draft',
+        charges: [],
+        occupancy: {},
+        createdAt: now,
+        updatedAt: now,
+      };
+
+      const dated =
+        applyDetails && details
+          ? {
+              ...target,
+              label: details.label.trim() || target.label,
+              startDate: details.startDate,
+              endDate: details.endDate,
+              daysInPeriod: daysBetween(details.startDate, details.endDate),
+              dueDate: details.dueDate ?? target.dueDate,
+            }
+          : target;
+
+      const next: BillPeriod = {
+        ...dated,
+        charges: [...dated.charges, ...charges],
+        updatedAt: now,
+      };
+
+      if (keepFile && source) {
+        try {
+          const taken = data.attachments
+            .filter((a) => a.periodId === next.id)
+            .map((a) => a.name);
+          const named = new File([source], billFileName(next.label, source.name, taken), {
+            type: source.type,
+          });
+          await backend.addAttachment(next.id, named);
+        } catch (err) {
+          setError((err as Error)?.message ?? 'Could not keep the file.');
+          return;
+        }
+      }
+
+      await backend.savePeriod(next);
+      onDone(next.id);
     } finally {
       setBusy(false);
     }
@@ -138,13 +194,24 @@ export default function ImportDialog({
     .filter((d) => d.include)
     .reduce((a, d) => a + parseAmount(d.amount), 0);
 
+  const clash =
+    !period && details
+      ? data.periods.find(
+          (p) => p.label.trim().toLowerCase() === details.label.trim().toLowerCase(),
+        )
+      : undefined;
+
   return (
     <div className="fixed inset-0 z-40 flex items-end justify-center overflow-y-auto bg-ink-900/40 sm:items-start sm:p-4">
       <div className="w-full max-w-2xl rounded-t-2xl bg-white shadow-xl sm:my-6 sm:rounded-2xl">
         <header className="sticky top-0 z-10 flex items-center justify-between gap-3 rounded-t-2xl border-b border-ink-100 bg-white px-5 py-3.5">
           <div>
-            <h2 className="text-base font-semibold text-ink-900">Import a bill</h2>
-            <p className="text-xs text-ink-500">Into {period.label}.</p>
+            <h2 className="text-base font-semibold text-ink-900">
+              {period ? 'Import a bill' : 'Add a bill'}
+            </h2>
+            <p className="text-xs text-ink-500">
+              {period ? `Into ${period.label}` : 'The bill sets the name and the dates.'}
+            </p>
           </div>
           <Button onClick={onCancel} disabled={busy}>
             Cancel
@@ -190,9 +257,8 @@ export default function ImportDialog({
               )}
 
               <p className="text-xs text-ink-500">
-                Mercury power bills and water statements are read in full,
-                including the separate billing window each line covers. Other bills fall back to
-                listing the amounts found on the page.
+                Mercury power bills, Watercare invoices and water statements are read in full, including the window each line covers. Other bills
+                fall back to listing the amounts found on the page.
               </p>
             </>
           )}
@@ -205,7 +271,7 @@ export default function ImportDialog({
                 <div className="font-medium text-ink-900">{bill.supplierName}</div>
                 <div className="mt-0.5 text-xs text-ink-500">
                   {bill.reference && `Invoice #${bill.reference}`}
-                  {bill.dueDate && ` · due ${formatDate(bill.dueDate, data.settings.locale)}`}
+                  {bill.dueDate && ` · due ${formatDate(bill.dueDate, locale)}`}
                   {bill.statedTotalCents != null &&
                     ` · invoice total ${formatMoney(bill.statedTotalCents, symbol)}`}
                 </div>
@@ -217,12 +283,82 @@ export default function ImportDialog({
                 </Banner>
               ))}
 
+              {details && (
+                <div className="rounded-xl border border-ink-200 px-4 py-3.5">
+                  <label className="flex items-start gap-2.5 text-sm text-ink-800">
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 shrink-0 accent-ink-900"
+                      checked={applyDetails}
+                      onChange={(e) => setApplyDetails(e.target.checked)}
+                      disabled={!period}
+                    />
+                    <span className="font-medium">
+                      {period ? "Set this period's name and dates from the bill" : 'The new period'}
+                    </span>
+                  </label>
+
+                  {applyDetails && (
+                    <>
+                      <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                        <Field label="Name" className="sm:col-span-2">
+                          <input
+                            className={inputClass}
+                            value={details.label}
+                            onChange={(e) => patchDetails({ label: e.target.value })}
+                          />
+                        </Field>
+                        <Field label="From">
+                          <input
+                            className={inputClass}
+                            type="date"
+                            value={details.startDate}
+                            onChange={(e) => patchDetails({ startDate: e.target.value })}
+                          />
+                        </Field>
+                        <Field label="To">
+                          <input
+                            className={inputClass}
+                            type="date"
+                            value={details.endDate}
+                            onChange={(e) => patchDetails({ endDate: e.target.value })}
+                          />
+                        </Field>
+                        <Field
+                          label="Payment due"
+                          className="sm:col-span-2"
+                          hint="Taken from the invoice. All of this can be changed afterwards."
+                        >
+                          <input
+                            className={inputClass}
+                            type="date"
+                            value={details.dueDate ?? ''}
+                            onChange={(e) => patchDetails({ dueDate: e.target.value || undefined })}
+                          />
+                        </Field>
+                      </div>
+
+                      {clash && (
+                        <div className="mt-3">
+                          <Banner tone="warn">
+                            There is already a period called <strong>{clash.label}</strong>. Check
+                            you are not entering this bill twice.
+                          </Banner>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              )}
+
               <div className="space-y-3">
                 {drafts.map((draft) => (
                   <div
                     key={draft.key}
                     className={`rounded-xl border px-4 py-3 transition ${
-                      draft.include ? 'border-ink-200 bg-white' : 'border-ink-100 bg-ink-50 opacity-60'
+                      draft.include
+                        ? 'border-ink-200 bg-white'
+                        : 'border-ink-100 bg-ink-50 opacity-60'
                     }`}
                   >
                     <div className="flex items-start gap-3">
@@ -265,8 +401,8 @@ export default function ImportDialog({
                       </button>
                       {draft.coversFrom && draft.coversTo && (
                         <span className="text-xs text-ink-500">
-                          covers {formatDate(draft.coversFrom, data.settings.locale)} –{' '}
-                          {formatDate(draft.coversTo, data.settings.locale)} ({draft.daysCovered}d)
+                          covers {formatDate(draft.coversFrom, locale)} –{' '}
+                          {formatDate(draft.coversTo, locale)} ({draft.daysCovered}d)
                         </span>
                       )}
                       {draft.quantity != null && (
@@ -312,7 +448,7 @@ export default function ImportDialog({
                     onClick={() => void confirm()}
                     disabled={busy || drafts.every((d) => !d.include)}
                   >
-                    {busy ? 'Adding…' : 'Add these charges'}
+                    {busy ? 'Adding…' : period ? 'Add these charges' : 'Add this bill'}
                   </Button>
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  billFileName,
   CHUNK_CHARS,
   checkSize,
   decodeBase64,
@@ -57,5 +58,28 @@ describe('size limits', () => {
   it('refuses an oversized file by name, and allows a normal bill', () => {
     expect(() => checkSize('scan.png', 40 * 1024 * 1024)).toThrow(/scan\.png is 40\.0 MB/);
     expect(() => checkSize('bill.pdf', 250 * 1024)).not.toThrow();
+  });
+});
+
+describe('billFileName', () => {
+  it('names the file after the period, year and all', () => {
+    expect(billFileName('Water August 2026', 'statement_4471.pdf')).toBe('Water August 2026.pdf');
+    expect(billFileName('Power July 2026', 'IMG_2291.PNG')).toBe('Power July 2026.png');
+  });
+
+  it('numbers a second file rather than overwriting the first', () => {
+    const taken = ['Water August 2026.pdf'];
+    expect(billFileName('Water August 2026', 'another.pdf', taken)).toBe(
+      'Water August 2026 (2).pdf',
+    );
+  });
+
+  it('drops characters a filesystem will not take', () => {
+    expect(billFileName('Water 7/2026: final?', 'bill.pdf')).toBe('Water 7 2026 final.pdf');
+  });
+
+  it('copes with no extension and an empty name', () => {
+    expect(billFileName('Water August 2026', 'scan')).toBe('Water August 2026');
+    expect(billFileName('   ', 'bill.pdf')).toBe('Bill.pdf');
   });
 });

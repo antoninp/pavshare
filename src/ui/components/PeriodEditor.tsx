@@ -6,7 +6,7 @@ import { daysBetween } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
-import { humanSize } from '../../storage/fileChunks';
+import { billFileName, humanSize } from '../../storage/fileChunks';
 import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
 import ChargeEditor from './ChargeEditor';
@@ -48,11 +48,6 @@ export default function PeriodEditor({
   const deleteCharge = async (chargeId: string) => {
     await save({ charges: period.charges.filter((c) => c.id !== chargeId) });
     setEditingCharge(null);
-  };
-
-  const addCharges = async (charges: Charge[]) => {
-    await save({ charges: [...period.charges, ...charges] });
-    setImporting(false);
   };
 
   const removePeriod = async () => {
@@ -337,7 +332,7 @@ export default function PeriodEditor({
           household={household}
           period={period}
           onCancel={() => setImporting(false)}
-          onImport={addCharges}
+          onDone={() => setImporting(false)}
         />
       )}
     </div>
@@ -474,7 +469,17 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 e.target.value = '';
-                if (file) void run(async () => void backend?.addAttachment(period.id, file));
+                if (file) {
+                  void run(async () => {
+                    const taken = data.attachments
+                      .filter((a) => a.periodId === period.id)
+                      .map((a) => a.name);
+                    const named = new File([file], billFileName(period.label, file.name, taken), {
+                      type: file.type,
+                    });
+                    await backend?.addAttachment(period.id, named);
+                  });
+                }
               }}
             />
           </>
