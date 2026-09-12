@@ -5,7 +5,7 @@ import type { RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
-import { billFileName, humanSize } from '../../storage/fileChunks';
+import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
@@ -42,12 +42,15 @@ export default function RoomView({ household }: { household: Household }) {
 
   const open = useMemo(() => bills.filter((b) => b.statement.balanceCents > 0), [bills]);
 
-  const billFiles = useMemo(() => {
-    const shown = new Set(visible.map((p) => p.id));
-    return data.attachments
-      .filter((a) => shown.has(a.periodId) && !a.paymentId)
-      .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
-  }, [data.attachments, visible]);
+  const myPaymentIds = useMemo(
+    () => new Set(data.payments.filter((p) => p.roomId === myRoomId).map((p) => p.id)),
+    [data.payments, myRoomId],
+  );
+
+  const filesFor = (periodId: string) =>
+    data.attachments
+      .filter((a) => a.periodId === periodId && (!a.paymentId || myPaymentIds.has(a.paymentId)))
+      .sort((a, b) => a.uploadedAt.localeCompare(b.uploadedAt));
 
   if (!room || !myRoomId) {
     return (
@@ -141,64 +144,55 @@ export default function RoomView({ household }: { household: Household }) {
           />
         ))
       )}
-
-      <Card title="Your history" subtitle="Every month, oldest first.">
+      <Card
+        title="Your history"
+        subtitle="Newest first, with the invoice and your own payment screenshot on each."
+      >
         {!ledger || ledger.entries.length === 0 ? (
           <Empty>Nothing yet.</Empty>
         ) : (
           <ul className="divide-y divide-ink-100">
-            {ledger.entries.map((entry) => (
-              <li
-                key={entry.periodId}
-                className="flex items-center justify-between gap-4 px-4 py-3 sm:px-5"
-              >
-                <div className="min-w-0">
-                  <div className="font-medium text-ink-800">{entry.label}</div>
-                  <div className="mt-0.5 text-xs text-ink-500">
-                    owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
-                    {formatMoney(entry.paidCents, symbol)}
-                  </div>
-                </div>
-                <div className="shrink-0 text-right">
-                  {entry.balanceCents <= 0 ? (
-                    <Badge tone="green">settled</Badge>
-                  ) : (
-                    <>
-                      <div className="font-medium tabular text-ink-900">
-                        {formatMoney(entry.balanceCents, symbol)}
-                      </div>
-                      <div className="text-[11px] text-ink-400">still to pay</div>
-                    </>
-                  )}
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </Card>
-
-      <Card
-        title="Bill files"
-        subtitle="The original invoices behind these charges. Check them yourself whenever you like."
-      >
-        {billFiles.length === 0 ? (
-          <Empty>No bills have been attached yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {billFiles.map((file) => {
-              const period = periods.find((p) => p.id === file.periodId);
+            {[...ledger.entries].reverse().map((entry) => {
+              const files = filesFor(entry.periodId);
               return (
-                <li
-                  key={file.id}
-                  className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
-                >
-                  <div className="min-w-0">
-                    <div className="truncate font-medium text-ink-800">{file.name}</div>
-                    <div className="mt-0.5 text-xs text-ink-500">
-                      {period?.label ?? 'unknown period'} · {humanSize(file.sizeBytes)}
+                <li key={entry.periodId} className="px-4 py-3 sm:px-5">
+                  <div className="flex items-center justify-between gap-4">
+                    <div className="min-w-0">
+                      <div className="font-medium text-ink-800">{entry.label}</div>
+                      <div className="mt-0.5 text-xs text-ink-500">
+                        owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
+                        {formatMoney(entry.paidCents, symbol)}
+                      </div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      {entry.balanceCents <= 0 ? (
+                        <Badge tone="green">settled</Badge>
+                      ) : (
+                        <>
+                          <div className="font-medium tabular text-ink-900">
+                            {formatMoney(entry.balanceCents, symbol)}
+                          </div>
+                          <div className="text-[11px] text-ink-400">still to pay</div>
+                        </>
+                      )}
                     </div>
                   </div>
-                  <Button onClick={() => setPreview(file)}>View</Button>
+
+                  {files.length > 0 && (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {files.map((file) => (
+                        <button
+                          key={file.id}
+                          type="button"
+                          onClick={() => setPreview(file)}
+                          className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-xs text-ink-600 transition hover:bg-ink-50"
+                        >
+                          <span aria-hidden>{file.paymentId ? '🧾' : '📄'}</span>
+                          <span className="truncate">{file.name}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </li>
               );
             })}
