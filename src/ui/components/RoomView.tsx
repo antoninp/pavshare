@@ -180,17 +180,26 @@ export default function RoomView({ household }: { household: Household }) {
 
                   {files.length > 0 && (
                     <div className="mt-2 flex flex-wrap gap-1.5">
-                      {files.map((file) => (
-                        <button
-                          key={file.id}
-                          type="button"
-                          onClick={() => setPreview(file)}
-                          className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-xs text-ink-600 transition hover:bg-ink-50"
-                        >
-                          <span aria-hidden>{file.paymentId ? '🧾' : '📄'}</span>
-                          <span className="truncate">{file.name}</span>
-                        </button>
-                      ))}
+                      {files.map((file, _index, all) => {
+                        const kind = file.paymentId ? 'Your payment' : 'Invoice';
+                        const sameKind = all.filter(
+                          (other) => !!other.paymentId === !!file.paymentId,
+                        );
+                        const label =
+                          sameKind.length > 1 ? `${kind} ${sameKind.indexOf(file) + 1}` : kind;
+                        return (
+                          <button
+                            key={file.id}
+                            type="button"
+                            title={file.name}
+                            onClick={() => setPreview(file)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 bg-white px-2 py-1 text-xs text-ink-600 transition hover:bg-ink-50"
+                          >
+                            <span aria-hidden>{file.paymentId ? '🧾' : '📄'}</span>
+                            {label}
+                          </button>
+                        );
+                      })}
                     </div>
                   )}
                 </li>
