@@ -199,3 +199,22 @@ $2.460/kL) - $182.04   Wastewater for 17/7/2026-
 $2.460/kL) - $182.04   Wastewater for 1/7/2026-
 1/8/2026 (58.09 kL at $4.280/kL) -`,
 );
+
+export const WATER_BILL_COLUMNS = `1 Example Street, Auckland, Auckland 1010, NEW ZEALAND
+Ph: 09 000 0000
+Tenancy Invoice: Robin Example
+Example Property Services - Example Realty ABN 9400 1234 56789   Generated on 22/06/2026 5:02 pm
+Issued On:   22/06/2026
+Due By:   1/07/2026
+Tax Invoice #:   400004
+Robin Example
+1 Example Way
+AUCKLAND Auckland 0600
+NEW ZEALAND
+Property: 1 Example Way, Auckland, Auckland 0600, NEW ZEALAND
+Item #   Description   Amount   GST   Paid/Credited   Balance
+1   Water for 18/5/2026-15/6/2026 (61.00 kL   $331.29   $0.00   $0.00   $331.29
+$2.296/kL) - $140.06   Wastewater for 18/5/2026-
+15/6/2026 (47.88 kL $3.994/kL) -
+$191.2318/5/202615/6/2026
+$331.29   $0.00   $0.00   $331.29`;

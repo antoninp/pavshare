@@ -11,6 +11,7 @@ import {
   WATER_BILL,
   WATER_BILL_DOUBLED,
   WATER_BILL_RATES_LINE,
+  WATER_BILL_COLUMNS,
   WATER_BILL_TWO_INVOICES,
   WATERCARE_BILL,
 } from './fixtures';
@@ -153,6 +154,18 @@ describe('water statement', () => {
     expect(result.notes.join(' ')).toMatch(/amount outstanding as one charge/);
   });
 
+  it('reads both lines when the amount columns interleave with the description', () => {
+    const bill = parseBill(WATER_BILL_COLUMNS);
+    expect(bill.charges).toHaveLength(1);
+    expect(bill.charges[0]!.amountCents).toBe(33_129);
+    expect(bill.charges[0]!.coversFrom).toBe('2026-05-18');
+    expect(bill.charges[0]!.coversTo).toBe('2026-06-15');
+    expect(bill.reference).toBe('400004');
+    expect(bill.dueDate).toBe('2026-07-01');
+    expect(bill.statedTotalCents).toBe(33_129);
+    expect(bill.notes.join(' ')).not.toContain('add up to');
+  });
+
   it('bills only the newest invoice when older ones are still outstanding', () => {
     const bill = parseBill(WATER_BILL_TWO_INVOICES);
     expect(bill.charges).toHaveLength(1);
@@ -169,8 +182,8 @@ describe('water statement', () => {
     expect(notes).toMatch(/2026-04-18 to 2026-05-18/);
   });
 
-  it('never treats a running balance as this month\'s total', () => {
-    expect(parseBill(WATER_BILL_TWO_INVOICES).statedTotalCents).toBeUndefined();
+  it('takes the total from the invoice, not from the running balance', () => {
+    expect(parseBill(WATER_BILL_TWO_INVOICES).statedTotalCents).toBe(40_191);
   });
 
   it('counts a month invoiced twice — itemised and as "Water Rates" — once', () => {
@@ -178,7 +191,7 @@ describe('water statement', () => {
     expect(bill.charges).toHaveLength(1);
     expect(bill.charges[0]!.amountCents).toBe(46_709);
     expect(bill.charges[0]!.coversFrom).toBe('2026-03-17');
-    expect(bill.notes.join(' ')).toMatch(/add up to \$467\.09 but the invoice total is \$934\.18/);
+    expect(bill.notes.join(' ')).toContain('$934.18 outstanding in total');
   });
 });
 

@@ -176,6 +176,11 @@ function parseWaterStatement(text: string): ParsedBill {
 
   let charges = combineAsWater(current);
 
+  const invoiceTotalCents = money(
+    /^\$\s*([\d,]+\.\d{2})\s+\$\s*0\.00\s+\$\s*0\.00\s+\$\s*[\d,]+\.\d{2}\s*$/m,
+    text,
+  );
+
   const outstandingCents =
     money(/Total\s+Outstanding:?\s*\$\s*([\d,]+\.\d{2})/i, text) ??
     money(/Amount\s+Due:?\s*\$\s*([\d,]+\.\d{2})/i, text);
@@ -194,10 +199,16 @@ function parseWaterStatement(text: string): ParsedBill {
     );
   }
 
-  const statedTotalCents = windows.length > 1 ? undefined : outstandingCents;
+  const statedTotalCents = invoiceTotalCents ?? (windows.length > 1 ? undefined : outstandingCents);
   const sum = total(charges);
   if (statedTotalCents != null && charges.length > 0 && sum !== statedTotalCents) {
     notes.push(`The lines add up to ${fmt(sum)} but the invoice total is ${fmt(statedTotalCents)}.`);
+  }
+
+  if (windows.length === 1 && outstandingCents != null && outstandingCents > sum) {
+    notes.push(
+      `The statement shows ${fmt(outstandingCents)} outstanding in total, more than this invoice — there may be an earlier invoice still unpaid.`,
+    );
   }
 
   return {
@@ -353,19 +364,33 @@ function readWaterStatementName(text: string): string {
 }
 
 function readWaterLines(text: string): ParsedCharge[] {
-  const linePattern =
-    /(Wastewater|Water)\s+for\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(\s*([\d.]+)\s*(kL|m3|L)?\s*(?:at\s*)?\$\s*([\d.]+)\s*\/\s*(?:kL|m3|L)\s*\)\s*[-–]?\s*\$\s*([\d,]+\.\d{2})/gi;
+  const labelPattern =
+    /(Wastewater|Water)\s+for\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/gi;
+  const labels = [...text.matchAll(labelPattern)];
 
-  return [...text.matchAll(linePattern)].map((match) => ({
-    label: /wastewater/i.test(match[1]!) ? 'Wastewater' : 'Water',
-    amountCents: parseAmount(match[7]!),
-    ...span(parseSlashDate(match[2]!), parseSlashDate(match[3]!)),
-    quantity: Number(match[4]),
-    unit: match[5] ?? 'kL',
-    unitRateCents: Math.round(Number(match[6]) * 100),
-    suggestSharedWithB: true,
-    confidence: 'high' as const,
-  }));
+  return labels.flatMap((label, index) => {
+    const from = (label.index ?? 0) + label[0].length;
+    const to = labels[index + 1]?.index ?? text.length;
+    const rest = text.slice(from, to);
+
+    const priced = /\)\s*[-–]\s*\$\s*([\d,]+\.\d{2})/.exec(rest);
+    if (!priced) return [];
+
+    const measured = /\(\s*([\d.]+)\s*(kL|m3|L)?/.exec(rest);
+    const rated = /\$\s*([\d.]+)\s*\/\s*(?:kL|m3|L)/.exec(rest);
+
+    return [
+      {
+        label: /wastewater/i.test(label[1]!) ? 'Wastewater' : 'Water',
+        amountCents: parseAmount(priced[1]!),
+        ...span(parseSlashDate(label[2]!), parseSlashDate(label[3]!)),
+        ...(measured ? { quantity: Number(measured[1]), unit: measured[2] ?? 'kL' } : {}),
+        ...(rated ? { unitRateCents: Math.round(Number(rated[1]) * 100) } : {}),
+        suggestSharedWithB: true,
+        confidence: 'high' as const,
+      },
+    ];
+  });
 }
 
 function readWaterRatesLines(text: string): ParsedCharge[] {
