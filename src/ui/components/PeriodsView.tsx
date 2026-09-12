@@ -62,7 +62,7 @@ export default function PeriodsView({ household }: { household: Household }) {
       subtitle="One per bill, named for the supplier and the month. Adding a bill fills in the rest."
       actions={
         <>
-          <Button onClick={() => void createPeriod()}>Empty period</Button>
+          <Button onClick={() => void createPeriod()}>New period</Button>
           <Button variant="primary" onClick={() => setAdding(true)}>
             Add a bill
           </Button>

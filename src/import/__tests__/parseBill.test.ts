@@ -109,8 +109,8 @@ describe('water statement', () => {
     expect(bill.charges[0]!.quantity).toBeUndefined();
   });
 
-  it('says what it added together, so the single line can be checked', () => {
-    expect(bill.notes.join(' ')).toMatch(/water \$182\.04 \+ wastewater \$248\.63/);
+  it('never mentions wastewater — the house pays one water bill', () => {
+    expect(bill.notes.join(' ')).not.toMatch(/wastewater/i);
   });
 
   it('reads the period even though it runs into the next value in the PDF', () => {
@@ -196,7 +196,7 @@ describe('Watercare bill', () => {
     expect(bill.charges[0]!.label).toBe('Water');
     expect(bill.charges[0]!.amountCents).toBe(33_412);
     expect(bill.charges[0]!.suggestSharedWithB).toBe(true);
-    expect(bill.notes.join(' ')).toMatch(/water \$130\.87 \+ wastewater \$178\.69/);
+    expect(bill.notes.join(' ')).not.toMatch(/wastewater/i);
   });
 
   it('ignores the opening balance and the payments against it', () => {

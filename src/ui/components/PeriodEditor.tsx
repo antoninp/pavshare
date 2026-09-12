@@ -598,9 +598,6 @@ function ResultsCard({ household, period }: { household: Household; period: Bill
           </tfoot>
         </table>
       </div>
-      <p className="border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
-        Every charge is divided to the cent, so the room shares always add back up to the bill.
-      </p>
     </Card>
   );
 }

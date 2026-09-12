@@ -174,14 +174,6 @@ function parseWaterStatement(text: string): ParsedBill {
     );
   }
 
-  if (current.length > 1) {
-    notes.push(
-      `Water and wastewater are added together: ${current
-        .map((c) => `${c.label.toLowerCase()} ${fmt(c.amountCents)}`)
-        .join(' + ')}.`,
-    );
-  }
-
   let charges = combineAsWater(current);
 
   const outstandingCents =
@@ -251,17 +243,6 @@ function parseWatercare(text: string): ParsedBill {
       suggestSharedWithB: true,
       confidence: 'high',
     });
-    if (parts.length > 1) {
-      notes.push(
-        `Added together: ${[
-          water != null && `water ${fmt(water)}`,
-          wastewater != null && `wastewater ${fmt(wastewater)}`,
-          fixed != null && `wastewater fixed charge ${fmt(fixed)}`,
-        ]
-          .filter(Boolean)
-          .join(' + ')}.`,
-      );
-    }
   } else {
     notes.push('Could not read the current charges from this bill — add them by hand.');
   }
