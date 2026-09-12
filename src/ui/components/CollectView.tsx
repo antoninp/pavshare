@@ -5,8 +5,8 @@ import { formatMoney } from '../../domain/money';
 import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName } from '../../storage/fileChunks';
-import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
+import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
 import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
 
@@ -16,7 +16,7 @@ export default function CollectView({ household }: { household: Household }) {
   const collectable = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
   const [periodId, setPeriodId] = useState<string | null>(null);
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Attachment | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
@@ -37,16 +37,6 @@ export default function CollectView({ household }: { household: Household }) {
   };
 
   const proofFor = (paymentId: string) => data.attachments.find((a) => a.paymentId === paymentId);
-
-  const openProof = async (file: Attachment) => {
-    if (!backend) return;
-    setFileError(null);
-    try {
-      await downloadAttachment(backend, file);
-    } catch (err) {
-      setFileError((err as Error)?.message ?? 'Could not fetch that file.');
-    }
-  };
 
   const recordFor = async (
     roomId: string,
@@ -93,8 +83,6 @@ export default function CollectView({ household }: { household: Household }) {
 
   return (
     <div className="space-y-4">
-      {fileError && <Banner tone="error">{fileError}</Banner>}
-
       {pending.length > 0 && (
         <Card
           title="Waiting for you"
@@ -123,7 +111,7 @@ export default function CollectView({ household }: { household: Household }) {
                   </div>
                   <div className="flex gap-2">
                     {proofFor(payment.id) && (
-                      <Button onClick={() => void openProof(proofFor(payment.id)!)}>
+                      <Button onClick={() => setPreview(proofFor(payment.id)!)}>
                         Screenshot
                       </Button>
                     )}
@@ -241,7 +229,7 @@ export default function CollectView({ household }: { household: Household }) {
                       {proofFor(payment.id) && (
                         <Button
                           variant="ghost"
-                          onClick={() => void openProof(proofFor(payment.id)!)}
+                          onClick={() => setPreview(proofFor(payment.id)!)}
                         >
                           Screenshot
                         </Button>
@@ -265,6 +253,10 @@ export default function CollectView({ household }: { household: Household }) {
           </ul>
         )}
       </Card>
+
+      {preview && backend && (
+        <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
+      )}
 
       {recordingFor && active && (
         <PaymentDialog

@@ -7,9 +7,9 @@ import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName, humanSize } from '../../storage/fileChunks';
-import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
 import ChargeEditor from './ChargeEditor';
+import FilePreview from './FilePreview';
 import ImportDialog from './ImportDialog';
 import { StatusBadge } from './PeriodsView';
 import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
@@ -441,6 +441,7 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
   const files = data.attachments.filter((a) => a.periodId === period.id && !a.paymentId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Attachment | null>(null);
   const picker = useRef<HTMLInputElement>(null);
 
   const run = async (work: () => Promise<void>) => {
@@ -500,6 +501,10 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
           <Banner tone="error">{error}</Banner>
         </div>
       )}
+
+      {preview && backend && (
+        <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
+      )}
       {files.length === 0 ? (
         <Empty>No files kept for this period yet.</Empty>
       ) : (
@@ -517,15 +522,8 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
                 </div>
               </div>
               <div className="flex shrink-0 items-center gap-1">
-                <Button
-                  disabled={busy}
-                  onClick={() =>
-                    void run(async () => {
-                      if (backend) await downloadAttachment(backend, file);
-                    })
-                  }
-                >
-                  Download
+                <Button disabled={busy} onClick={() => setPreview(file)}>
+                  View
                 </Button>
                 {access.unlocked && (
                   <Button variant="ghost" disabled={busy} onClick={() => remove(file)}>

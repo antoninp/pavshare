@@ -6,8 +6,8 @@ import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName, humanSize } from '../../storage/fileChunks';
-import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
+import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
 import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
 
@@ -19,7 +19,7 @@ interface Bill {
 export default function RoomView({ household }: { household: Household }) {
   const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth } = household;
   const [paying, setPaying] = useState<string | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Attachment | null>(null);
   const symbol = data.settings.currencySymbol;
 
   const room = data.rooms.find((r) => r.id === myRoomId);
@@ -48,16 +48,6 @@ export default function RoomView({ household }: { household: Household }) {
       .filter((a) => shown.has(a.periodId) && !a.paymentId)
       .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
   }, [data.attachments, visible]);
-
-  const download = async (file: Attachment) => {
-    if (!backend) return;
-    setFileError(null);
-    try {
-      await downloadAttachment(backend, file);
-    } catch (err) {
-      setFileError((err as Error)?.message ?? 'Could not fetch that file.');
-    }
-  };
 
   if (!room || !myRoomId) {
     return (
@@ -190,11 +180,6 @@ export default function RoomView({ household }: { household: Household }) {
         title="Bill files"
         subtitle="The original invoices behind these charges. Check them yourself whenever you like."
       >
-        {fileError && (
-          <div className="px-4 pt-4 sm:px-5">
-            <Banner tone="error">{fileError}</Banner>
-          </div>
-        )}
         {billFiles.length === 0 ? (
           <Empty>No bills have been attached yet.</Empty>
         ) : (
@@ -212,13 +197,17 @@ export default function RoomView({ household }: { household: Household }) {
                       {period?.label ?? 'unknown period'} · {humanSize(file.sizeBytes)}
                     </div>
                   </div>
-                  <Button onClick={() => void download(file)}>Download</Button>
+                  <Button onClick={() => setPreview(file)}>View</Button>
                 </li>
               );
             })}
           </ul>
         )}
       </Card>
+
+      {preview && backend && (
+        <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
+      )}
 
       {payingBill && (
         <PaymentDialog
