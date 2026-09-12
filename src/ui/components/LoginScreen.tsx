@@ -15,8 +15,14 @@ export default function LoginScreen({
   return (
     <main className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
       <header className="text-center">
-        <div className="text-4xl">🏠</div>
-        <h1 className="mt-3 text-2xl font-semibold tracking-tight text-ink-900">
+        <img
+          src="/login-house.jpg"
+          alt=""
+          width={1200}
+          height={800}
+          className="mx-auto w-full max-w-sm rounded-2xl border border-ink-200 shadow-sm"
+        />
+        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink-900">
           {data.settings.householdName || 'Bill Split'}
         </h1>
         <p className="mt-1 text-sm text-ink-500">Utility bills, split and settled.</p>
