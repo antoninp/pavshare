@@ -125,11 +125,13 @@ function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
   const axisBand = 28;
   const plotWidth = Math.max(0, width - padLeft - padRight);
   const plotHeight = height - padTop - axisBand;
-  const max = niceMax(Math.max(...stack.periods.map((p) => p.total), 1));
-  const band = plotWidth / Math.max(1, stack.periods.length);
+  const ticks = niceTicks(Math.max(...stack.periods.map((p) => p.total), 1), 4);
+  const max = ticks[ticks.length - 1] ?? 1;
+  const band = Math.min(plotWidth / Math.max(1, stack.periods.length), 120);
+  const originX = padLeft + (plotWidth - band * stack.periods.length) / 2;
   const barWidth = Math.max(8, Math.min(24, band - 16));
+  const centreOf = (index: number) => originX + band * index + band / 2;
   const yOf = (cents: number) => padTop + plotHeight - (cents / max) * plotHeight;
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((f) => f * max);
   const labelStep = band < 56 ? 2 : 1;
 
   return (
@@ -165,13 +167,13 @@ function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
                     fill={MUTED}
                     style={{ fontVariantNumeric: 'tabular-nums' }}
                   >
-                    {compactMoney(tick, symbol)}
+                    {formatTick(tick, symbol)}
                   </text>
                 </g>
               ))}
 
               {stack.periods.map((period, i) => {
-                const centre = padLeft + band * i + band / 2;
+                const centre = centreOf(i);
                 const x = centre - barWidth / 2;
                 let cursor = padTop + plotHeight;
                 const topIndex = period.values.reduce(
@@ -202,7 +204,7 @@ function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
                     })}
 
                     <rect
-                      x={padLeft + band * i}
+                      x={originX + band * i}
                       y={padTop}
                       width={band}
                       height={plotHeight}
@@ -233,7 +235,7 @@ function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
 
           {hover !== null && stack.periods[hover] && (
             <Tooltip
-              left={padLeft + band * hover + band / 2}
+              left={centreOf(hover)}
               width={width}
               title={stack.periods[hover]!.label}
               rows={stack.labels
@@ -267,12 +269,14 @@ function RatePerWeek({ stack, symbol }: { stack: Stack; symbol: string }) {
   const plotWidth = Math.max(0, width - padLeft - padRight);
   const plotHeight = height - padTop - axisBand;
   const values = stack.periods.map((p) => p.perPersonPerWeekCents);
-  const max = niceMax(Math.max(...values, 1));
-  const step = stack.periods.length > 1 ? plotWidth / (stack.periods.length - 1) : 0;
-  const xOf = (i: number) => (stack.periods.length > 1 ? padLeft + step * i : padLeft + plotWidth / 2);
+  const ticks = niceTicks(Math.max(...values, 1), 3);
+  const max = ticks[ticks.length - 1] ?? 1;
+  const count = stack.periods.length;
+  const step = count > 1 ? Math.min(plotWidth / (count - 1), 160) : 0;
+  const originX = padLeft + (plotWidth - step * (count - 1)) / 2;
+  const xOf = (i: number) => (count > 1 ? originX + step * i : padLeft + plotWidth / 2);
   const yOf = (cents: number) => padTop + plotHeight - (cents / max) * plotHeight;
-  const ticks = [0, 0.5, 1].map((f) => f * max);
-  const last = stack.periods.length - 1;
+  const last = count - 1;
 
   return (
     <Card
@@ -301,7 +305,7 @@ function RatePerWeek({ stack, symbol }: { stack: Stack; symbol: string }) {
                     fill={MUTED}
                     style={{ fontVariantNumeric: 'tabular-nums' }}
                   >
-                    {compactMoney(tick, symbol)}
+                    {formatTick(tick, symbol)}
                   </text>
                 </g>
               ))}
@@ -530,17 +534,19 @@ function roundedTop(x: number, y: number, w: number, h: number, r: number): stri
   return `M${x},${y + h} v${-(h - radius)} a${radius},${radius} 0 0 1 ${radius},${-radius} h${w - radius * 2} a${radius},${radius} 0 0 1 ${radius},${radius} v${h - radius} Z`;
 }
 
-function niceMax(value: number): number {
-  if (value <= 0) return 1;
-  const magnitude = 10 ** Math.floor(Math.log10(value));
-  for (const step of [1, 1.5, 2, 2.5, 5]) {
-    if (value <= step * magnitude) return step * magnitude;
-  }
-  return 10 * magnitude;
+function niceTicks(maxValue: number, count: number): number[] {
+  if (!Number.isFinite(maxValue) || maxValue <= 0) return [0, 100];
+  const rough = maxValue / Math.max(1, count);
+  const magnitude = 10 ** Math.floor(Math.log10(rough));
+  const step =
+    [1, 2, 2.5, 5, 10].map((s) => s * magnitude).find((s) => s >= rough) ?? 10 * magnitude;
+  const top = Math.ceil(maxValue / step) * step;
+
+  const ticks: number[] = [];
+  for (let value = 0; value <= top + step / 2; value += step) ticks.push(value);
+  return ticks;
 }
 
-function compactMoney(cents: number, symbol: string): string {
-  const dollars = cents / 100;
-  if (Math.abs(dollars) >= 1000) return `${symbol}${(dollars / 1000).toFixed(1)}k`;
-  return `${symbol}${Math.round(dollars)}`;
+function formatTick(cents: number, symbol: string): string {
+  return `${symbol}${Math.round(cents / 100).toLocaleString()}`;
 }
