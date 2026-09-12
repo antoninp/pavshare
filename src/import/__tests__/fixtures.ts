@@ -104,6 +104,93 @@ $248.6317/7/202617/8/2026
 $430.67   $0.00   $0.00   $430.67
 $430.67   $0.00   $0.00   $430.67`;
 
+export const WATER_BILL_TWO_INVOICES = `1 Example Street, Auckland, Auckland 1010, NEW ZEALAND
+Tenancy Invoice: Robin Example
+Example Property Services - Example Realty ABN 9400 1234 56789   Generated on 5/08/2026 6:00 pm
+Tenancy – Statement of Outstanding Items
+Invoice #   Due   Description   Total Amount   Paid/Credited   Outstanding
+400003   3/07/2026   Water for 18/4/2026-18/5/2026 (73.00 kL
+$2.296/kL) - $167.61   Wastewater for 18/4/2026-
+18/5/2026 (57.30 kL $3.994/kL) -
+$228.8618/4/202618/5/2026
+$396.47   $331.38   $65.09
+400002   31/07/2026   Water for 15/6/2026-17/7/2026 (74.00 kL
+$2.296/kL) - $169.90   Wastewater for 15/6/2026-
+17/7/2026 (58.09 kL $3.994/kL) -
+$232.0115/6/202617/7/2026
+$401.91   $0.00   $401.91
+Total Outstanding:   $467.00
+Held for Tenancy: $0.00
+Payment Advice
+Issued On:   22/07/2026
+Due By:   31/07/2026
+Tax Invoice #:   400002
+Property: 1 Example Way, Auckland, Auckland 0600, NEW ZEALAND
+Item #   Description   Amount   GST   Paid/Credited   Balance
+1   Water for 15/6/2026-17/7/2026 (74.00 kL
+$2.296/kL) - $169.90   Wastewater for 15/6/2026-
+17/7/2026 (58.09 kL $3.994/kL) -
+$232.0115/6/202617/7/2026
+$401.91   $0.00   $0.00   $401.91`;
+
+export const WATER_BILL_RATES_LINE = `1 Example Street, Auckland, Auckland 1010, NEW ZEALAND
+Tenancy Invoice: Robin Example
+Example Property Services - Example Realty ABN 9400 1234 56789   Generated on 24/04/2026 12:52 pm
+Tenancy – Statement of Outstanding Items
+Invoice #   Due   Description   Total Amount   Paid/Credited   Outstanding
+400005   4/05/2026   Water for 17/3/2026-18/4/2026 (86.00 kL
+$2.296/kL) - $197.46   Wastewater for 17/3/2026-
+18/4/2026 (67.51 kL $3.994/kL) -
+$269.6317/3/202618/4/2026
+$467.09   $0.00   $467.09
+400006   8/05/2026   Water Rates 17/3/2026 - 18/4/2026   $467.09   $0.00   $467.09
+Total Outstanding:   $934.18
+Payment Advice
+Issued On:   24/04/2026
+Due By:   8/05/2026
+Tax Invoice #:   400006
+Property: 1 Example Way, Auckland, Auckland 0600, NEW ZEALAND
+Item #   Description   Amount   GST   Paid/Credited   Balance
+1   Water Rates 17/3/2026 - 18/4/2026   $467.09   $0.00   $0.00   $467.09
+$467.09   $0.00   $0.00   $467.09`;
+
+export const WATERCARE_BILL = `Account number:
+Invoice date:
+Due date:
+Total due:
+Summary
+Statement and tax invoice
+Watercare
+Customer Service
+1234567-01
+17 Mar 2026
+56-892-397
+07 Apr 2026
+$ 334.12
+Property location 1 Example Way Exampleton
+Account type Domestic
+Opening balance $ 257.22
+Payments received $ 257.22 cr
+Balance still owing $ 0.00
+Water consumption $ 130.87
+Wastewater consumption $ 178.69
+Wastewater fixed $ 24.56
+Balance of current charges $ 334.12
+Charge details
+Consumption charges Unit rate
+Water 57.00 kL $2.296/kL $ 130.87
+Wastewater 44.74 kL $3.994/kL $ 178.69
+Fixed charges
+Wastewater 27 days $332.000 pa $ 24.56
+$ 334.12
+Consumption details
+Meter no. X00A000001 - Consumption period 27 days
+This reading 17-Mar-26 2738 Estimate
+Last reading 18-Feb-26 2681 Actual
+Consumption 57.00kL
+Water 57.00kL
+Wastewater @78.50% 44.75kL`;
+
 export const WATER_BILL_DOUBLED = WATER_BILL.replace(
   `1   Water for 17/7/2026-17/8/2026 (74.00 kL at
 $2.460/kL) - $182.04   Wastewater for 17/7/2026-

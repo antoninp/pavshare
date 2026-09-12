@@ -46,16 +46,16 @@ export default function StatsView({ household }: { household: Household }) {
             {formatMoney(stats.perPersonPerWeekCents, symbol)}
           </p>
           <p className="mt-2 text-sm text-ink-600">
-            across {stats.periods.length}{' '}
-            {stats.periods.length === 1 ? 'month' : 'months'} of bills, counting everyone for
-            the days they were here.
+            across {stats.periods.length} {stats.periods.length === 1 ? 'bill' : 'bills'} and{' '}
+            {Math.round(stats.weeks)} weeks, counting everyone for the days they were here. Bills
+            covering the same weeks are counted once.
           </p>
 
           <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-ink-100 pt-4 sm:grid-cols-3">
             <Stat label="The whole house, a week" value={formatMoney(stats.perWeekCents, symbol)} />
             <Stat label="Billed in total" value={formatMoney(stats.totalBilledCents, symbol)} />
             <Stat
-              label="Latest month"
+              label="Latest bill"
               value={formatMoney(stats.periods.at(-1)!.perPersonPerWeekCents, symbol)}
               hint={`${stats.periods.at(-1)!.label}, per person a week`}
             />
@@ -134,8 +134,8 @@ function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
 
   return (
     <Card
-      title="Spend by month"
-      subtitle="Everything the suppliers billed, split by what it was for."
+      title="Spend by period"
+      subtitle="Everything the suppliers billed in each period, split by what it was for."
       actions={
         <Button onClick={() => setShowTable((v) => !v)}>
           {showTable ? 'Hide numbers' : 'Show numbers'}
@@ -146,7 +146,7 @@ function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
         <Legend labels={stack.labels} />
         <div ref={box} className="relative mt-3">
           {width > 0 && (
-            <svg width={width} height={height} role="img" aria-label="Spend by month">
+            <svg width={width} height={height} role="img" aria-label="Spend by period">
               {ticks.map((tick) => (
                 <g key={tick}>
                   <line
@@ -277,12 +277,12 @@ function RatePerWeek({ stack, symbol }: { stack: Stack; symbol: string }) {
   return (
     <Card
       title="Per person, per week"
-      subtitle="Each month's bills spread over the people who were here, and the days they were here."
+      subtitle="Each period spread over the people it covers, and the days they were here."
     >
       <div className="px-4 py-4 sm:px-5">
         <div ref={box} className="relative">
           {width > 0 && (
-            <svg width={width} height={height} role="img" aria-label="Cost per person per week by month">
+            <svg width={width} height={height} role="img" aria-label="Cost per person per week by period">
               {ticks.map((tick) => (
                 <g key={tick}>
                   <line
@@ -392,7 +392,7 @@ function RatePerWeek({ stack, symbol }: { stack: Stack; symbol: string }) {
                   raw: values[hover] ?? 0,
                 },
               ]}
-              footer={`${formatMoney(stack.periods[hover]!.total, symbol)} billed that month`}
+              footer={`${formatMoney(stack.periods[hover]!.total, symbol)} billed in that period`}
             />
           )}
         </div>
@@ -424,7 +424,7 @@ function StackTable({ stack, symbol }: { stack: Stack; symbol: string }) {
       <table className="w-full min-w-[32rem] text-sm">
         <thead>
           <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
-            <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Month</th>
+            <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Period</th>
             {stack.labels.map((label) => (
               <th key={label} className="px-3 text-right font-medium">
                 {label}

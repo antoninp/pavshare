@@ -1,8 +1,9 @@
 /** What a room sees. */
 
 import { useMemo, useState } from 'react';
+import type { RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
-import type { Attachment, Payment } from '../../domain/types';
+import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import { humanSize } from '../../storage/fileChunks';
 import { downloadAttachment } from '../download';
@@ -10,9 +11,15 @@ import type { Household } from '../useHousehold';
 import PaymentDialog from './PaymentDialog';
 import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
 
+interface Bill {
+  period: BillPeriod;
+  statement: RoomStatement;
+}
+
 export default function RoomView({ household }: { household: Household }) {
   const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth } = household;
   const [paying, setPaying] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
   const symbol = data.settings.currencySymbol;
 
   const room = data.rooms.find((r) => r.id === myRoomId);
@@ -22,6 +29,19 @@ export default function RoomView({ household }: { household: Household }) {
     [myRoomId, ledgerFor],
   );
 
+  const bills = useMemo<Bill[]>(() => {
+    if (!myRoomId) return [];
+    return [...visible]
+      .reverse()
+      .map((period) => ({
+        period,
+        statement: resultsById.get(period.id)?.statements.find((s) => s.roomId === myRoomId),
+      }))
+      .filter((bill): bill is Bill => !!bill.statement);
+  }, [visible, resultsById, myRoomId]);
+
+  const open = useMemo(() => bills.filter((b) => b.statement.balanceCents > 0), [bills]);
+
   const billFiles = useMemo(() => {
     const shown = new Set(visible.map((p) => p.id));
     return data.attachments
@@ -29,7 +49,6 @@ export default function RoomView({ household }: { household: Household }) {
       .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
   }, [data.attachments, visible]);
 
-  const [fileError, setFileError] = useState<string | null>(null);
   const download = async (file: Attachment) => {
     if (!backend) return;
     setFileError(null);
@@ -49,16 +68,17 @@ export default function RoomView({ household }: { household: Household }) {
     );
   }
 
-  const current = visible[0];
-  const currentStatement = current
-    ? resultsById.get(current.id)?.statements.find((s) => s.roomId === myRoomId)
-    : undefined;
-
-  const recordPayment = async (amountCents: number, paidOn: string, method: string, note: string) => {
-    if (!backend || !current) return;
+  const recordPayment = async (
+    periodId: string,
+    amountCents: number,
+    paidOn: string,
+    method: string,
+    note: string,
+  ) => {
+    if (!backend) return;
     const payment: Payment = {
       id: newId('pay'),
-      periodId: current.id,
+      periodId,
       roomId: myRoomId,
       amountCents,
       paidOn,
@@ -72,123 +92,53 @@ export default function RoomView({ household }: { household: Household }) {
     setPaying(null);
   };
 
+  const shown = open.length > 0 ? open : bills.slice(-1);
+  const owed = open.reduce((a, b) => a + b.statement.balanceCents, 0);
+  const payingBill = bills.find((b) => b.period.id === paying);
+
   return (
     <div className="space-y-4">
-      <Card
-        title={`${room.name} · house ${room.houseId}`}
-        subtitle={
-          ledger && ledger.balanceCents !== 0
-            ? `Overall balance across every month: ${formatMoney(ledger.balanceCents, symbol)}`
-            : 'You are all square across every month.'
-        }
-      >
-        {!current || !currentStatement ? (
-          <Empty>No bills have been published for you yet.</Empty>
-        ) : (
-          <div className="px-4 py-4 sm:px-5">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div>
-                <p className="text-xs font-medium text-ink-500">
-                  {current.label}
-                  {current.dueDate && ` · due ${formatDate(current.dueDate, data.settings.locale)}`}
-                </p>
-                <p className="mt-1 text-3xl font-semibold tracking-tight tabular text-ink-900">
-                  {formatMoney(currentStatement.balanceCents, symbol)}
-                </p>
-                <p className="mt-1 text-xs text-ink-500">
-                  {currentStatement.balanceCents <= 0
-                    ? 'Nothing outstanding for this month.'
-                    : `of ${formatMoney(currentStatement.totalDueCents, symbol)} owed`}
-                  {currentStatement.pendingCents > 0 &&
-                    ` · ${formatMoney(currentStatement.pendingCents, symbol)} waiting to be confirmed`}
-                </p>
-              </div>
-              {currentStatement.balanceCents > 0 && (
-                <Button variant="primary" onClick={() => setPaying(current.id)}>
-                  I've paid this
-                </Button>
-              )}
-            </div>
-
-            {currentStatement.pendingCents > 0 && (
-              <div className="mt-4">
-                <Banner tone="info">
-                  You have recorded a payment of{' '}
-                  {formatMoney(currentStatement.pendingCents, symbol)}. It counts once the admin
-                  confirms it arrived.
-                </Banner>
-              </div>
-            )}
-
-            <ul className="mt-5 divide-y divide-ink-100 border-t border-ink-100">
-              {currentStatement.lines.map((line) => {
-                const charge = current.charges.find((c) => c.id === line.chargeId);
-                if (!charge) return null;
-                return (
-                  <li
-                    key={line.chargeId}
-                    className="flex items-start justify-between gap-4 py-3"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-medium text-ink-800">{charge.label}</div>
-                      <div className="mt-0.5 text-xs text-ink-500">
-                        {formatMoney(charge.amountCents, symbol)} total
-                        {charge.houseIds.length > 1
-                          ? ` · shared with ${charge.houseIds.join(' & ')}`
-                          : ` · house ${charge.houseIds[0]} only`}
-                        {!charge.collect && ' · paid direct, not collected'}
-                      </div>
-                    </div>
-                    <div className="shrink-0 font-medium tabular text-ink-900">
-                      {formatMoney(line.shareCents, symbol)}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-
-            <div className="mt-3 space-y-1 border-t-2 border-ink-200 pt-3">
-              <div className="flex justify-between gap-4 font-semibold text-ink-900">
-                <span>Total for {current.label}</span>
-                <span className="tabular">
-                  {formatMoney(currentStatement.totalDueCents, symbol)}
-                </span>
-              </div>
-              {currentStatement.paidCents > 0 && (
-                <div className="flex justify-between gap-4 text-sm text-ink-600">
-                  <span>Paid so far</span>
-                  <span className="tabular">
-                    −{formatMoney(currentStatement.paidCents, symbol)}
-                  </span>
-                </div>
-              )}
-              {currentStatement.directDueCents > 0 && (
-                <div className="flex justify-between gap-4 text-sm text-ink-500">
-                  <span>Paid direct to the supplier (not collected here)</span>
-                  <span className="tabular">
-                    {formatMoney(currentStatement.directDueCents, symbol)}
-                  </span>
-                </div>
-              )}
-            </div>
-
-            <p className="mt-4 text-xs text-ink-500">
-              Your share is worked out on {currentStatement.occupancy.persons}{' '}
-              {currentStatement.occupancy.persons === 1 ? 'person' : 'people'}
-              {currentStatement.occupancy.occupiedDays !== current.daysInPeriod &&
-                ` for ${currentStatement.occupancy.occupiedDays} of ${current.daysInPeriod} days`}
-              .
+      <Card title={`${room.name} · house ${room.houseId}`}>
+        <div className="px-4 py-4 sm:px-5">
+          <p className="text-xs font-medium text-ink-500">
+            {open.length === 0
+              ? 'Nothing outstanding'
+              : `Owing across ${open.length} ${open.length === 1 ? 'bill' : 'bills'}`}
+          </p>
+          <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-900">
+            {formatMoney(owed, symbol)}
+          </p>
+          {ledger && ledger.balanceCents !== owed && (
+            <p className="mt-1 text-xs text-ink-500">
+              {formatMoney(ledger.balanceCents, symbol)} across every month, counting what you have
+              already paid.
             </p>
+          )}
 
-            {data.settings.payTo && (
-              <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
-                <span className="font-medium text-ink-900">How to pay: </span>
-                {data.settings.payTo}
-              </div>
-            )}
-          </div>
-        )}
+          {data.settings.payTo && (
+            <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
+              <span className="font-medium text-ink-900">How to pay: </span>
+              {data.settings.payTo}
+            </div>
+          )}
+        </div>
       </Card>
+
+      {bills.length === 0 ? (
+        <Card>
+          <Empty>No bills have been published for you yet.</Empty>
+        </Card>
+      ) : (
+        shown.map((bill) => (
+          <BillCard
+            key={bill.period.id}
+            bill={bill}
+            symbol={symbol}
+            locale={data.settings.locale}
+            onPay={() => setPaying(bill.period.id)}
+          />
+        ))
+      )}
 
       <Card title="Your history" subtitle="Every month, oldest first.">
         {!ledger || ledger.entries.length === 0 ? (
@@ -248,7 +198,7 @@ export default function RoomView({ household }: { household: Household }) {
                   <div className="min-w-0">
                     <div className="truncate font-medium text-ink-800">{file.name}</div>
                     <div className="mt-0.5 text-xs text-ink-500">
-                      {period?.label ?? 'unknown month'} · {humanSize(file.sizeBytes)}
+                      {period?.label ?? 'unknown period'} · {humanSize(file.sizeBytes)}
                     </div>
                   </div>
                   <Button onClick={() => void download(file)}>Download</Button>
@@ -259,15 +209,124 @@ export default function RoomView({ household }: { household: Household }) {
         )}
       </Card>
 
-      {paying && currentStatement && (
+      {payingBill && (
         <PaymentDialog
           symbol={symbol}
-          defaultAmountCents={currentStatement.balanceCents}
-          periodLabel={current?.label ?? ''}
+          defaultAmountCents={payingBill.statement.balanceCents}
+          periodLabel={payingBill.period.label}
           onCancel={() => setPaying(null)}
-          onSubmit={recordPayment}
+          onSubmit={(amount, paidOn, method, note) =>
+            recordPayment(payingBill.period.id, amount, paidOn, method, note)
+          }
         />
       )}
     </div>
+  );
+}
+
+function BillCard({
+  bill,
+  symbol,
+  locale,
+  onPay,
+}: {
+  bill: Bill;
+  symbol: string;
+  locale: string;
+  onPay: () => void;
+}) {
+  const { period, statement } = bill;
+
+  return (
+    <Card
+      title={period.label}
+      subtitle={
+        period.dueDate
+          ? `Due ${formatDate(period.dueDate, locale)}`
+          : `${formatDate(period.startDate, locale)} – ${formatDate(period.endDate, locale)}`
+      }
+      actions={
+        statement.balanceCents > 0 ? (
+          <Button variant="primary" onClick={onPay}>
+            I've paid this
+          </Button>
+        ) : (
+          <Badge tone="green">paid</Badge>
+        )
+      }
+    >
+      <div className="px-4 py-4 sm:px-5">
+        <p className="text-2xl font-semibold tracking-tight tabular text-ink-900">
+          {formatMoney(statement.balanceCents, symbol)}
+        </p>
+        <p className="mt-1 text-xs text-ink-500">
+          {statement.balanceCents <= 0
+            ? 'Nothing outstanding for this bill.'
+            : `of ${formatMoney(statement.totalDueCents, symbol)} owed`}
+          {statement.pendingCents > 0 &&
+            ` · ${formatMoney(statement.pendingCents, symbol)} waiting to be confirmed`}
+        </p>
+
+        {statement.pendingCents > 0 && (
+          <div className="mt-4">
+            <Banner tone="info">
+              You have recorded a payment of {formatMoney(statement.pendingCents, symbol)}. It
+              counts once the admin confirms it arrived.
+            </Banner>
+          </div>
+        )}
+
+        <ul className="mt-5 divide-y divide-ink-100 border-t border-ink-100">
+          {statement.lines.map((line) => {
+            const charge = period.charges.find((c) => c.id === line.chargeId);
+            if (!charge) return null;
+            return (
+              <li key={line.chargeId} className="flex items-start justify-between gap-4 py-3">
+                <div className="min-w-0">
+                  <div className="font-medium text-ink-800">{charge.label}</div>
+                  <div className="mt-0.5 text-xs text-ink-500">
+                    {formatMoney(charge.amountCents, symbol)} total
+                    {charge.houseIds.length > 1
+                      ? ` · shared with ${charge.houseIds.join(' & ')}`
+                      : ` · house ${charge.houseIds[0]} only`}
+                    {!charge.collect && ' · paid direct, not collected'}
+                  </div>
+                </div>
+                <div className="shrink-0 font-medium tabular text-ink-900">
+                  {formatMoney(line.shareCents, symbol)}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div className="mt-3 space-y-1 border-t-2 border-ink-200 pt-3">
+          <div className="flex justify-between gap-4 font-semibold text-ink-900">
+            <span>Your share of {period.label}</span>
+            <span className="tabular">{formatMoney(statement.totalDueCents, symbol)}</span>
+          </div>
+          {statement.paidCents > 0 && (
+            <div className="flex justify-between gap-4 text-sm text-ink-600">
+              <span>Paid so far</span>
+              <span className="tabular">−{formatMoney(statement.paidCents, symbol)}</span>
+            </div>
+          )}
+          {statement.directDueCents > 0 && (
+            <div className="flex justify-between gap-4 text-sm text-ink-500">
+              <span>Paid direct to the supplier (not collected here)</span>
+              <span className="tabular">{formatMoney(statement.directDueCents, symbol)}</span>
+            </div>
+          )}
+        </div>
+
+        <p className="mt-4 text-xs text-ink-500">
+          Your share is worked out on {statement.occupancy.persons}{' '}
+          {statement.occupancy.persons === 1 ? 'person' : 'people'}
+          {statement.occupancy.occupiedDays !== period.daysInPeriod &&
+            ` for ${statement.occupancy.occupiedDays} of ${period.daysInPeriod} days`}
+          .
+        </p>
+      </div>
+    </Card>
   );
 }

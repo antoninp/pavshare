@@ -72,9 +72,35 @@ describe('buildStats', () => {
   });
 
   it('orders periods oldest first, whatever order they arrive in', () => {
-    const august = period({ id: 'p2', label: 'August', startDate: '2026-08-01' });
+    const august = period({
+      id: 'p2',
+      label: 'August',
+      startDate: '2026-08-01',
+      endDate: '2026-08-28',
+    });
     const stats = buildStats([august, period()], rooms, []);
     expect(stats.periods.map((p) => p.label)).toEqual(['March', 'August']);
+  });
+
+  it('counts weeks once when a water bill and a power bill cover the same ones', () => {
+    const water = period({ id: 'w', label: 'Water — March', charges: [charge('Water', 10_500)] });
+    const power = period({ id: 'm', label: 'Power — March' });
+    const stats = buildStats([water, power], rooms, []);
+
+    expect(stats.totalBilledCents).toBe(31_500);
+    expect(stats.totalPersonWeeks).toBe(12);
+    expect(stats.weeks).toBe(4);
+    expect(stats.perPersonPerWeekCents).toBe(2_625);
+    expect(stats.periods.map((p) => p.personWeeks)).toEqual([12, 12]);
+  });
+
+  it('counts a room once across overlapping bills too', () => {
+    const water = period({ id: 'w', label: 'Water — March', charges: [charge('Water', 10_500)] });
+    const stats = buildStats([water, period()], rooms, []);
+    const roomA = stats.rooms.find((r) => r.roomId === 'a')!;
+    expect(roomA.personWeeks).toBe(8);
+    expect(roomA.shareCents).toBe(21_000);
+    expect(roomA.perPersonPerWeekCents).toBe(2_625);
   });
 
   it('breaks a period down by charge, biggest first', () => {
@@ -116,6 +142,7 @@ describe('buildStats', () => {
       id: 'p2',
       label: 'April',
       startDate: '2026-04-01',
+      endDate: '2026-04-28',
       charges: [charge('Broadband', 11_000)],
     });
     const stack = buildStack(buildStats([march, april], rooms, []));
@@ -136,7 +163,8 @@ describe('buildStats', () => {
   });
 
   it('adds up across months', () => {
-    const stats = buildStats([period(), period({ id: 'p2', label: 'April', startDate: '2026-04-01' })], rooms, []);
+    const april = period({ id: 'p2', label: 'April', startDate: '2026-04-01', endDate: '2026-04-28' });
+    const stats = buildStats([period(), april], rooms, []);
     expect(stats.totalBilledCents).toBe(42_000);
     expect(stats.totalPersonWeeks).toBe(24);
     expect(stats.perPersonPerWeekCents).toBe(1_750);

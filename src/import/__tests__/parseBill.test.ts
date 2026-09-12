@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseBill, parseLongDate, parseSlashDate } from '../parseBill';
-import { MERCURY_BILL, WATER_BILL, WATER_BILL_DOUBLED } from './fixtures';
+import { parseBill, parseLongDate, parseShortDate, parseSlashDate } from '../parseBill';
+import {
+  MERCURY_BILL,
+  WATER_BILL,
+  WATER_BILL_DOUBLED,
+  WATER_BILL_RATES_LINE,
+  WATER_BILL_TWO_INVOICES,
+  WATERCARE_BILL,
+} from './fixtures';
 
 describe('date readers', () => {
   it('reads the long form Mercury prints', () => {
@@ -13,6 +20,12 @@ describe('date readers', () => {
     expect(parseSlashDate('2/09/2026')).toBe('2026-09-02');
     expect(parseSlashDate('17/7/2026')).toBe('2026-07-17');
     expect(parseSlashDate('32/1/2026')).toBeUndefined();
+  });
+
+  it('reads the two-digit meter-read dates Watercare prints', () => {
+    expect(parseShortDate('17-Mar-26')).toBe('2026-03-17');
+    expect(parseShortDate('18-Feb-2026')).toBe('2026-02-18');
+    expect(parseShortDate('17/3/2026')).toBeUndefined();
   });
 });
 
@@ -131,7 +144,65 @@ describe('water statement', () => {
     expect(result.charges[0]!.label).toBe('Water');
     expect(result.charges[0]!.amountCents).toBe(43_067);
     expect(result.charges[0]!.confidence).toBe('low');
-    expect(result.notes.join(' ')).toMatch(/invoice total as one charge/);
+    expect(result.notes.join(' ')).toMatch(/amount outstanding as one charge/);
+  });
+
+  it('bills only the newest invoice when older ones are still outstanding', () => {
+    const bill = parseBill(WATER_BILL_TWO_INVOICES);
+    expect(bill.charges).toHaveLength(1);
+    expect(bill.charges[0]!.amountCents).toBe(40_191);
+    expect(bill.charges[0]!.coversFrom).toBe('2026-06-15');
+    expect(bill.charges[0]!.coversTo).toBe('2026-07-17');
+    expect(bill.reference).toBe('400002');
+    expect(bill.dueDate).toBe('2026-07-31');
+  });
+
+  it('says what it left behind, rather than silently dropping it', () => {
+    const notes = parseBill(WATER_BILL_TWO_INVOICES).notes.join(' ');
+    expect(notes).toMatch(/earlier invoice: \$396\.47/);
+    expect(notes).toMatch(/2026-04-18 to 2026-05-18/);
+  });
+
+  it('never treats a running balance as this month\'s total', () => {
+    expect(parseBill(WATER_BILL_TWO_INVOICES).statedTotalCents).toBeUndefined();
+  });
+
+  it('counts a month invoiced twice — itemised and as "Water Rates" — once', () => {
+    const bill = parseBill(WATER_BILL_RATES_LINE);
+    expect(bill.charges).toHaveLength(1);
+    expect(bill.charges[0]!.amountCents).toBe(46_709);
+    expect(bill.charges[0]!.coversFrom).toBe('2026-03-17');
+    expect(bill.notes.join(' ')).toMatch(/add up to \$467\.09 but the invoice total is \$934\.18/);
+  });
+});
+
+describe('Watercare bill', () => {
+  const bill = parseBill(WATERCARE_BILL);
+
+  it('is recognised as Watercare, not as a water statement', () => {
+    expect(bill.supplier).toBe('watercare');
+    expect(bill.supplierName).toBe('Watercare');
+    expect(bill.reference).toBe('1234567-01');
+  });
+
+  it('adds water, wastewater and the fixed charge into one Water charge', () => {
+    expect(bill.charges).toHaveLength(1);
+    expect(bill.charges[0]!.label).toBe('Water');
+    expect(bill.charges[0]!.amountCents).toBe(33_412);
+    expect(bill.charges[0]!.suggestSharedWithB).toBe(true);
+    expect(bill.notes.join(' ')).toMatch(/water \$130\.87 \+ wastewater \$178\.69/);
+  });
+
+  it('ignores the opening balance and the payments against it', () => {
+    const amounts = bill.charges.map((c) => c.amountCents);
+    expect(amounts).not.toContain(25_722);
+    expect(bill.statedTotalCents).toBe(33_412);
+  });
+
+  it('takes the window from the meter reads, and the days Watercare states', () => {
+    expect(bill.charges[0]!.coversFrom).toBe('2026-02-18');
+    expect(bill.charges[0]!.coversTo).toBe('2026-03-17');
+    expect(bill.charges[0]!.daysCovered).toBe(27);
   });
 });
 

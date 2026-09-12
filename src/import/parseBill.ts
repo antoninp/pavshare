@@ -3,7 +3,7 @@
 import { parseAmount } from '../domain/money';
 import { daysBetween } from '../domain/calc';
 
-export type Supplier = 'mercury' | 'water-statement' | 'unknown';
+export type Supplier = 'mercury' | 'water-statement' | 'watercare' | 'unknown';
 
 export interface ParsedCharge {
   label: string;
@@ -42,6 +42,15 @@ export function parseLongDate(input: string): string | undefined {
   return iso(Number(match[3]), month, Number(match[1]));
 }
 
+export function parseShortDate(input: string): string | undefined {
+  const match = /(\d{1,2})-([A-Za-z]{3,9})-(\d{2,4})/.exec(input);
+  if (!match) return undefined;
+  const month = MONTHS[match[2]!.slice(0, 3).toLowerCase()];
+  if (!month) return undefined;
+  const year = match[3]!.length === 2 ? 2000 + Number(match[3]) : Number(match[3]);
+  return iso(year, month, Number(match[1]));
+}
+
 export function parseSlashDate(input: string): string | undefined {
   const match = /(\d{1,2})\/(\d{1,2})\/(\d{2,4})/.exec(input);
   if (!match) return undefined;
@@ -65,6 +74,7 @@ function span(from?: string, to?: string): Pick<ParsedCharge, 'coversFrom' | 'co
 export function parseBill(text: string): ParsedBill {
   const normalised = text.replace(/ /g, ' ');
   if (/mercury/i.test(normalised)) return parseMercury(normalised);
+  if (/watercare/i.test(normalised)) return parseWatercare(normalised);
   if (/wastewater|tenancy\s+invoice|property\s+services/i.test(normalised)) {
     return parseWaterStatement(normalised);
   }
@@ -111,7 +121,7 @@ function parseMercury(text: string): ParsedBill {
   }
 
   if (other != null && other !== 0) {
-    const router = /router/i.test(text);
+    const router = /router/i.test(text) && !/late\s+payment/i.test(text);
     charges.push({
       label: router ? 'Router instalment' : 'Other charges and credits',
       amountCents: other,
@@ -149,43 +159,50 @@ function parseMercury(text: string): ParsedBill {
 
 function parseWaterStatement(text: string): ParsedBill {
   const notes: string[] = [];
-  let charges = dedupe(readWaterLines(firstSection(text)));
 
-  if (charges.length === 0) charges = dedupe(readWaterLines(text));
+  const itemised = dedupe(readWaterLines(text));
+  const covered = new Set(itemised.map(windowKey));
+  const lines = [...itemised, ...dedupe(readWaterRatesLines(text)).filter((c) => !covered.has(windowKey(c)))];
 
-  const statedTotalCents =
-    money(/Total\s+Outstanding:?\s*\$([\d,]+\.\d{2})/i, text) ??
-    money(/Amount\s+Due:?\s*\$([\d,]+\.\d{2})/i, text);
+  const windows = groupByWindow(lines);
+  const current = windows[0] ?? [];
 
-  if (statedTotalCents != null && total(charges) > statedTotalCents) {
-    const byLabel = dedupeByLabel(charges);
-    if (total(byLabel) <= statedTotalCents && byLabel.length < charges.length) {
-      charges = byLabel;
-      notes.push(
-        'This invoice listed the same charges more than once, so only the first of each was kept. Check them against the paper bill.',
-      );
-    }
+  for (const group of windows.slice(1)) {
+    const when = group[0]?.coversFrom ? `${group[0]!.coversFrom} to ${group[0]!.coversTo}` : 'an earlier period';
+    notes.push(
+      `Also on this statement, from an earlier invoice: ${fmt(total(group))} covering ${when}. It is not included here — add it as its own bill if it is still owed.`,
+    );
   }
 
-  if (charges.length === 0 && statedTotalCents != null) {
-    charges = [
-      {
-        label: 'Water',
-        amountCents: statedTotalCents,
-        suggestSharedWithB: true,
-        confidence: 'low',
-      },
-    ];
-    notes.push('Could not read the itemised lines, so this is the invoice total as one charge.');
-  } else if (charges.length > 1) {
+  if (current.length > 1) {
     notes.push(
-      `Water and wastewater are added together: ${charges
+      `Water and wastewater are added together: ${current
         .map((c) => `${c.label.toLowerCase()} ${fmt(c.amountCents)}`)
         .join(' + ')}.`,
     );
   }
-  charges = combineAsWater(charges);
 
+  let charges = combineAsWater(current);
+
+  const outstandingCents =
+    money(/Total\s+Outstanding:?\s*\$\s*([\d,]+\.\d{2})/i, text) ??
+    money(/Amount\s+Due:?\s*\$\s*([\d,]+\.\d{2})/i, text);
+
+  if (charges.length === 0 && outstandingCents != null) {
+    charges = [
+      {
+        label: 'Water',
+        amountCents: outstandingCents,
+        suggestSharedWithB: true,
+        confidence: 'low',
+      },
+    ];
+    notes.push(
+      'Could not read the itemised lines, so this is the amount outstanding as one charge. Check it is only this month.',
+    );
+  }
+
+  const statedTotalCents = windows.length > 1 ? undefined : outstandingCents;
   const sum = total(charges);
   if (statedTotalCents != null && charges.length > 0 && sum !== statedTotalCents) {
     notes.push(`The lines add up to ${fmt(sum)} but the invoice total is ${fmt(statedTotalCents)}.`);
@@ -201,6 +218,69 @@ function parseWaterStatement(text: string): ParsedBill {
       parseSlashDate(first(/Due\s+Date:?\s*(\d{1,2}\/\d{1,2}\/\d{2,4})/i, text) ?? ''),
     charges,
     statedTotalCents,
+    notes,
+  };
+}
+
+function parseWatercare(text: string): ParsedBill {
+  const notes: string[] = [];
+  const water = money(/Water\s+consumption[^\S\n]*\$[^\S\n]*([\d,]+\.\d{2})/i, text);
+  const wastewater = money(/Wastewater\s+consumption[^\S\n]*\$[^\S\n]*([\d,]+\.\d{2})/i, text);
+  const fixed = money(/Wastewater\s+fixed[^\S\n]*\$[^\S\n]*([\d,]+\.\d{2})/i, text);
+  const parts = [water, wastewater, fixed].filter((c): c is number => c != null);
+
+  const currentCents =
+    money(/Balance\s+of\s+current\s+charges[^\S\n]*\$[^\S\n]*([\d,]+\.\d{2})/i, text) ??
+    (parts.length > 0 ? parts.reduce((a, b) => a + b, 0) : undefined);
+
+  const dueCents =
+    money(/Total\s+amount\s+due[^\S\n]*\$[^\S\n]*([\d,]+\.\d{2})/i, text) ??
+    money(/Total\s+due:?[^\S\n]*\$[^\S\n]*([\d,]+\.\d{2})/i, text);
+
+  const from = parseShortDate(first(/Last\s+reading\s+(\d{1,2}-[A-Za-z]{3,9}-\d{2,4})/i, text) ?? '');
+  const to = parseShortDate(first(/This\s+reading\s+(\d{1,2}-[A-Za-z]{3,9}-\d{2,4})/i, text) ?? '');
+  const statedDays = Number(first(/Consumption\s+period\s+(\d+)\s+days?/i, text) ?? '');
+
+  const charges: ParsedCharge[] = [];
+  if (currentCents != null && currentCents !== 0) {
+    charges.push({
+      label: 'Water',
+      amountCents: currentCents,
+      ...span(from, to),
+      ...(Number.isFinite(statedDays) && statedDays > 0 ? { daysCovered: statedDays } : {}),
+      suggestSharedWithB: true,
+      confidence: 'high',
+    });
+    if (parts.length > 1) {
+      notes.push(
+        `Added together: ${[
+          water != null && `water ${fmt(water)}`,
+          wastewater != null && `wastewater ${fmt(wastewater)}`,
+          fixed != null && `wastewater fixed charge ${fmt(fixed)}`,
+        ]
+          .filter(Boolean)
+          .join(' + ')}.`,
+      );
+    }
+  } else {
+    notes.push('Could not read the current charges from this bill — add them by hand.');
+  }
+
+  if (dueCents != null && currentCents != null && dueCents !== currentCents) {
+    notes.push(
+      `The statement asks for ${fmt(dueCents)} in total, which includes a balance carried over. Only this month's ${fmt(currentCents)} is charged here.`,
+    );
+  }
+
+  return {
+    supplier: 'watercare',
+    supplierName: 'Watercare',
+    reference:
+      first(/Account\s+number:?[^\S\n]*([\d-]{6,})/i, text) ?? first(/\b(\d{7}-\d{2})\b/, text),
+    issueDate: parseLongDate(first(/Invoice\s+date:?\s*(\d{1,2}\s+\w{3,9}\s+\d{4})/i, text) ?? ''),
+    dueDate: parseLongDate(first(/Due\s+date:?\s*(\d{1,2}\s+\w{3,9}\s+\d{4})/i, text) ?? ''),
+    charges,
+    statedTotalCents: currentCents,
     notes,
   };
 }
@@ -235,14 +315,9 @@ function readWaterStatementName(text: string): string {
   return line.split(/\s+ABN\b|\s+Generated\s+on\b|\s{2,}/i)[0]!.trim() || 'Water statement';
 }
 
-function firstSection(text: string): string {
-  const repeat = /Payment\s+Advice|^[^\n]*\bItem\s*#/im.exec(text);
-  return repeat ? text.slice(0, repeat.index) : text;
-}
-
 function readWaterLines(text: string): ParsedCharge[] {
   const linePattern =
-    /(Wastewater|Water)\s+for\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(\s*([\d.]+)\s*(kL|m3|L)?\s*at\s*\$([\d.]+)\s*\/\s*(?:kL|m3|L)\s*\)\s*[-–]?\s*\$([\d,]+\.\d{2})/gi;
+    /(Wastewater|Water)\s+for\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})\s*\(\s*([\d.]+)\s*(kL|m3|L)?\s*(?:at\s*)?\$\s*([\d.]+)\s*\/\s*(?:kL|m3|L)\s*\)\s*[-–]?\s*\$\s*([\d,]+\.\d{2})/gi;
 
   return [...text.matchAll(linePattern)].map((match) => ({
     label: /wastewater/i.test(match[1]!) ? 'Wastewater' : 'Water',
@@ -254,6 +329,34 @@ function readWaterLines(text: string): ParsedCharge[] {
     suggestSharedWithB: true,
     confidence: 'high' as const,
   }));
+}
+
+function readWaterRatesLines(text: string): ParsedCharge[] {
+  const linePattern =
+    /Water\s+Rates?\s+(\d{1,2}\/\d{1,2}\/\d{2,4})\s*[-–]\s*(\d{1,2}\/\d{1,2}\/\d{2,4})[^$\n]*\$\s*([\d,]+\.\d{2})/gi;
+
+  return [...text.matchAll(linePattern)].map((match) => ({
+    label: 'Water',
+    amountCents: parseAmount(match[3]!),
+    ...span(parseSlashDate(match[1]!), parseSlashDate(match[2]!)),
+    suggestSharedWithB: true,
+    confidence: 'high' as const,
+  }));
+}
+
+function windowKey(charge: ParsedCharge): string {
+  return `${charge.coversFrom ?? ''}|${charge.coversTo ?? ''}`;
+}
+
+function groupByWindow(charges: ParsedCharge[]): ParsedCharge[][] {
+  const groups = new Map<string, ParsedCharge[]>();
+  for (const charge of charges) {
+    const key = windowKey(charge);
+    groups.set(key, [...(groups.get(key) ?? []), charge]);
+  }
+  return [...groups.values()].sort(
+    (a, b) => (b[0]?.coversTo ?? '').localeCompare(a[0]?.coversTo ?? ''),
+  );
 }
 
 function total(charges: ParsedCharge[]): number {
@@ -274,15 +377,6 @@ function combineAsWater(charges: ParsedCharge[]): ParsedCharge[] {
       confidence: charges.every((c) => c.confidence === 'high') ? 'high' : 'low',
     },
   ];
-}
-
-function dedupeByLabel(charges: ParsedCharge[]): ParsedCharge[] {
-  const seen = new Set<string>();
-  return charges.filter((c) => {
-    if (seen.has(c.label)) return false;
-    seen.add(c.label);
-    return true;
-  });
 }
 
 function dedupe(charges: ParsedCharge[]): ParsedCharge[] {

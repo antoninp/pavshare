@@ -50,18 +50,33 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
 
   const roomTotals = new Map<string, { shareCents: number; personWeeks: number }>();
   const categoryTotals = new Map<string, number>();
+  const roomDays = new Map<string, Map<string, number>>();
+  const coveredDays = new Set<string>();
 
   const periodSpend: PeriodSpend[] = ordered.map((period) => {
     const result = computePeriod(period, rooms, payments);
+    const days = eachDay(period.startDate, period.endDate);
+    for (const day of days) coveredDays.add(day);
 
     let personWeeks = 0;
     for (const statement of result.statements) {
       const weeks = weeksOf(statement.occupancy.persons, statement.occupancy.occupiedDays);
       personWeeks += weeks;
+
       const running = roomTotals.get(statement.roomId) ?? { shareCents: 0, personWeeks: 0 };
       running.shareCents += statement.totalDueCents + statement.directDueCents;
       running.personWeeks += weeks;
       roomTotals.set(statement.roomId, running);
+
+      const perPeriod = period.daysInPeriod > 0 ? period.daysInPeriod : days.length;
+      const perDay =
+        perPeriod > 0
+          ? (Math.max(0, statement.occupancy.persons) * Math.max(0, statement.occupancy.occupiedDays)) /
+            perPeriod
+          : 0;
+      const dayMap = roomDays.get(statement.roomId) ?? new Map<string, number>();
+      for (const day of days) dayMap.set(day, Math.max(dayMap.get(day) ?? 0, perDay));
+      roomDays.set(statement.roomId, dayMap);
     }
 
     const byCategory = new Map<string, number>();
@@ -84,21 +99,27 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
   });
 
   const totalBilledCents = periodSpend.reduce((a, p) => a + p.billedCents, 0);
-  const totalPersonWeeks = periodSpend.reduce((a, p) => a + p.personWeeks, 0);
-  const weeks = periodSpend.reduce((a, p) => a + p.days / 7, 0);
+  const dated = coveredDays.size > 0;
+  const totalPersonWeeks = dated
+    ? personDaysIn(roomDays) / 7
+    : periodSpend.reduce((a, p) => a + p.personWeeks, 0);
+  const weeks = dated
+    ? coveredDays.size / 7
+    : periodSpend.reduce((a, p) => a + p.days / 7, 0);
 
-  const rooms_ = rooms
+  const roomSpend = rooms
     .filter((room) => roomTotals.has(room.id))
     .map((room) => {
       const totals = roomTotals.get(room.id)!;
+      const personWeeks = dated ? daysTotal(roomDays.get(room.id)) / 7 : totals.personWeeks;
       return {
         roomId: room.id,
         roomName: room.name,
         houseId: room.houseId,
         shareCents: totals.shareCents,
-        personWeeks: totals.personWeeks,
+        personWeeks,
         perWeekCents: rate(totals.shareCents, weeks),
-        perPersonPerWeekCents: rate(totals.shareCents, totals.personWeeks),
+        perPersonPerWeekCents: rate(totals.shareCents, personWeeks),
       };
     })
     .sort((a, b) => b.perPersonPerWeekCents - a.perPersonPerWeekCents);
@@ -106,7 +127,7 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
   return {
     periods: periodSpend,
     categories: foldTail(sortedCategories(categoryTotals)),
-    rooms: rooms_,
+    rooms: roomSpend,
     totalBilledCents,
     totalPersonWeeks,
     perPersonPerWeekCents: rate(totalBilledCents, totalPersonWeeks),
@@ -148,6 +169,31 @@ export function buildStack(stats: Stats): Stack {
       };
     }),
   };
+}
+
+function eachDay(startISO: string, endISO: string): string[] {
+  const start = Date.parse(`${startISO}T00:00:00Z`);
+  const end = Date.parse(`${endISO}T00:00:00Z`);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || end < start) return [];
+
+  const days: string[] = [];
+  for (let time = start; time <= end && days.length < 800; time += 86_400_000) {
+    days.push(new Date(time).toISOString().slice(0, 10));
+  }
+  return days;
+}
+
+function daysTotal(dayMap: Map<string, number> | undefined): number {
+  if (!dayMap) return 0;
+  let total = 0;
+  for (const value of dayMap.values()) total += value;
+  return total;
+}
+
+function personDaysIn(roomDays: Map<string, Map<string, number>>): number {
+  let total = 0;
+  for (const dayMap of roomDays.values()) total += daysTotal(dayMap);
+  return total;
 }
 
 function weeksOf(persons: number, days: number): number {
