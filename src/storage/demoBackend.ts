@@ -147,7 +147,7 @@ export class DemoBackend implements Backend {
     this.mutate((d) => ({ ...d, users: d.users.filter((u) => u.uid !== uid) }));
   }
 
-  async addAttachment(periodId: string, file: File): Promise<Attachment> {
+  async addAttachment(periodId: string, file: File, paymentId?: string): Promise<Attachment> {
     checkSize(file.name, file.size);
     const base64 = encodeBase64(new Uint8Array(await file.arrayBuffer()));
     const attachment: Attachment = {
@@ -159,6 +159,7 @@ export class DemoBackend implements Backend {
       chunks: 1,
       uploadedBy: this.auth.user?.uid ?? 'demo',
       uploadedAt: new Date().toISOString(),
+      paymentId,
     };
     try {
       localStorage.setItem(FILE_PREFIX + attachment.id, base64);

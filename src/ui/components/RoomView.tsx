@@ -5,7 +5,7 @@ import type { RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
-import { humanSize } from '../../storage/fileChunks';
+import { billFileName, humanSize } from '../../storage/fileChunks';
 import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
 import PaymentDialog from './PaymentDialog';
@@ -45,7 +45,7 @@ export default function RoomView({ household }: { household: Household }) {
   const billFiles = useMemo(() => {
     const shown = new Set(visible.map((p) => p.id));
     return data.attachments
-      .filter((a) => shown.has(a.periodId))
+      .filter((a) => shown.has(a.periodId) && !a.paymentId)
       .sort((a, b) => b.uploadedAt.localeCompare(a.uploadedAt));
   }, [data.attachments, visible]);
 
@@ -74,6 +74,7 @@ export default function RoomView({ household }: { household: Household }) {
     paidOn: string,
     method: string,
     note: string,
+    proof?: File,
   ) => {
     if (!backend) return;
     const payment: Payment = {
@@ -89,6 +90,16 @@ export default function RoomView({ household }: { household: Household }) {
       recordedAt: new Date().toISOString(),
     };
     await backend.savePayment(payment);
+
+    if (proof) {
+      const label = bills.find((b) => b.period.id === periodId)?.period.label ?? 'payment';
+      const taken = data.attachments.map((a) => a.name);
+      const named = new File([proof], billFileName(room.name + ' paid ' + label, proof.name, taken), {
+        type: proof.type,
+      });
+      await backend.addAttachment(periodId, named, payment.id);
+    }
+
     setPaying(null);
   };
 
@@ -215,8 +226,8 @@ export default function RoomView({ household }: { household: Household }) {
           defaultAmountCents={payingBill.statement.balanceCents}
           periodLabel={payingBill.period.label}
           onCancel={() => setPaying(null)}
-          onSubmit={(amount, paidOn, method, note) =>
-            recordPayment(payingBill.period.id, amount, paidOn, method, note)
+          onSubmit={(amount, paidOn, method, note, proof) =>
+            recordPayment(payingBill.period.id, amount, paidOn, method, note, proof)
           }
         />
       )}

@@ -429,7 +429,7 @@ function OccupancyCard({
 
 function BillFilesCard({ household, period }: { household: Household; period: BillPeriod }) {
   const { data, backend, access } = household;
-  const files = data.attachments.filter((a) => a.periodId === period.id);
+  const files = data.attachments.filter((a) => a.periodId === period.id && !a.paymentId);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const picker = useRef<HTMLInputElement>(null);

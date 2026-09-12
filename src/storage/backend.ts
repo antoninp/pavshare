@@ -40,7 +40,7 @@ export interface Backend {
   saveUser(user: UserProfile): Promise<void>;
   deleteUser(uid: string): Promise<void>;
 
-  addAttachment(periodId: string, file: File): Promise<Attachment>;
+  addAttachment(periodId: string, file: File, paymentId?: string): Promise<Attachment>;
   readAttachment(id: string): Promise<Blob>;
   deleteAttachment(id: string): Promise<void>;
 }

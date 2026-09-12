@@ -159,7 +159,7 @@ export class FirebaseBackend implements Backend {
     await deleteDoc(doc(this.db, 'users', uid));
   }
 
-  async addAttachment(periodId: string, file: File): Promise<Attachment> {
+  async addAttachment(periodId: string, file: File, paymentId?: string): Promise<Attachment> {
     checkSize(file.name, file.size);
     const parts = splitChunks(encodeBase64(new Uint8Array(await file.arrayBuffer())));
     const id = newId('file');
@@ -177,6 +177,7 @@ export class FirebaseBackend implements Backend {
       chunks: parts.length,
       uploadedBy: this.auth.currentUser?.uid ?? 'unknown',
       uploadedAt: new Date().toISOString(),
+      paymentId,
     };
     await setDoc(doc(this.db, 'attachments', id), stripUndefined(attachment));
     return attachment;

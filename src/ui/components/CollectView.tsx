@@ -2,8 +2,10 @@
 
 import { useMemo, useState } from 'react';
 import { formatMoney } from '../../domain/money';
-import type { Payment } from '../../domain/types';
+import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
+import { billFileName } from '../../storage/fileChunks';
+import { downloadAttachment } from '../download';
 import type { Household } from '../useHousehold';
 import PaymentDialog from './PaymentDialog';
 import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
@@ -14,6 +16,7 @@ export default function CollectView({ household }: { household: Household }) {
   const collectable = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
   const [periodId, setPeriodId] = useState<string | null>(null);
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
@@ -33,15 +36,30 @@ export default function CollectView({ household }: { household: Household }) {
     });
   };
 
+  const proofFor = (paymentId: string) => data.attachments.find((a) => a.paymentId === paymentId);
+
+  const openProof = async (file: Attachment) => {
+    if (!backend) return;
+    setFileError(null);
+    try {
+      await downloadAttachment(backend, file);
+    } catch (err) {
+      setFileError((err as Error)?.message ?? 'Could not fetch that file.');
+    }
+  };
+
   const recordFor = async (
     roomId: string,
     amountCents: number,
     paidOn: string,
     method: string,
     note: string,
+    proof?: File,
   ) => {
     if (!backend || !active) return;
-    await backend.savePayment({
+    const now = new Date().toISOString();
+    const uid = auth.user?.uid ?? 'unknown';
+    const payment: Payment = {
       id: newId('pay'),
       periodId: active.id,
       roomId,
@@ -50,11 +68,22 @@ export default function CollectView({ household }: { household: Household }) {
       method: method || undefined,
       note: note || undefined,
       status: 'confirmed',
-      recordedBy: auth.user?.uid ?? 'unknown',
-      recordedAt: new Date().toISOString(),
-      reviewedBy: auth.user?.uid ?? 'unknown',
-      reviewedAt: new Date().toISOString(),
-    });
+      recordedBy: uid,
+      recordedAt: now,
+      reviewedBy: uid,
+      reviewedAt: now,
+    };
+    await backend.savePayment(payment);
+
+    if (proof) {
+      const room = data.rooms.find((r) => r.id === roomId)?.name ?? 'Room';
+      const taken = data.attachments.map((a) => a.name);
+      const named = new File([proof], billFileName(room + ' paid ' + active.label, proof.name, taken), {
+        type: proof.type,
+      });
+      await backend.addAttachment(active.id, named, payment.id);
+    }
+
     setRecordingFor(null);
   };
 
@@ -64,6 +93,8 @@ export default function CollectView({ household }: { household: Household }) {
 
   return (
     <div className="space-y-4">
+      {fileError && <Banner tone="error">{fileError}</Banner>}
+
       {pending.length > 0 && (
         <Card
           title="Waiting for you"
@@ -91,6 +122,11 @@ export default function CollectView({ household }: { household: Household }) {
                     </p>
                   </div>
                   <div className="flex gap-2">
+                    {proofFor(payment.id) && (
+                      <Button onClick={() => void openProof(proofFor(payment.id)!)}>
+                        Screenshot
+                      </Button>
+                    )}
                     <Button variant="danger" onClick={() => void review(payment, 'rejected')}>
                       Not received
                     </Button>
@@ -202,6 +238,14 @@ export default function CollectView({ household }: { household: Household }) {
                       {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
                       {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
                       {payment.status === 'rejected' && <Badge tone="red">rejected</Badge>}
+                      {proofFor(payment.id) && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => void openProof(proofFor(payment.id)!)}
+                        >
+                          Screenshot
+                        </Button>
+                      )}
                       {access.unlocked && (
                         <Button
                           variant="ghost"
@@ -231,8 +275,8 @@ export default function CollectView({ household }: { household: Household }) {
             result?.statements.find((s) => s.roomId === recordingFor)?.balanceCents ?? 0
           }
           onCancel={() => setRecordingFor(null)}
-          onSubmit={(amount, paidOn, method, note) =>
-            recordFor(recordingFor, amount, paidOn, method, note)
+          onSubmit={(amount, paidOn, method, note, proof) =>
+            recordFor(recordingFor, amount, paidOn, method, note, proof)
           }
         />
       )}

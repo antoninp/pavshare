@@ -96,6 +96,7 @@ export interface Attachment {
   chunks: number;
   uploadedBy: string;
   uploadedAt: string;
+  paymentId?: string;
   source?: string;
 }
 
