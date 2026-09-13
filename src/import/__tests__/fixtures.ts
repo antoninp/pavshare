@@ -254,3 +254,92 @@ charged=55.00)
 charged=55.00)
 12 May 26 Late Payment Fee $696 $104 $8.00
 OTHER CHARGES AND CREDITS TOTAL $18.00`;
+
+
+export const MERCURY_SCREENSHOT_JULY = `“7. (A) WERE HERETO HELP.
+e \ > a | Our Help Centre makes it easy with FAQs and guides, for more information
+Ses visit Mercury
+To chat with us online, simply click CHAT WITH US in the bottom right comer
+EJ | of our website. Our chatbot TIL! and support team are here to help.
+OPENING BALANCE SUMMARY
+Previous bill $1490.04
+12 Jun 2026 Direct Debit Bank One off payment $577.51 credit
+30 Jun 2026 Direct Debit Bank One off payment $912.53 credit
+Opening balance total $0.00
+Electricity usage by month
+#4 ELECTRICITY .
+Location 1 EXAMPLE WAY, EXAMPLETON, AUCKLAND 5
+ICP 00012345 6HUNB2X Hy 6
+Billing period 9 Jun 2026 - 7 Jul 2026 =
+Next approximate read date © Aug 2026 ~
+Jul Aug Sep Oct Nov Dec Jan Feb Mar Ape May Jun Jul
+CHARGE TYPE
+Anytime 3283 kWh x 19 55 cents $641.83
+Daily Fixed Charge 29 Days x 234 00 cents $67.86
+Subtotal $709.69
+GST $106.45
+ELECTRICITY TOTAL $816.14
+Meter number Previous reading Latest reading Multiplier
+240000487 109851 (actual) 13134 (actual) 1
+The meter readings shown above may not match the billed usage exactly This does not impact your charges
+—
+% BROADBAND
+Location 1 EXAMPLE WAY
+Username 3Yxx000000AbCdEFGHij
+CHARGE TYPE BILLING PERIOD
+Broadband 1Jul 2026 - 31 Jul 2026 $96.52
+Subtotal $96.52
+GST $14.48
+BROADBAND TOTAL $11.00
+Ss) Page 2 of 3
+<P OTHER CHARGES AND CREDITS
+DATE ~~ DESCRIPTION AMOUNT GST TOTAL
+09 Jul 26  Router (Balance to be $5.00 $5.00
+charged =50.00})
+09 Jul 26  Router (Balance to be $500 $5.00
+charged=50.00)
+OTHER CHARGES AND CREDITS TOTAL $10.00`;
+
+export const MERCURY_SCREENSHOT_JULY_FAINT = `IINYY, \ WE'RE HERE TO HELP
+YVE RC mon 1 OU eur.
+0 0 ou A, ee We RN WE
+: Our Help Centre makes if easy with FAQs and guides, for more information
+7 hb 4 visit Mercury
+/ [2) =e, “To chat with us online, simply click CHAT WITH US in the bottom right comer
+ld Qulve of puna Et Our etimbol TI dod prot fabri aed tick o Hains
+Previous bill $1490.04
+Open ing balance total $0.00
+En Electricity usage by month
+$4 120.
+ELECTRICITY 5
+90
+Location 1 EXAMPLE WAY, EXAMPLETON, AUCKLAND H Ts
+ICP 00012345T6IUNB2X H 60
+Billing period 9 Jun 2026 - 7 Jul 2026 ps
+Next approximate read date 5 Aug 2026 5 ll
+2 Jul Aug Sep Oct Nov Dec Jan Feb Mar Apr May Jun Jul
+25 25 25 25 2h 25 2b 26 26 26 26 26 2
+Your tata usage for the 1a 365 diya is 29052 units (Wh),
+CHARGE TYPE
+Anytime 3283 kWh x 19.55 cents $641.83
+Daily Fixed Charge 29 Days x 234.00 cents $67.86
+Subtotal $709.69
+GST $106.45
+Meter number Previous reading Latest reading Multiplier
+240000487 109851 (actual) 13134 (actual) 1
+The meter readings shown above may not match the billed usage exactly. This does not impact your charges,
+BROADBAND
+Location 1 EXAMPLE WAY
+Username 3Yxx000000AbCdEFGHij
+CHARGE TYPE BILLING PERIOD
+Broadband 1Jul 2026 - 31 Jul 2026 $96.52
+Subtotal $96.52
+GST $14.48
+cH Page 2of3
+i Ld Fage cots
+© ‘OTHER CHARGES AND CREDITS
+DATE DESCRIPTION AMOUNT GST TOTAL
+09 Jul 26 Router (Balance to be $5.00 - $5.00
+charged=50.00)
+09 Jul 26  Router (Balance to be $5.00 - $5.00
+charged=50.00)`;

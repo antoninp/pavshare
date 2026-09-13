@@ -1,5 +1,7 @@
 /** Getting text out of a bill, entirely in the browser. */
 
+import { prepareForOcr } from './prepareImage';
+
 export type ExtractSource = 'pdf' | 'image';
 
 export interface ExtractedText {
@@ -92,7 +94,10 @@ async function extractFromImage(
     );
   }
 
-  const result = await Tesseract.recognize(file, 'eng', {
+  onProgress?.('Preparing the screenshot…');
+  const prepared = await prepareForOcr(file);
+
+  const result = await Tesseract.recognize(prepared, 'eng', {
     logger: (m: { status?: string; progress?: number }) => {
       if (m.status === 'recognizing text') {
         onProgress?.('Reading the screenshot…', m.progress ?? 0);

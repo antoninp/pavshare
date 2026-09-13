@@ -9,6 +9,8 @@ import {
 import {
   MERCURY_BILL,
   MERCURY_SCREENSHOT,
+  MERCURY_SCREENSHOT_JULY,
+  MERCURY_SCREENSHOT_JULY_FAINT,
   WATER_BILL,
   WATER_BILL_DOUBLED,
   WATER_BILL_RATES_LINE,
@@ -130,6 +132,60 @@ describe('Mercury bill as a screenshot', () => {
 
   it('names the period from the window, since page 1 is not in shot', () => {
     expect(suggestPeriod(bill).label).toBe('Power June 2026');
+  });
+});
+
+describe('Mercury bill as a small forwarded screenshot', () => {
+  const july = parseBill(MERCURY_SCREENSHOT_JULY);
+  const faint = parseBill(MERCURY_SCREENSHOT_JULY_FAINT);
+
+  it('reads the July bill once the picture has been cleaned up', () => {
+    expect(july.supplier).toBe('mercury');
+    expect(july.charges.map((c) => c.label)).toEqual([
+      'Electricity',
+      'Broadband',
+      'Router instalment',
+    ]);
+    expect(july.charges.map((c) => c.amountCents)).toEqual([81_614, 11_100, 1_000]);
+    expect(july.charges[0]!.coversFrom).toBe('2026-06-09');
+    expect(july.charges[0]!.coversTo).toBe('2026-07-07');
+    expect(july.charges[1]!.coversFrom).toBe('2026-07-01');
+    expect(july.charges[1]!.coversTo).toBe('2026-07-31');
+    expect(suggestPeriod(july).label).toBe('Power July 2026');
+  });
+
+  it('does not take the opening balance summary for a charge', () => {
+    const amounts = july.charges.map((c) => c.amountCents);
+    expect(amounts).not.toContain(149_004);
+    expect(amounts).not.toContain(57_751);
+    expect(amounts).not.toContain(91_253);
+  });
+
+  it('rebuilds totals that are missing altogether from the subtotal and GST', () => {
+    expect(faint.charges.slice(0, 2).map((c) => c.amountCents)).toEqual([81_614, 11_100]);
+    const notes = faint.notes.join(' ');
+    expect(notes).toContain('electricity total could not be read');
+    expect(notes).toContain('broadband total could not be read');
+  });
+
+  it('adds up the other charges row by row when their total is missing', () => {
+    expect(faint.charges[2]).toMatchObject({ label: 'Router instalment', amountCents: 1_000 });
+    expect(faint.notes.join(' ')).toContain('rows above it have been added up');
+  });
+
+  it('keeps a section to its own subtotal, not the next one along', () => {
+    const cropped = MERCURY_SCREENSHOT_JULY_FAINT.replace('Subtotal $709.69', '').replace('GST $106.45', '');
+    const bill = parseBill(cropped);
+    expect(bill.charges.map((c) => c.label)).not.toContain('Electricity');
+    expect(bill.charges.find((c) => c.label.startsWith('Broadband'))!.amountCents).toBe(11_100);
+  });
+
+  it('counts a credit in the rows as money off', () => {
+    const credited = MERCURY_SCREENSHOT_JULY_FAINT.replace(
+      /charged=50\.00\)\s*$/,
+      'charged=50.00)\n11 Jul 26 Goodwill credit -$3.00',
+    );
+    expect(parseBill(credited).charges[2]!.amountCents).toBe(700);
   });
 });
 

@@ -91,9 +91,10 @@ function parseMercury(text: string): ParsedBill {
   const fibre = sectionTotal(/BROADBAND/, /BROADBAND\s*TOTAL/i, text);
   const electricity = power.cents ?? amountAfter(/^\s*Electricity\b/im, text);
   const broadband = fibre.cents ?? amountAfter(/^\s*Broadband\b/im, text);
+  const otherStated = amountAfter(/OTHER\s*CHARGES\s*AND\s*CREDITS\s*TOTAL/i, text);
+  const otherRows = otherStated == null ? otherChargeRows(text) : undefined;
   const other =
-    amountAfter(/OTHER\s*CHARGES\s*AND\s*CREDITS\s*TOTAL/i, text) ??
-    amountAfter(/Other\s*Charges\s*and\s*Credits/i, text);
+    otherStated ?? otherRows ?? amountAfter(/Other\s*Charges\s*and\s*Credits/i, text);
 
   const elecPeriod = /Billing\s*period\s*(\d{1,2}\s*\w+\s*\d{4})\s*[-–]\s*(\d{1,2}\s*\w+\s*\d{4})/i.exec(text);
   const bbPeriod = /(?:Fibre\w*|Broadband)\s+(\d{1,2}\s*\w+\s*\d{4})\s*[-–]\s*(\d{1,2}\s*\w+\s*\d{4})/i.exec(text);
@@ -158,7 +159,16 @@ function parseMercury(text: string): ParsedBill {
       notes.push(
         `The ${what} total read as ${fmt(section.misread)}, which is less than its own subtotal, so it has been rebuilt from the subtotal and GST. Check it against the bill.`,
       );
+    } else if (section.rebuilt) {
+      notes.push(
+        `The ${what} total could not be read, so it has been rebuilt from the subtotal and GST. Check it against the bill.`,
+      );
     }
+  }
+  if (otherRows != null) {
+    notes.push(
+      'The other charges total could not be read, so the rows above it have been added up. Check it against the bill.',
+    );
   }
 
   const sum = charges.reduce((a, c) => a + c.amountCents, 0);
@@ -485,22 +495,54 @@ function sectionTotal(
   header: RegExp,
   label: RegExp,
   text: string,
-): { cents?: number; misread?: number } {
+): { cents?: number; misread?: number; rebuilt?: boolean } {
   const stated = amountAfter(label, text);
-
-  const at = label.exec(text);
-  const before = at ? text.slice(0, at.index) : '';
-  const opened = [...before.matchAll(new RegExp(header.source, 'gi'))];
-  const slice = opened.length ? before.slice(opened[opened.length - 1]!.index) : '';
+  const slice = sectionText(header, label, text);
 
   const subtotal = amountAfter(/Subtotal/i, slice);
   const gst = amountAfter(/GST/i, slice);
   const parts = subtotal != null && gst != null ? subtotal + gst : undefined;
 
   if (parts != null && subtotal != null && (stated == null || stated < subtotal)) {
-    return { cents: parts, misread: stated };
+    return { cents: parts, misread: stated, rebuilt: true };
   }
   return { cents: stated };
+}
+
+const MERCURY_SECTION = /\b(?:ELECTRICITY|BROADBAND|OTHER\s*CHARGES)\b/g;
+
+function sectionText(header: RegExp, label: RegExp, text: string): string {
+  const at = label.exec(text);
+  if (at) {
+    const before = text.slice(0, at.index);
+    const opened = [...before.matchAll(new RegExp(header.source, 'gi'))];
+    return opened.length ? before.slice(opened[opened.length - 1]!.index) : '';
+  }
+
+  const start = new RegExp(`\\b${header.source}\\b`).exec(text);
+  if (!start) return '';
+  const from = start.index + start[0].length;
+  const next = new RegExp(MERCURY_SECTION.source, 'g');
+  next.lastIndex = from;
+  const end = next.exec(text);
+  return text.slice(start.index, end ? end.index : undefined);
+}
+
+function otherChargeRows(text: string): number | undefined {
+  const heading = /OTHER\s*CHARGES\s*AND\s*CREDITS/.exec(text);
+  if (!heading) return undefined;
+
+  let sum = 0;
+  let rows = 0;
+  for (const line of text.slice(heading.index + heading[0].length).split('\n')) {
+    if (/TOTAL/.test(line) && /CHARGES/.test(line)) break;
+    const row = /^\s*\d{1,2}\s*[A-Za-z]{3}\s*\d{2}\b.*?(-?)[$S]\s*([\d,]+\.\d{2})\s*$/.exec(line);
+    if (!row) continue;
+    const cents = parseAmount(row[2]!);
+    sum += row[1] ? -cents : cents;
+    rows++;
+  }
+  return rows > 0 ? sum : undefined;
 }
 
 function amountAfter(label: RegExp, text: string, within = 60): number | undefined {
