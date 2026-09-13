@@ -25,7 +25,7 @@ describe('base64 round trip', () => {
     const original = bytes(300_000);
     const restored = decodeBase64(encodeBase64(original));
     expect(restored.length).toBe(original.length);
-    expect(restored).toEqual(original);
+    expect(restored.findIndex((byte, i) => byte !== original[i])).toBe(-1);
   });
 
   it('handles an empty file', () => {
