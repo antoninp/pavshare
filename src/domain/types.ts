@@ -11,6 +11,8 @@ export interface Room {
   houseId: string;
   persons: number;
   active: boolean;
+  from?: string;
+  until?: string;
   note?: string;
 }
 

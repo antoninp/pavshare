@@ -2,7 +2,7 @@
 
 import { useMemo, useRef, useState } from 'react';
 import { canEditPeriod } from '../../domain/access';
-import { daysBetween } from '../../domain/calc';
+import { daysBetween, occupancyFor } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
@@ -367,10 +367,7 @@ function OccupancyCard({
 
   const update = (roomId: string, patch: { persons?: number; occupiedDays?: number }) => {
     const room = data.rooms.find((r) => r.id === roomId);
-    const current = period.occupancy[roomId] ?? {
-      persons: room?.persons ?? 0,
-      occupiedDays: period.daysInPeriod,
-    };
+    const current = period.occupancy[roomId] ?? (room ? occupancyFor(period, room) : { persons: 0, occupiedDays: 0 });
     void onSave({ occupancy: { ...period.occupancy, [roomId]: { ...current, ...patch } } });
   };
 
@@ -398,7 +395,7 @@ function OccupancyCard({
             </thead>
             <tbody className="divide-y divide-ink-100">
               {data.rooms.map((room) => {
-                const occ = period.occupancy[room.id];
+                const occ = occupancyFor(period, room);
                 return (
                   <tr key={room.id}>
                     <td className="py-2 pl-4 pr-3 sm:pl-5">
@@ -410,7 +407,7 @@ function OccupancyCard({
                         className={`${inputClass} w-20`}
                         type="number"
                         min={0}
-                        value={occ?.persons ?? room.persons}
+                        value={occ.persons}
                         disabled={!editable}
                         onChange={(e) => update(room.id, { persons: Number(e.target.value) })}
                       />
@@ -421,7 +418,7 @@ function OccupancyCard({
                         type="number"
                         min={0}
                         max={period.daysInPeriod}
-                        value={occ?.occupiedDays ?? period.daysInPeriod}
+                        value={occ.occupiedDays}
                         disabled={!editable}
                         onChange={(e) => update(room.id, { occupiedDays: Number(e.target.value) })}
                       />

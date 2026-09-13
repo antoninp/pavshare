@@ -5,7 +5,7 @@ import { formatMoney } from '../../domain/money';
 import type { Room, UserProfile } from '../../domain/types';
 import { newId } from '../../storage';
 import type { Household } from '../useHousehold';
-import { Badge, Banner, Button, Card, Empty, Field, inputClass } from './primitives';
+import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
 import Sheet, { focusOnOpen } from './Sheet';
 
 export default function PeopleView({ household }: { household: Household }) {
@@ -39,7 +39,7 @@ export default function PeopleView({ household }: { household: Household }) {
     <div className="space-y-4">
       <Card
         title="Rooms"
-        subtitle="Each room is one payer. House B is a single payer unless you split it up."
+        subtitle="Each room is one payer. To split a house into rooms, add the new rooms with a moved-in date and give the old one a moved-out date, so earlier bills stay as they were."
         actions={
           <Button
             variant="primary"
@@ -76,6 +76,8 @@ export default function PeopleView({ household }: { household: Household }) {
                         <span className="font-medium text-ink-900">{room.name}</span>
                         <Badge>house {room.houseId}</Badge>
                         {!room.active && <Badge tone="amber">inactive</Badge>}
+                        {room.from && <Badge>from {formatDate(room.from, data.settings.locale)}</Badge>}
+                        {room.until && <Badge>until {formatDate(room.until, data.settings.locale)}</Badge>}
                       </div>
                       <p className="mt-0.5 truncate text-xs text-ink-500">
                         {room.persons} {room.persons === 1 ? 'person' : 'people'}
@@ -274,6 +276,30 @@ function RoomDialog({
             onChange={(e) => patch({ persons: Number(e.target.value) })}
           />
         </Field>
+        <div>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="Moved in">
+              <input
+                className={inputClass}
+                type="date"
+                value={room.from ?? ''}
+                onChange={(e) => patch({ from: e.target.value || undefined })}
+              />
+            </Field>
+            <Field label="Moved out">
+              <input
+                className={inputClass}
+                type="date"
+                value={room.until ?? ''}
+                onChange={(e) => patch({ until: e.target.value || undefined })}
+              />
+            </Field>
+          </div>
+          <p className="mt-1 text-xs text-ink-400">
+            Optional. The room is only charged for the days of a bill between these dates, so
+            adding someone new never changes bills from before they came.
+          </p>
+        </div>
         <Field label="Note (optional)">
           <input
             className={inputClass}

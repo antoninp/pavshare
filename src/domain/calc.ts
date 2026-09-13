@@ -50,18 +50,22 @@ export interface PeriodResult {
   warnings: string[];
 }
 
-const FULL_OCCUPANCY = (daysInPeriod: number, persons: number): Occupancy => ({
-  persons,
-  occupiedDays: daysInPeriod,
-});
-
 export function occupancyFor(period: BillPeriod, room: Room): Occupancy {
   const stored = period.occupancy[room.id];
-  if (!stored) return FULL_OCCUPANCY(period.daysInPeriod, room.persons);
+  if (!stored) return { persons: room.persons, occupiedDays: daysHere(period, room) };
   return {
     persons: Number.isFinite(stored.persons) ? Math.max(0, stored.persons) : room.persons,
-    occupiedDays: clamp(stored.occupiedDays ?? period.daysInPeriod, 0, period.daysInPeriod),
+    occupiedDays: clamp(stored.occupiedDays ?? daysHere(period, room), 0, period.daysInPeriod),
   };
+}
+
+export function daysHere(period: Pick<BillPeriod, 'startDate' | 'endDate' | 'daysInPeriod'>, room: Pick<Room, 'from' | 'until'>): number {
+  if (!room.from && !room.until) return period.daysInPeriod;
+  const start = room.from && room.from > period.startDate ? room.from : period.startDate;
+  const end = room.until && room.until < period.endDate ? room.until : period.endDate;
+  const overlap = daysBetween(start, end);
+  if (overlap >= daysBetween(period.startDate, period.endDate)) return period.daysInPeriod;
+  return clamp(overlap, 0, period.daysInPeriod);
 }
 
 export function weightFor(charge: Charge, room: Room, occ: Occupancy): number {

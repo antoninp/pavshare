@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildLedger, computePeriod, daysBetween, splitCharge } from '../calc';
+import { buildLedger, computePeriod, daysBetween, daysHere, occupancyFor, splitCharge } from '../calc';
 import { HOUSE_A, HOUSE_B, buildSeedData } from '../seed';
 import type { BillPeriod, Charge, Payment, Room } from '../types';
 
@@ -161,6 +161,37 @@ describe('part-period occupancy', () => {
 
     expect(result.roomIds).not.toContain('r1');
     expect(total(result.shares.map((s) => s.shareCents))).toBe(16_000);
+  });
+});
+
+describe('move-in and move-out dates', () => {
+  const july = period([charge()]);
+  const room = (over: Partial<Room>): Room => ({ ...rooms[0]!, ...over });
+
+  it('charges a room with no dates for the whole period, as before', () => {
+    expect(daysHere(july, room({}))).toBe(32);
+  });
+
+  it('does not reach back into a bill from before someone moved in', () => {
+    expect(daysHere(july, room({ from: '2026-09-01' }))).toBe(0);
+    const c = charge({ houseIds: [HOUSE_B] });
+    const newcomer: Room = { id: 'wren', name: 'Wren', houseId: HOUSE_B, persons: 1, active: true, from: '2026-09-01' };
+    const result = splitCharge(c, [...rooms, newcomer], period([c]));
+    expect(result.roomIds).toEqual(['rb']);
+  });
+
+  it('stops charging a room after its last day', () => {
+    expect(daysHere(july, room({ until: '2026-06-30' }))).toBe(0);
+  });
+
+  it('counts the part of a bill someone was there for', () => {
+    expect(daysHere(july, room({ from: '2026-07-25' }))).toBe(15);
+    expect(daysHere(july, room({ until: '2026-07-10' }))).toBe(3);
+  });
+
+  it('lets a number typed on the bill win over the dates', () => {
+    const typed = period([charge()], { occupancy: { r1: { persons: 1, occupiedDays: 20 } } });
+    expect(occupancyFor(typed, room({ id: 'r1', from: '2026-09-01' }))).toEqual({ persons: 1, occupiedDays: 20 });
   });
 });
 
