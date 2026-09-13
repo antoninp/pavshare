@@ -12,6 +12,7 @@ import ChargeEditor from './ChargeEditor';
 import FilePreview from './FilePreview';
 import ImportDialog from './ImportDialog';
 import { StatusBadge } from './PeriodsView';
+import SplitTable from './SplitTable';
 import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
 
 export default function PeriodEditor({
@@ -542,69 +543,14 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
 function ResultsCard({ household, period }: { household: Household; period: BillPeriod }) {
   const { data, resultsById } = household;
   const result = resultsById.get(period.id);
-  const symbol = data.settings.currencySymbol;
   if (!result || result.statements.length === 0) return null;
 
   return (
-    <Card title="The split" subtitle="What each room owes, and where it comes from.">
-      <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
-              <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Room</th>
-              {period.charges.map((charge) => (
-                <th key={charge.id} className="px-3 text-right font-medium">
-                  <span className="block max-w-[7rem] truncate" title={charge.label}>
-                    {charge.label || 'Charge'}
-                  </span>
-                </th>
-              ))}
-              <th className="py-2 pl-3 pr-4 text-right font-medium text-ink-600 sm:pr-5">Owes</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-ink-100">
-            {result.statements.map((statement) => (
-              <tr key={statement.roomId}>
-                <td className="py-2.5 pl-4 pr-3 sm:pl-5">
-                  <span className="font-medium text-ink-800">{statement.roomName}</span>
-                  <span className="ml-1.5 text-xs text-ink-400">{statement.houseId}</span>
-                </td>
-                {period.charges.map((charge) => {
-                  const line = statement.lines.find((l) => l.chargeId === charge.id);
-                  return (
-                    <td key={charge.id} className="px-3 text-right tabular text-ink-600">
-                      {line ? (
-                        formatMoney(line.shareCents, symbol)
-                      ) : (
-                        <span className="text-ink-300">—</span>
-                      )}
-                    </td>
-                  );
-                })}
-                <td className="py-2.5 pl-3 pr-4 text-right font-semibold tabular text-ink-900 sm:pr-5">
-                  {formatMoney(statement.totalDueCents, symbol)}
-                </td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr className="border-t-2 border-ink-200 text-ink-900">
-              <td className="py-2.5 pl-4 pr-3 font-semibold sm:pl-5">Total</td>
-              {period.charges.map((charge) => {
-                const chargeResult = result.charges.find((c) => c.charge.id === charge.id);
-                return (
-                  <td key={charge.id} className="px-3 text-right font-medium tabular">
-                    {formatMoney(chargeResult?.collectibleCents ?? 0, symbol)}
-                  </td>
-                );
-              })}
-              <td className="py-2.5 pl-3 pr-4 text-right font-semibold tabular sm:pr-5">
-                {formatMoney(result.collectibleCents, symbol)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+    <Card
+      title="The split"
+      subtitle="What each room owes, and the people it was counted with. Housemates see this too."
+    >
+      <SplitTable period={period} result={result} symbol={data.settings.currencySymbol} />
     </Card>
   );
 }

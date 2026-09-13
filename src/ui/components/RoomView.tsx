@@ -1,7 +1,7 @@
 /** What a room sees. */
 
 import { useMemo, useState } from 'react';
-import type { RoomStatement } from '../../domain/calc';
+import type { PeriodResult, RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
@@ -9,11 +9,13 @@ import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
+import SplitTable from './SplitTable';
 import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
 
 interface Bill {
   period: BillPeriod;
   statement: RoomStatement;
+  result: PeriodResult;
 }
 
 export default function RoomView({ household }: { household: Household }) {
@@ -33,11 +35,15 @@ export default function RoomView({ household }: { household: Household }) {
     if (!myRoomId) return [];
     return [...visible]
       .reverse()
-      .map((period) => ({
-        period,
-        statement: resultsById.get(period.id)?.statements.find((s) => s.roomId === myRoomId),
-      }))
-      .filter((bill): bill is Bill => !!bill.statement);
+      .map((period) => {
+        const result = resultsById.get(period.id);
+        return {
+          period,
+          result,
+          statement: result?.statements.find((s) => s.roomId === myRoomId),
+        };
+      })
+      .filter((bill): bill is Bill => !!bill.statement && !!bill.result);
   }, [visible, resultsById, myRoomId]);
 
   const open = useMemo(() => bills.filter((b) => b.statement.balanceCents > 0), [bills]);
@@ -241,7 +247,8 @@ function BillCard({
   locale: string;
   onPay: () => void;
 }) {
-  const { period, statement } = bill;
+  const { period, statement, result } = bill;
+  const [showSplit, setShowSplit] = useState(false);
 
   return (
     <Card
@@ -334,7 +341,27 @@ function BillCard({
             ` for ${statement.occupancy.occupiedDays} of ${period.daysInPeriod} days`}
           .
         </p>
+
+        <button
+          type="button"
+          onClick={() => setShowSplit((v) => !v)}
+          className="mt-3 text-sm font-medium text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+          aria-expanded={showSplit}
+        >
+          {showSplit ? '− Hide the whole split' : "+ See the whole house's split"}
+        </button>
       </div>
+
+      {showSplit && (
+        <div className="border-t border-ink-100">
+          <SplitTable
+            period={period}
+            result={result}
+            symbol={symbol}
+            highlightRoomId={statement.roomId}
+          />
+        </div>
+      )}
     </Card>
   );
 }
