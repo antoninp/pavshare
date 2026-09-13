@@ -10,6 +10,8 @@ import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
 import { Badge, Banner, Button, Card, Empty, formatDate, inputClass } from './primitives';
 
+const DEFAULT_PAYEE = 'Example Property';
+
 export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, ledgerFor, access } = household;
   const symbol = data.settings.currencySymbol;
@@ -40,7 +42,7 @@ export default function CollectView({ household }: { household: Household }) {
     () =>
       periods
         .flatMap((p) => (p.settlement ? [p.settlement] : []))
-        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]?.paidTo ?? '',
+        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]?.paidTo ?? DEFAULT_PAYEE,
     [periods],
   );
 
