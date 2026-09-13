@@ -162,26 +162,30 @@ export default function RoomView({ household }: { household: Household }) {
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                       <span className="font-medium text-ink-800">{entry.label}</span>
-                      {files.map((file, _index, all) => {
-                        const kind = file.paymentId ? 'Your payment' : 'Invoice';
-                        const sameKind = all.filter(
-                          (other) => !!other.paymentId === !!file.paymentId,
-                        );
-                        const label =
-                          sameKind.length > 1 ? `${kind} ${sameKind.indexOf(file) + 1}` : kind;
-                        return (
-                          <button
-                            key={file.id}
-                            type="button"
-                            title={file.name}
-                            onClick={() => setPreview(file)}
-                            className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
-                          >
-                            <span aria-hidden>{file.paymentId ? '🧾' : '📄'}</span>
-                            {label}
-                          </button>
-                        );
-                      })}
+                      {files.length > 0 && (
+                        <div className="flex basis-full flex-wrap items-center gap-1.5 sm:basis-auto">
+                          {files.map((file, _index, all) => {
+                            const kind = file.paymentId ? 'Your payment' : 'Invoice';
+                            const sameKind = all.filter(
+                              (other) => !!other.paymentId === !!file.paymentId,
+                            );
+                            const label =
+                              sameKind.length > 1 ? `${kind} ${sameKind.indexOf(file) + 1}` : kind;
+                            return (
+                              <button
+                                key={file.id}
+                                type="button"
+                                title={file.name}
+                                onClick={() => setPreview(file)}
+                                className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
+                              >
+                                <span aria-hidden>{file.paymentId ? '🧾' : '📄'}</span>
+                                {label}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      )}
                     </div>
                     <div className="mt-0.5 text-xs text-ink-500">
                       owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
