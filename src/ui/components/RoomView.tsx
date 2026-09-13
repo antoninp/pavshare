@@ -96,7 +96,7 @@ export default function RoomView({ household }: { household: Household }) {
       const named = new File([proof], billFileName(room.name + ' paid ' + label, proof.name, taken), {
         type: proof.type,
       });
-      await backend.addAttachment(periodId, named, payment.id);
+      await backend.addAttachment(periodId, named, { paymentId: payment.id });
     }
 
     setPaying(null);
@@ -146,13 +146,15 @@ export default function RoomView({ household }: { household: Household }) {
             bill={bill}
             symbol={symbol}
             locale={data.settings.locale}
+            receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
             onPay={() => setPaying(bill.period.id)}
+            onView={setPreview}
           />
         ))
       )}
       <Card
         title="Your history"
-        subtitle="Newest first, with the invoice and your own payment screenshot on each."
+        subtitle="Newest first, with the invoice, your payment screenshot, and proof the bill was paid on."
       >
         {!ledger || ledger.entries.length === 0 ? (
           <Empty>Nothing yet.</Empty>
@@ -160,6 +162,7 @@ export default function RoomView({ household }: { household: Household }) {
           <ul className="divide-y divide-ink-100">
             {[...ledger.entries].reverse().map((entry) => {
               const files = filesFor(entry.periodId);
+              const settlement = data.periods.find((p) => p.id === entry.periodId)?.settlement;
               return (
                 <li
                   key={entry.periodId}
@@ -171,10 +174,8 @@ export default function RoomView({ household }: { household: Household }) {
                       {files.length > 0 && (
                         <div className="flex basis-full flex-wrap items-center gap-1.5 sm:basis-auto">
                           {files.map((file, _index, all) => {
-                            const kind = file.paymentId ? 'Your payment' : 'Invoice';
-                            const sameKind = all.filter(
-                              (other) => !!other.paymentId === !!file.paymentId,
-                            );
+                            const kind = chipKind(file);
+                            const sameKind = all.filter((other) => chipKind(other) === kind);
                             const label =
                               sameKind.length > 1 ? `${kind} ${sameKind.indexOf(file) + 1}` : kind;
                             return (
@@ -185,7 +186,7 @@ export default function RoomView({ household }: { household: Household }) {
                                 onClick={() => setPreview(file)}
                                 className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
                               >
-                                <span aria-hidden>{file.paymentId ? '🧾' : '📄'}</span>
+                                <span aria-hidden>{CHIP_ICONS[kind]}</span>
                                 {label}
                               </button>
                             );
@@ -196,6 +197,7 @@ export default function RoomView({ household }: { household: Household }) {
                     <div className="mt-0.5 text-xs text-ink-500">
                       owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
                       {formatMoney(entry.paidCents, symbol)}
+                      {settlement && ` · paid to ${settlement.paidTo}`}
                     </div>
                   </div>
                   <div className="shrink-0 text-right">
@@ -236,18 +238,36 @@ export default function RoomView({ household }: { household: Household }) {
   );
 }
 
+type ChipKind = 'Invoice' | 'Your payment' | 'Paid to landlord';
+
+const CHIP_ICONS: Record<ChipKind, string> = {
+  Invoice: '📄',
+  'Your payment': '🧾',
+  'Paid to landlord': '🏠',
+};
+
+function chipKind(file: Attachment): ChipKind {
+  if (file.receipt) return 'Paid to landlord';
+  return file.paymentId ? 'Your payment' : 'Invoice';
+}
+
 function BillCard({
   bill,
   symbol,
   locale,
+  receipt,
   onPay,
+  onView,
 }: {
   bill: Bill;
   symbol: string;
   locale: string;
+  receipt?: Attachment;
   onPay: () => void;
+  onView: (file: Attachment) => void;
 }) {
   const { period, statement, result } = bill;
+  const settlement = period.settlement;
   const [showSplit, setShowSplit] = useState(false);
 
   return (
@@ -331,6 +351,26 @@ function BillCard({
               <span>Paid direct to the supplier (not collected here)</span>
               <span className="tabular">{formatMoney(statement.directDueCents, symbol)}</span>
             </div>
+          )}
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ink-50 px-4 py-3 text-sm">
+          {settlement ? (
+            <span className="text-ink-700">
+              <span aria-hidden>🏠 </span>
+              <span className="font-medium text-ink-900">Paid to {settlement.paidTo}</span> on{' '}
+              {formatDate(settlement.paidOn, locale)}
+            </span>
+          ) : (
+            <span className="text-ink-600">
+              <span aria-hidden>🏠 </span>
+              Not paid to the landlord yet
+            </span>
+          )}
+          {receipt && (
+            <Button variant="ghost" onClick={() => onView(receipt)}>
+              Screenshot
+            </Button>
           )}
         </div>
 

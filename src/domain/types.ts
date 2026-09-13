@@ -57,8 +57,19 @@ export interface BillPeriod {
   charges: Charge[];
   occupancy: Record<string, Occupancy>;
   notes?: string;
+  settlement?: Settlement;
   createdAt: string;
   updatedAt: string;
+}
+
+export interface Settlement {
+  paidTo: string;
+  amountCents: number;
+  paidOn: string;
+  method?: string;
+  note?: string;
+  recordedBy: string;
+  recordedAt: string;
 }
 
 export type PaymentStatus = 'claimed' | 'confirmed' | 'rejected';
@@ -98,6 +109,7 @@ export interface Attachment {
   uploadedBy: string;
   uploadedAt: string;
   paymentId?: string;
+  receipt?: boolean;
   source?: string;
 }
 

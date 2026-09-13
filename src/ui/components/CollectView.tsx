@@ -1,4 +1,4 @@
-/** Admin: chasing the money. */
+/** Chasing the money, both ways round. */
 
 import { useMemo, useState } from 'react';
 import { formatMoney } from '../../domain/money';
@@ -8,14 +8,16 @@ import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
-import { Badge, Banner, Button, Card, Empty, formatDate } from './primitives';
+import { Badge, Banner, Button, Card, Empty, formatDate, inputClass } from './primitives';
 
 export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, ledgerFor, access } = household;
   const symbol = data.settings.currencySymbol;
+  const locale = data.settings.locale;
   const collectable = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
   const [periodId, setPeriodId] = useState<string | null>(null);
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
+  const [payingOn, setPayingOn] = useState(false);
   const [preview, setPreview] = useState<Attachment | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
@@ -24,6 +26,22 @@ export default function CollectView({ household }: { household: Household }) {
   const pending = useMemo(
     () => data.payments.filter((p) => p.status === 'claimed'),
     [data.payments],
+  );
+
+  const recorded = useMemo(
+    () =>
+      data.payments
+        .filter((p) => p.periodId === active?.id)
+        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
+    [data.payments, active?.id],
+  );
+
+  const lastPayee = useMemo(
+    () =>
+      periods
+        .flatMap((p) => (p.settlement ? [p.settlement] : []))
+        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]?.paidTo ?? '',
+    [periods],
   );
 
   const review = async (payment: Payment, status: Payment['status']) => {
@@ -71,15 +89,54 @@ export default function CollectView({ household }: { household: Household }) {
       const named = new File([proof], billFileName(room + ' paid ' + active.label, proof.name, taken), {
         type: proof.type,
       });
-      await backend.addAttachment(active.id, named, payment.id);
+      await backend.addAttachment(active.id, named, { paymentId: payment.id });
     }
 
     setRecordingFor(null);
   };
 
-  if (collectable.length === 0) {
-    return <Banner tone="info">Publish a period first and it will show up here to collect.</Banner>;
-  }
+  const recordPaidOn = async (
+    amountCents: number,
+    paidOn: string,
+    method: string,
+    note: string,
+    proof: File | undefined,
+    paidTo: string,
+  ) => {
+    if (!backend || !active) return;
+    if (proof) {
+      const taken = data.attachments.map((a) => a.name);
+      const named = new File([proof], billFileName(`${active.label} paid to ${paidTo}`, proof.name, taken), {
+        type: proof.type,
+      });
+      await backend.addAttachment(active.id, named, { receipt: true });
+    }
+    const now = new Date().toISOString();
+    await backend.savePeriod({
+      ...active,
+      settlement: {
+        paidTo,
+        amountCents,
+        paidOn,
+        method: method || undefined,
+        note: note || undefined,
+        recordedBy: auth.user?.uid ?? 'unknown',
+        recordedAt: now,
+      },
+      updatedAt: now,
+    });
+    setPayingOn(false);
+  };
+
+  const removePaidOn = async () => {
+    if (!backend || !active?.settlement) return;
+    if (!confirm(`Remove the record of paying ${active.label} to ${active.settlement.paidTo}?`)) return;
+    const { settlement: _removed, ...rest } = active;
+    await backend.savePeriod({ ...rest, updatedAt: new Date().toISOString() });
+    for (const file of data.attachments.filter((a) => a.periodId === active.id && a.receipt)) {
+      await backend.deleteAttachment(file.id);
+    }
+  };
 
   return (
     <div className="space-y-4">
@@ -103,17 +160,14 @@ export default function CollectView({ household }: { household: Household }) {
                       <span className="tabular">{formatMoney(payment.amountCents, symbol)}</span>
                     </div>
                     <p className="truncate text-xs text-ink-500">
-                      {period?.label ?? 'unknown period'} ·{' '}
-                      {formatDate(payment.paidOn, data.settings.locale)}
+                      {period?.label ?? 'unknown period'} · {formatDate(payment.paidOn, locale)}
                       {payment.method && ` · ${payment.method}`}
                       {payment.note && ` · ${payment.note}`}
                     </p>
                   </div>
                   <div className="flex gap-2">
                     {proofFor(payment.id) && (
-                      <Button onClick={() => setPreview(proofFor(payment.id)!)}>
-                        Screenshot
-                      </Button>
+                      <Button onClick={() => setPreview(proofFor(payment.id)!)}>Screenshot</Button>
                     )}
                     <Button variant="danger" onClick={() => void review(payment, 'rejected')}>
                       Not received
@@ -129,132 +183,152 @@ export default function CollectView({ household }: { household: Household }) {
         </Card>
       )}
 
-      <Card
-        title="Who owes what"
-        subtitle={
-          result
-            ? `${formatMoney(result.collectedCents, symbol)} of ${formatMoney(result.collectibleCents, symbol)} collected.`
-            : undefined
-        }
-        actions={
-          <select
-            className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-sm"
-            value={active?.id ?? ''}
-            onChange={(e) => setPeriodId(e.target.value)}
-          >
-            {collectable.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-        }
-      >
-        {!result || result.statements.length === 0 ? (
-          <Empty>Nothing to collect for this period.</Empty>
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {result.statements.map((statement) => {
-              const overall = ledgerFor(statement.roomId).balanceCents;
-              return (
-                <li
-                  key={statement.roomId}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
-                >
-                  <div className="min-w-0">
-                    <div className="flex items-center gap-2">
-                      <span className="font-medium text-ink-900">{statement.roomName}</span>
-                      {statement.balanceCents <= 0 ? (
-                        <Badge tone="green">paid</Badge>
-                      ) : statement.pendingCents > 0 ? (
-                        <Badge tone="amber">claim to confirm</Badge>
-                      ) : null}
-                    </div>
-                    <p className="text-xs text-ink-500">
-                      owes {formatMoney(statement.totalDueCents, symbol)}
-                      {statement.paidCents > 0 &&
-                        ` · paid ${formatMoney(statement.paidCents, symbol)}`}
-                      {overall !== statement.balanceCents &&
-                        (overall < 0
-                          ? ` · ${formatMoney(-overall, symbol)} in credit across all months`
-                          : ` · ${formatMoney(overall, symbol)} across all months`)}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-3">
-                    <span
-                      className={`font-semibold tabular ${
-                        statement.balanceCents > 0 ? 'text-ink-900' : 'text-emerald-600'
-                      }`}
-                    >
-                      {formatMoney(statement.balanceCents, symbol)}
-                    </span>
-                    {statement.balanceCents > 0 && (
-                      <Button onClick={() => setRecordingFor(statement.roomId)}>Mark paid</Button>
-                    )}
-                  </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+      {!active ? (
+        <Banner tone="info">Publish a period first and it will show up here to collect.</Banner>
+      ) : (
+        <>
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="collect-bill" className="text-xs font-medium text-ink-500">
+              Bill
+            </label>
+            <select
+              id="collect-bill"
+              className={`${inputClass} w-auto min-w-0 max-w-full py-1.5`}
+              value={active.id}
+              onChange={(e) => setPeriodId(e.target.value)}
+            >
+              {collectable.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                  {p.settlement ? ' · landlord paid' : ''}
+                </option>
+              ))}
+            </select>
+          </div>
 
-      <Card title="Payments recorded" subtitle="Most recent first.">
-        {data.payments.length === 0 ? (
-          <Empty>No payments yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {[...data.payments]
-              .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))
-              .slice(0, 30)
-              .map((payment) => {
-                const room = data.rooms.find((r) => r.id === payment.roomId);
-                const period = periods.find((p) => p.id === payment.periodId);
-                return (
-                  <li
-                    key={payment.id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
-                  >
-                    <div className="min-w-0">
-                      <span className="font-medium text-ink-800">{room?.name ?? '—'}</span>
-                      <span className="ml-2 text-xs text-ink-500">
-                        {period?.label} · {formatDate(payment.paidOn, data.settings.locale)}
-                      </span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="tabular text-ink-700">
-                        {formatMoney(payment.amountCents, symbol)}
-                      </span>
-                      {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
-                      {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
-                      {payment.status === 'rejected' && <Badge tone="red">rejected</Badge>}
-                      {proofFor(payment.id) && (
-                        <Button
-                          variant="ghost"
-                          onClick={() => setPreview(proofFor(payment.id)!)}
+          <PaidOnCard
+            period={active}
+            collectedCents={result?.collectedCents ?? 0}
+            collectibleCents={result?.collectibleCents ?? 0}
+            receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
+            symbol={symbol}
+            locale={locale}
+            canRecord={access.runBills}
+            canRemove={access.unlocked}
+            onRecord={() => setPayingOn(true)}
+            onRemove={() => void removePaidOn()}
+            onView={setPreview}
+          />
+
+          <Card
+            title="Who owes what"
+            subtitle={
+              result
+                ? `${formatMoney(result.collectedCents, symbol)} of ${formatMoney(result.collectibleCents, symbol)} collected.`
+                : undefined
+            }
+          >
+            {!result || result.statements.length === 0 ? (
+              <Empty>Nothing to collect for this bill.</Empty>
+            ) : (
+              <ul className="divide-y divide-ink-100">
+                {result.statements.map((statement) => {
+                  const overall = ledgerFor(statement.roomId).balanceCents;
+                  return (
+                    <li
+                      key={statement.roomId}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+                    >
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium text-ink-900">{statement.roomName}</span>
+                          {statement.balanceCents <= 0 ? (
+                            <Badge tone="green">paid</Badge>
+                          ) : statement.pendingCents > 0 ? (
+                            <Badge tone="amber">claim to confirm</Badge>
+                          ) : null}
+                        </div>
+                        <p className="text-xs text-ink-500">
+                          owes {formatMoney(statement.totalDueCents, symbol)}
+                          {statement.paidCents > 0 &&
+                            ` · paid ${formatMoney(statement.paidCents, symbol)}`}
+                          {overall !== statement.balanceCents &&
+                            (overall < 0
+                              ? ` · ${formatMoney(-overall, symbol)} in credit across all months`
+                              : ` · ${formatMoney(overall, symbol)} across all months`)}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <span
+                          className={`font-semibold tabular ${
+                            statement.balanceCents > 0 ? 'text-ink-900' : 'text-emerald-600'
+                          }`}
                         >
-                          Screenshot
-                        </Button>
-                      )}
-                      {access.unlocked && (
-                        <Button
-                          variant="ghost"
-                          onClick={() => {
-                            if (confirm('Delete this payment record?')) {
-                              void backend?.deletePayment(payment.id);
-                            }
-                          }}
-                        >
-                          ✕
-                        </Button>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-          </ul>
-        )}
-      </Card>
+                          {formatMoney(statement.balanceCents, symbol)}
+                        </span>
+                        {statement.balanceCents > 0 && (
+                          <Button onClick={() => setRecordingFor(statement.roomId)}>Mark paid</Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+
+          <Card title="Payments recorded" subtitle={`Against ${active.label}, most recent first.`}>
+            {recorded.length === 0 ? (
+              <Empty>No payments against this bill yet.</Empty>
+            ) : (
+              <ul className="divide-y divide-ink-100">
+                {recorded.map((payment) => {
+                  const room = data.rooms.find((r) => r.id === payment.roomId);
+                  return (
+                    <li
+                      key={payment.id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
+                    >
+                      <div className="min-w-0">
+                        <span className="font-medium text-ink-800">{room?.name ?? '—'}</span>
+                        <span className="ml-2 text-xs text-ink-500">
+                          {formatDate(payment.paidOn, locale)}
+                          {payment.method && ` · ${payment.method}`}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <span className="tabular text-ink-700">
+                          {formatMoney(payment.amountCents, symbol)}
+                        </span>
+                        {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
+                        {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
+                        {payment.status === 'rejected' && <Badge tone="red">rejected</Badge>}
+                        {proofFor(payment.id) && (
+                          <Button variant="ghost" onClick={() => setPreview(proofFor(payment.id)!)}>
+                            Screenshot
+                          </Button>
+                        )}
+                        {access.unlocked && (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              if (confirm('Delete this payment record?')) {
+                                void backend?.deletePayment(payment.id);
+                              }
+                            }}
+                          >
+                            ✕
+                          </Button>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </>
+      )}
 
       {preview && backend && (
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
@@ -274,6 +348,95 @@ export default function CollectView({ household }: { household: Household }) {
           }
         />
       )}
+
+      {payingOn && active && (
+        <PaymentDialog
+          symbol={symbol}
+          title="Record paying the bill"
+          periodLabel={active.label}
+          paidTo={lastPayee}
+          defaultAmountCents={result?.collectibleCents ?? 0}
+          onCancel={() => setPayingOn(false)}
+          onSubmit={recordPaidOn}
+        />
+      )}
     </div>
+  );
+}
+
+function PaidOnCard({
+  period,
+  collectedCents,
+  collectibleCents,
+  receipt,
+  symbol,
+  locale,
+  canRecord,
+  canRemove,
+  onRecord,
+  onRemove,
+  onView,
+}: {
+  period: Household['periods'][number];
+  collectedCents: number;
+  collectibleCents: number;
+  receipt?: Attachment;
+  symbol: string;
+  locale: string;
+  canRecord: boolean;
+  canRemove: boolean;
+  onRecord: () => void;
+  onRemove: () => void;
+  onView: (file: Attachment) => void;
+}) {
+  const settlement = period.settlement;
+
+  return (
+    <Card
+      title="Paid to the landlord"
+      subtitle="Once the house's money is in, the whole bill goes on. Housemates see this on their bill."
+      actions={settlement ? <Badge tone="green">paid</Badge> : <Badge tone="amber">not yet</Badge>}
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+        {settlement ? (
+          <div className="min-w-0">
+            <p className="font-medium text-ink-900">
+              {formatMoney(settlement.amountCents, symbol)} to {settlement.paidTo}
+            </p>
+            <p className="text-xs text-ink-500">
+              {formatDate(settlement.paidOn, locale)}
+              {settlement.method && ` · ${settlement.method}`}
+              {settlement.note && ` · ${settlement.note}`}
+            </p>
+            {collectedCents < settlement.amountCents && (
+              <p className="mt-1 text-xs text-ink-600">
+                {formatMoney(collectedCents, symbol)} of it collected so far —{' '}
+                {formatMoney(settlement.amountCents - collectedCents, symbol)} still to come in from
+                the house.
+              </p>
+            )}
+          </div>
+        ) : (
+          <p className="text-sm text-ink-600">
+            Not paid yet. {formatMoney(collectedCents, symbol)} of{' '}
+            {formatMoney(collectibleCents, symbol)} collected so far.
+          </p>
+        )}
+
+        <div className="flex shrink-0 gap-2">
+          {receipt && <Button onClick={() => onView(receipt)}>Screenshot</Button>}
+          {!settlement && canRecord && (
+            <Button variant="primary" onClick={onRecord}>
+              Record paying it
+            </Button>
+          )}
+          {settlement && canRemove && (
+            <Button variant="ghost" onClick={onRemove}>
+              Remove
+            </Button>
+          )}
+        </div>
+      </div>
+    </Card>
   );
 }

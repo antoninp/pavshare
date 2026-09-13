@@ -87,6 +87,7 @@ export default function PeriodsView({ household }: { household: Household }) {
                     <div className="flex items-center gap-2">
                       <span className="font-medium text-ink-900">{period.label}</span>
                       <StatusBadge status={period.status} />
+                      {period.settlement && <Badge tone="green">landlord paid</Badge>}
                     </div>
                     <p className="mt-0.5 truncate text-xs text-ink-500">
                       {formatDate(period.startDate, data.settings.locale)} –{' '}

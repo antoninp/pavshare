@@ -10,7 +10,7 @@ import type {
   Settings,
   UserProfile,
 } from '../domain/types';
-import { newId, type AuthState, type Backend } from './backend';
+import { newId, type AttachmentTag, type AuthState, type Backend } from './backend';
 import { checkSize, decodeBase64, encodeBase64 } from './fileChunks';
 
 const DATA_KEY = 'billsplit.demo.data.v1';
@@ -147,7 +147,7 @@ export class DemoBackend implements Backend {
     this.mutate((d) => ({ ...d, users: d.users.filter((u) => u.uid !== uid) }));
   }
 
-  async addAttachment(periodId: string, file: File, paymentId?: string): Promise<Attachment> {
+  async addAttachment(periodId: string, file: File, tag: AttachmentTag = {}): Promise<Attachment> {
     checkSize(file.name, file.size);
     const base64 = encodeBase64(new Uint8Array(await file.arrayBuffer()));
     const attachment: Attachment = {
@@ -159,7 +159,8 @@ export class DemoBackend implements Backend {
       chunks: 1,
       uploadedBy: this.auth.user?.uid ?? 'demo',
       uploadedAt: new Date().toISOString(),
-      paymentId,
+      paymentId: tag.paymentId,
+      receipt: tag.receipt || undefined,
     };
     try {
       localStorage.setItem(FILE_PREFIX + attachment.id, base64);

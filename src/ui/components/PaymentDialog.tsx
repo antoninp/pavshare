@@ -1,4 +1,4 @@
-/** Recording a payment — used by a room saying they paid, and by the admin. */
+/** Recording a payment. */
 
 import { useState } from 'react';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
@@ -10,6 +10,7 @@ export default function PaymentDialog({
   defaultAmountCents,
   periodLabel,
   title = "Record a payment",
+  paidTo,
   onCancel,
   onSubmit,
 }: {
@@ -17,15 +18,19 @@ export default function PaymentDialog({
   defaultAmountCents: number;
   periodLabel: string;
   title?: string;
+  paidTo?: string;
   onCancel: () => void;
   onSubmit: (
     amountCents: number,
     paidOn: string,
     method: string,
     note: string,
-    proof?: File,
+    proof: File | undefined,
+    paidTo: string,
   ) => Promise<void>;
 }) {
+  const asksPayee = paidTo !== undefined;
+  const [payee, setPayee] = useState(paidTo ?? '');
   const [amount, setAmount] = useState(toDecimal(Math.max(0, defaultAmountCents)));
   const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
   const [method, setMethod] = useState('Bank transfer');
@@ -37,10 +42,10 @@ export default function PaymentDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (cents <= 0) return;
+    if (cents <= 0 || (asksPayee && !payee.trim())) return;
     setBusy(true);
     try {
-      await onSubmit(cents, paidOn, method, note, proof ?? undefined);
+      await onSubmit(cents, paidOn, method, note, proof ?? undefined, payee.trim());
     } finally {
       setBusy(false);
     }
@@ -60,13 +65,24 @@ export default function PaymentDialog({
           <Button className="flex-1" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
-          <Button type="submit" variant="primary" className="flex-1" disabled={busy || cents <= 0}>
+          <Button type="submit" variant="primary" className="flex-1" disabled={busy || cents <= 0 || (asksPayee && !payee.trim())}>
             {busy ? 'Saving…' : `Record ${formatMoney(cents, symbol)}`}
           </Button>
         </div>
       }
     >
       <div className="space-y-3">
+        {asksPayee && (
+          <Field label="Paid to">
+            <input
+              className={inputClass}
+              value={payee}
+              onChange={(e) => setPayee(e.target.value)}
+              placeholder="Example Property"
+              required
+            />
+          </Field>
+        )}
         <Field label={`Amount (${symbol})`}>
           <input
             className={inputClass}
@@ -105,7 +121,9 @@ export default function PaymentDialog({
           hint={
             proof
               ? proof.name
-              : 'A photo or PDF of the payment, so nobody has to take your word for it.'
+              : asksPayee
+                ? 'A photo or PDF of the transfer. Everyone in the house can see it.'
+                : 'A photo or PDF of the payment, so nobody has to take your word for it.'
           }
         >
           <input

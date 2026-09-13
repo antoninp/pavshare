@@ -12,6 +12,11 @@ import type {
 
 export type BackendKind = 'demo' | 'firebase';
 
+export interface AttachmentTag {
+  paymentId?: string;
+  receipt?: boolean;
+}
+
 export interface AuthState {
   status: 'loading' | 'signedOut' | 'signedIn';
   user: UserProfile | null;
@@ -40,7 +45,7 @@ export interface Backend {
   saveUser(user: UserProfile): Promise<void>;
   deleteUser(uid: string): Promise<void>;
 
-  addAttachment(periodId: string, file: File, paymentId?: string): Promise<Attachment>;
+  addAttachment(periodId: string, file: File, tag?: AttachmentTag): Promise<Attachment>;
   readAttachment(id: string): Promise<Blob>;
   deleteAttachment(id: string): Promise<void>;
 }
