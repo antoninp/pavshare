@@ -32,12 +32,7 @@ async function extractFromPdf(
   onProgress?: (message: string, ratio?: number) => void,
 ): Promise<ExtractedText> {
   onProgress?.('Reading the PDF…');
-  const pdfjs = await import('pdfjs-dist');
-  const workerUrl = (await import('pdfjs-dist/build/pdf.worker.mjs?url')).default;
-  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
-
-  const buffer = await file.arrayBuffer();
-  const doc = await pdfjs.getDocument({ data: new Uint8Array(buffer) }).promise;
+  const doc = await openPdf(await file.arrayBuffer());
 
   const pages: string[] = [];
   for (let i = 1; i <= doc.numPages; i++) {
@@ -49,6 +44,13 @@ async function extractFromPdf(
   await doc.destroy();
 
   return { text: pages.join('\n'), source: 'pdf', pages: doc.numPages };
+}
+
+export async function openPdf(data: ArrayBuffer) {
+  const pdfjs = await import('pdfjs-dist');
+  const workerUrl = (await import('pdfjs-dist/build/pdf.worker.mjs?url')).default;
+  pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
+  return pdfjs.getDocument({ data: new Uint8Array(data) }).promise;
 }
 
 interface TextItemLike {

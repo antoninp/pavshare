@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
 import { humanSize } from '../../storage/fileChunks';
+import PdfPages from './PdfPages';
 import { Banner, Button } from './primitives';
 
 export default function FilePreview({
@@ -16,6 +17,7 @@ export default function FilePreview({
   onClose: () => void;
 }) {
   const [url, setUrl] = useState<string | null>(null);
+  const [blob, setBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -28,6 +30,7 @@ export default function FilePreview({
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
         setUrl(objectUrl);
+        setBlob(blob);
       })
       .catch((err: unknown) => {
         if (!cancelled) setError((err as Error)?.message ?? 'Could not fetch that file.');
@@ -80,12 +83,14 @@ export default function FilePreview({
         </header>
 
         <div
-          className="flex flex-1 items-center justify-center overflow-auto bg-ink-50 p-3"
+          className={`min-h-0 flex-1 overflow-auto overscroll-contain bg-ink-50 p-3 ${
+            isPdf && !error ? '' : 'flex items-center justify-center'
+          }`}
           style={{ paddingBottom: 'calc(var(--sab) + 0.75rem)' }}
         >
           {error ? (
             <Banner tone="error">{error}</Banner>
-          ) : !url ? (
+          ) : !url || !blob ? (
             <p className="text-sm text-ink-500">Fetching…</p>
           ) : isImage ? (
             <img
@@ -94,7 +99,7 @@ export default function FilePreview({
               className="max-h-full max-w-full rounded-lg object-contain"
             />
           ) : isPdf ? (
-            <iframe src={url} title={file.name} className="h-full w-full rounded-lg bg-white" />
+            <PdfPages blob={blob} title={file.name} />
           ) : (
             <p className="max-w-sm text-center text-sm text-ink-600">
               This kind of file cannot be shown here. Download it to open it.
