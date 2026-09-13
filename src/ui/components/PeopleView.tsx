@@ -213,83 +213,85 @@ function RoomDialog({
   };
 
   return (
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-900/40 sm:items-center sm:p-4">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
-        style={{ paddingBottom: 'calc(var(--sab) + 1.25rem)' }}
-      >
-        <h2 className="text-base font-semibold text-ink-900">
-          {onDelete ? 'Edit room' : 'Add room'}
-        </h2>
+    <div className="fixed inset-0 z-40 overflow-y-auto overscroll-contain bg-ink-900/40">
+      <div className="flex min-h-full items-end justify-center sm:items-center sm:p-4">
+        <form
+          onSubmit={submit}
+          className="w-full max-w-md rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+          style={{ paddingBottom: 'calc(var(--sab) + 1.25rem)' }}
+        >
+          <h2 className="text-base font-semibold text-ink-900">
+            {onDelete ? 'Edit room' : 'Add room'}
+          </h2>
 
-        <div className="mt-4 space-y-3">
-          <Field label="Name">
-            <input
-              className={inputClass}
-              value={room.name}
-              onChange={(e) => patch({ name: e.target.value })}
-              autoFocus
-              required
-            />
-          </Field>
-          <Field label="House">
-            <select
-              className={inputClass}
-              value={room.houseId}
-              onChange={(e) => patch({ houseId: e.target.value })}
+          <div className="mt-4 space-y-3">
+            <Field label="Name">
+              <input
+                className={inputClass}
+                value={room.name}
+                onChange={(e) => patch({ name: e.target.value })}
+                autoFocus
+                required
+              />
+            </Field>
+            <Field label="House">
+              <select
+                className={inputClass}
+                value={room.houseId}
+                onChange={(e) => patch({ houseId: e.target.value })}
+              >
+                {houses.map((house) => (
+                  <option key={house.id} value={house.id}>
+                    House {house.name}
+                  </option>
+                ))}
+              </select>
+            </Field>
+            <Field
+              label="How many people live here"
+              hint="Used as the weight for per-person charges."
             >
-              {houses.map((house) => (
-                <option key={house.id} value={house.id}>
-                  House {house.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field
-            label="How many people live here"
-            hint="Used as the weight for per-person charges."
-          >
-            <input
-              className={inputClass}
-              type="number"
-              min={0}
-              value={room.persons}
-              onChange={(e) => patch({ persons: Number(e.target.value) })}
-            />
-          </Field>
-          <Field label="Note (optional)">
-            <input
-              className={inputClass}
-              value={room.note ?? ''}
-              onChange={(e) => patch({ note: e.target.value || undefined })}
-            />
-          </Field>
-          <label className="flex items-center gap-2.5 text-sm text-ink-700">
-            <input
-              type="checkbox"
-              className="size-4 accent-ink-900"
-              checked={room.active}
-              onChange={(e) => patch({ active: e.target.checked })}
-            />
-            Still living here
-          </label>
-        </div>
+              <input
+                className={inputClass}
+                type="number"
+                min={0}
+                value={room.persons}
+                onChange={(e) => patch({ persons: Number(e.target.value) })}
+              />
+            </Field>
+            <Field label="Note (optional)">
+              <input
+                className={inputClass}
+                value={room.note ?? ''}
+                onChange={(e) => patch({ note: e.target.value || undefined })}
+              />
+            </Field>
+            <label className="flex items-center gap-2.5 text-sm text-ink-700">
+              <input
+                type="checkbox"
+                className="size-4 accent-ink-900"
+                checked={room.active}
+                onChange={(e) => patch({ active: e.target.checked })}
+              />
+              Still living here
+            </label>
+          </div>
 
-        <div className="mt-5 flex gap-2">
-          {onDelete && (
-            <Button variant="danger" onClick={onDelete} disabled={busy}>
-              Delete
+          <div className="mt-5 flex gap-2">
+            {onDelete && (
+              <Button variant="danger" onClick={onDelete} disabled={busy}>
+                Delete
+              </Button>
+            )}
+            <Button className="ml-auto" onClick={onCancel} disabled={busy}>
+              Cancel
             </Button>
-          )}
-          <Button className="ml-auto" onClick={onCancel} disabled={busy}>
-            Cancel
-          </Button>
-          <Button type="submit" variant="primary" disabled={busy || !room.name.trim()}>
-            {busy ? 'Saving…' : 'Save'}
-          </Button>
-        </div>
-      </form>
+            <Button type="submit" variant="primary" disabled={busy || !room.name.trim()}>
+              {busy ? 'Saving…' : 'Save'}
+            </Button>
+          </div>
+        </form>
+      </div>
     </div>
   );
 }
