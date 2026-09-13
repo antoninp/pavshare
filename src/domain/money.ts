@@ -17,7 +17,8 @@ export function toDecimal(cents: number): string {
 
 export function formatMoney(cents: number, symbol = '£'): string {
   const sign = cents < 0 ? '-' : '';
-  return `${sign}${symbol}${toDecimal(Math.abs(cents))}`;
+  const [whole, fraction] = toDecimal(Math.abs(cents)).split('.');
+  return `${sign}${symbol}${whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
 }
 
 export function allocate(totalCents: number, weights: number[]): number[] {

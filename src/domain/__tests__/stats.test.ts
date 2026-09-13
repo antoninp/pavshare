@@ -1,15 +1,24 @@
 import { describe, expect, it } from 'vitest';
-import { buildStack, buildStats, OTHER_LABEL } from '../stats';
+import {
+  buildStats,
+  categoryOf,
+  lastMonths,
+  monthValues,
+  monthsBefore,
+  OTHER_LABEL,
+  summarise,
+} from '../stats';
 import type { BillPeriod, Charge, Room } from '../types';
 
 const rooms: Room[] = [
   { id: 'a', name: 'Room A', houseId: 'A', persons: 2, active: true },
   { id: 'b', name: 'Room B', houseId: 'A', persons: 1, active: true },
+  { id: 'c', name: 'House B', houseId: 'B', persons: 3, active: true },
 ];
 
 function charge(label: string, amountCents: number, extra: Partial<Charge> = {}): Charge {
   return {
-    id: `charge-${label}`,
+    id: `charge-${label}-${amountCents}`,
     label,
     source: 'test',
     amountCents,
@@ -36,138 +45,188 @@ function period(over: Partial<BillPeriod> = {}): BillPeriod {
   };
 }
 
-describe('buildStats', () => {
-  it('turns a period into person-weeks and a weekly rate per person', () => {
-    const stats = buildStats([period()], rooms, []);
-    expect(stats.totalPersonWeeks).toBe(12);
-    expect(stats.perPersonPerWeekCents).toBe(1_750);
-    expect(stats.weeks).toBe(4);
-    expect(stats.perWeekCents).toBe(5_250);
+const whole = (periods: BillPeriod[]) => {
+  const stats = buildStats(periods, rooms, []);
+  return { stats, summary: summarise(stats, stats.months) };
+};
+
+describe('the weekly rate', () => {
+  it('spreads a bill over the people who pay it and the weeks it covers', () => {
+    const { summary } = whole([period()]);
+    expect(summary.totalCents).toBe(21_000);
+    expect(summary.perPersonPerWeekCents).toBe(1_750);
+    expect(summary.perWeekCents).toBe(5_250);
   });
 
   it('counts a part-period resident only for the days they were here', () => {
-    const stats = buildStats(
-      [period({ occupancy: { b: { persons: 1, occupiedDays: 14 } } })],
-      rooms,
-      [],
-    );
-    expect(stats.totalPersonWeeks).toBe(10);
-    expect(stats.perPersonPerWeekCents).toBe(2_100);
+    const { summary } = whole([period({ occupancy: { b: { persons: 1, occupiedDays: 14 } } })]);
+    expect(summary.perPersonPerWeekCents).toBe(2_100);
   });
 
-  it('leaves drafts out — they are not real yet', () => {
-    const stats = buildStats([period({ status: 'draft' })], rooms, []);
-    expect(stats.periods).toEqual([]);
-    expect(stats.totalBilledCents).toBe(0);
-    expect(stats.perPersonPerWeekCents).toBe(0);
+  it('does not count B as sharing house A electricity', () => {
+    const { summary } = whole([
+      period({
+        charges: [charge('Electricity', 21_000), charge('Broadband', 16_800, { houseIds: ['A', 'B'] })],
+      }),
+    ]);
+    expect(summary.perPersonPerWeekCents).toBe(2_450);
+    expect(summary.categories.map((c) => c.perPersonPerWeekCents)).toEqual([1_750, 700]);
+  });
+
+  it('adds water and power over the same weeks rather than halving each', () => {
+    const water = period({ id: 'w', label: 'Water', charges: [charge('Water', 10_500)] });
+    const { summary } = whole([water, period()]);
+    expect(summary.totalCents).toBe(31_500);
+    expect(summary.perPersonPerWeekCents).toBe(875 + 1_750);
+    expect(summary.perWeekCents).toBe(2_625 + 5_250);
+  });
+
+  it('is not dragged down by a month still waiting on one of its bills', () => {
+    const power = period({ endDate: '2026-04-30', daysInPeriod: 61, charges: [charge('Electricity', 61_000)] });
+    const water = period({ id: 'w', endDate: '2026-03-31', daysInPeriod: 31, charges: [charge('Water', 31_000)] });
+    const { summary } = whole([power, water]);
+    expect(summary.perPersonPerWeekCents).toBe(Math.round((1_000 / 3) * 7 * 2));
+  });
+
+  it('leaves drafts out, and has nothing to divide by rather than dividing by zero', () => {
+    const { stats, summary } = whole([period({ status: 'draft' })]);
+    expect(stats.months).toEqual([]);
+    expect(summary.totalCents).toBe(0);
+    expect(summary.perPersonPerWeekCents).toBe(0);
   });
 
   it('counts what the suppliers billed, including charges paid direct', () => {
-    const stats = buildStats(
-      [period({ charges: [charge('Electricity', 21_000), charge('B power', 5_000, { collect: false })] })],
-      rooms,
-      [],
-    );
-    expect(stats.totalBilledCents).toBe(26_000);
-  });
-
-  it('orders periods oldest first, whatever order they arrive in', () => {
-    const august = period({
-      id: 'p2',
-      label: 'August',
-      startDate: '2026-08-01',
-      endDate: '2026-08-28',
-    });
-    const stats = buildStats([august, period()], rooms, []);
-    expect(stats.periods.map((p) => p.label)).toEqual(['March', 'August']);
-  });
-
-  it('counts weeks once when a water bill and a power bill cover the same ones', () => {
-    const water = period({ id: 'w', label: 'Water — March', charges: [charge('Water', 10_500)] });
-    const power = period({ id: 'm', label: 'Power — March' });
-    const stats = buildStats([water, power], rooms, []);
-
-    expect(stats.totalBilledCents).toBe(31_500);
-    expect(stats.totalPersonWeeks).toBe(12);
-    expect(stats.weeks).toBe(4);
-    expect(stats.perPersonPerWeekCents).toBe(2_625);
-    expect(stats.periods.map((p) => p.personWeeks)).toEqual([12, 12]);
-  });
-
-  it('counts a room once across overlapping bills too', () => {
-    const water = period({ id: 'w', label: 'Water — March', charges: [charge('Water', 10_500)] });
-    const stats = buildStats([water, period()], rooms, []);
-    const roomA = stats.rooms.find((r) => r.roomId === 'a')!;
-    expect(roomA.personWeeks).toBe(8);
-    expect(roomA.shareCents).toBe(21_000);
-    expect(roomA.perPersonPerWeekCents).toBe(2_625);
-  });
-
-  it('breaks a period down by charge, biggest first', () => {
-    const stats = buildStats(
-      [period({ charges: [charge('Broadband', 11_000), charge('Electricity', 21_000)] })],
-      rooms,
-      [],
-    );
-    expect(stats.periods[0]!.byCategory).toEqual([
-      { label: 'Electricity', cents: 21_000 },
-      { label: 'Broadband', cents: 11_000 },
+    const { summary } = whole([
+      period({ charges: [charge('Electricity', 21_000), charge('B power', 5_000, { collect: false })] }),
     ]);
+    expect(summary.totalCents).toBe(26_000);
+  });
+});
+
+describe('calendar months', () => {
+  it('splits a bill across the months it covers, by days', () => {
+    const { stats } = whole([
+      period({
+        startDate: '2026-03-17',
+        endDate: '2026-04-15',
+        daysInPeriod: 30,
+        charges: [charge('Water', 30_000)],
+      }),
+    ]);
+    expect(stats.months.map((m) => m.key)).toEqual(['2026-03', '2026-04']);
+    expect(stats.months.map((m) => monthValues(m, 'house'))).toEqual([[15_000], [15_000]]);
   });
 
-  it('folds a long tail of charges into "Other" rather than inventing colours', () => {
-    const many = Array.from({ length: 9 }, (_, i) => charge(`Charge ${i}`, (9 - i) * 1_000));
-    const stats = buildStats([period({ charges: many })], rooms, []);
-    expect(stats.categories).toHaveLength(5);
-    expect(stats.categories.at(-1)).toEqual({
-      label: OTHER_LABEL,
-      cents: 1_000 + 2_000 + 3_000 + 4_000 + 5_000,
-    });
-    expect(stats.categories.reduce((a, c) => a + c.cents, 0)).toBe(stats.totalBilledCents);
+  it("places a charge by the dates it covers, not its bill's", () => {
+    const { stats } = whole([
+      period({
+        startDate: '2026-07-01',
+        endDate: '2026-07-31',
+        daysInPeriod: 31,
+        charges: [charge('Broadband', 11_100, { coversFrom: '2026-08-01', coversTo: '2026-08-31' })],
+      }),
+    ]);
+    expect(stats.months.map((m) => m.key)).toEqual(['2026-08']);
   });
 
-  it('rates each room per person, so a room of two is not simply "more"', () => {
-    const stats = buildStats([period()], rooms, []);
-    const [a, b] = stats.rooms;
-    expect(a!.perPersonPerWeekCents).toBe(1_750);
-    expect(b!.perPersonPerWeekCents).toBe(1_750);
-    expect(a!.shareCents).toBe(14_000);
-    expect(b!.shareCents).toBe(7_000);
-    expect(a!.perWeekCents).toBe(3_500);
+  it('fills in a month nobody was billed for, so the gap shows', () => {
+    const april = period({ id: 'p2', startDate: '2026-05-01', endDate: '2026-05-28' });
+    const { stats } = whole([period(), april]);
+    expect(stats.months.map((m) => m.key)).toEqual(['2026-03', '2026-04', '2026-05']);
+    expect(monthValues(stats.months[1]!, 'house')).toEqual([0]);
   });
 
-  it('lines every month up against the same categories, in the same order', () => {
+  it('flags a month still waiting on a bill that usually arrives', () => {
+    const power = period({ endDate: '2026-05-31', daysInPeriod: 92, charges: [charge('Electricity', 92_000)] });
+    const water = period({ id: 'w', endDate: '2026-04-30', daysInPeriod: 61, charges: [charge('Water', 61_000)] });
+    const { stats } = whole([power, water]);
+    expect(stats.months.map((m) => m.waitingOn)).toEqual([[], [], ['Water']]);
+  });
+
+  it('measures a month per person a week, or as one room’s share', () => {
+    const { stats } = whole([period()]);
+    const march = stats.months[0]!;
+    expect(monthValues(march, 'person')).toEqual([1_750]);
+    expect(monthValues(march, 'room', 'a')).toEqual([14_000]);
+    expect(monthValues(march, 'room', null)).toEqual([0]);
+  });
+
+  it('compares the last months with the same number just before', () => {
+    const months = ['01', '02', '03', '04'].map((m, i) =>
+      period({ id: `p${i}`, startDate: `2026-${m}-01`, endDate: `2026-${m}-28` }),
+    );
+    const { stats } = whole(months);
+    expect(lastMonths(stats, 2).map((m) => m.key)).toEqual(['2026-03', '2026-04']);
+    expect(monthsBefore(stats, 2).map((m) => m.key)).toEqual(['2026-01', '2026-02']);
+    expect(monthsBefore(stats, 3)).toEqual([]);
+    expect(lastMonths(stats, 0)).toHaveLength(4);
+  });
+});
+
+describe('categories', () => {
+  it('treats "Broadband" and "Broadband" as one', () => {
+    expect(categoryOf('Broadband')).toBe('Broadband');
+    const march = period({ charges: [charge('Broadband', 11_000)] });
+    const april = period({ id: 'p2', startDate: '2026-04-01', endDate: '2026-04-28', charges: [charge('broadband', 11_000)] });
+    const { stats, summary } = whole([march, april]);
+    expect(stats.categories).toEqual(['Broadband']);
+    expect(summary.categories[0]!.cents).toBe(22_000);
+  });
+
+  it('keeps the biggest first, in the same slot every month', () => {
     const march = period({ charges: [charge('Electricity', 21_000), charge('Broadband', 5_000)] });
     const april = period({
       id: 'p2',
-      label: 'April',
       startDate: '2026-04-01',
       endDate: '2026-04-28',
       charges: [charge('Broadband', 11_000)],
     });
-    const stack = buildStack(buildStats([march, april], rooms, []));
-
-    expect(stack.labels).toEqual(['Electricity', 'Broadband']);
-    expect(stack.periods.map((p) => p.values)).toEqual([
+    const { stats } = whole([march, april]);
+    expect(stats.categories).toEqual(['Electricity', 'Broadband']);
+    expect(stats.months.map((m) => monthValues(m, 'house'))).toEqual([
       [21_000, 5_000],
       [0, 11_000],
     ]);
   });
 
-  it('counts a folded charge under Other in every month too', () => {
+  it('folds a long tail into "Other" rather than inventing colours', () => {
     const many = Array.from({ length: 9 }, (_, i) => charge(`Charge ${i}`, (9 - i) * 1_000));
-    const stack = buildStack(buildStats([period({ charges: many })], rooms, []));
-    expect(stack.labels.at(-1)).toBe(OTHER_LABEL);
-    expect(stack.periods[0]!.values.at(-1)).toBe(15_000);
-    expect(stack.periods[0]!.values.reduce((a, b) => a + b, 0)).toBe(stack.periods[0]!.total);
+    const { stats, summary } = whole([period({ charges: many })]);
+    expect(stats.categories).toHaveLength(5);
+    expect(stats.categories.at(-1)).toBe(OTHER_LABEL);
+    expect(summary.categories.at(-1)!.cents).toBe(15_000);
+    expect(summary.categories.reduce((a, c) => a + c.cents, 0)).toBe(summary.totalCents);
+    expect(summary.categories.at(-1)!.perPersonPerWeekCents).toBe(Math.round(15_000 / 12));
   });
 
-  it('adds up across months', () => {
-    const april = period({ id: 'p2', label: 'April', startDate: '2026-04-01', endDate: '2026-04-28' });
-    const stats = buildStats([period(), april], rooms, []);
-    expect(stats.totalBilledCents).toBe(42_000);
-    expect(stats.totalPersonWeeks).toBe(24);
-    expect(stats.perPersonPerWeekCents).toBe(1_750);
-    expect(stats.rooms[0]!.shareCents).toBe(28_000);
+  it('gives each category its share of the whole', () => {
+    const { summary } = whole([period({ charges: [charge('Electricity', 30_000), charge('Water', 10_000)] })]);
+    expect(summary.categories[0]!.share).toBeCloseTo(0.75, 9);
+    expect(summary.categories[1]!.share).toBeCloseTo(0.25, 9);
+  });
+});
+
+describe('rooms', () => {
+  it('rates each room per person, so a room of two is not simply "more"', () => {
+    const { summary } = whole([period()]);
+    const a = summary.rooms.find((r) => r.roomId === 'a')!;
+    const b = summary.rooms.find((r) => r.roomId === 'b')!;
+    expect(a.perPersonPerWeekCents).toBe(1_750);
+    expect(b.perPersonPerWeekCents).toBe(1_750);
+    expect(a.cents).toBe(14_000);
+    expect(b.cents).toBe(7_000);
+    expect(a.perWeekCents).toBe(3_500);
+  });
+
+  it('leaves out a room that paid nothing in those months', () => {
+    const { summary } = whole([period()]);
+    expect(summary.rooms.map((r) => r.roomId)).not.toContain('c');
+  });
+
+  it('counts a room once across overlapping bills of the same kind', () => {
+    const again = period({ id: 'p2', charges: [charge('Electricity', 21_000, { id: 'second' })] });
+    const { summary } = whole([period(), again]);
+    const a = summary.rooms.find((r) => r.roomId === 'a')!;
+    expect(a.perPersonPerWeekCents).toBe(3_500);
   });
 });

@@ -1,105 +1,179 @@
-/** What the house spends, and what that works out to per person per week. */
+/** What the house spends, in the terms people care about. */
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { formatMoney } from '../../domain/money';
-import { buildStack, buildStats, OTHER_LABEL, type Stack } from '../../domain/stats';
+import {
+  buildStats,
+  lastMonths,
+  monthValues,
+  monthsBefore,
+  OTHER_LABEL,
+  summarise,
+  type Measure,
+  type MonthStats,
+  type Summary,
+} from '../../domain/stats';
 import type { Household } from '../useHousehold';
 import { Button, Card, Empty } from './primitives';
 
 const SERIES_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];
 const OTHER_COLOR = '#898781';
+const ACCENT = SERIES_COLORS[0]!;
+const DE_EMPHASIS = '#cfcec6';
 const GRID = '#e1e0d9';
 const AXIS = '#c3c2b7';
 const MUTED = '#898781';
-const SURFACE = '#ffffff';
+const INK = '#252b38';
+
+const RANGES = [
+  { months: 3, label: '3 months' },
+  { months: 6, label: '6 months' },
+  { months: 12, label: '12 months' },
+  { months: 0, label: 'All' },
+] as const;
 
 function colorFor(label: string, index: number): string {
   return label === OTHER_LABEL ? OTHER_COLOR : (SERIES_COLORS[index] ?? OTHER_COLOR);
 }
 
 export default function StatsView({ household }: { household: Household }) {
-  const { data } = household;
+  const { data, myRoomId } = household;
   const symbol = data.settings.currencySymbol;
+  const locale = data.settings.locale;
 
   const stats = useMemo(
     () => buildStats(data.periods, data.rooms, data.payments),
     [data.periods, data.rooms, data.payments],
   );
-  const stack = useMemo(() => buildStack(stats), [stats]);
 
-  if (stats.periods.length === 0) {
+  const ranges = RANGES.filter((r) => r.months === 0 || r.months < stats.months.length);
+  const [range, setRange] = useState<number>(12);
+  const count = ranges.some((r) => r.months === range) ? range : 0;
+
+  const months = useMemo(() => lastMonths(stats, count), [stats, count]);
+  const summary = useMemo(() => summarise(stats, months), [stats, months]);
+  const before = useMemo(() => {
+    const previous = monthsBefore(stats, count);
+    return previous.length ? summarise(stats, previous) : null;
+  }, [stats, count]);
+
+  if (stats.months.length === 0) {
     return (
       <Card title="Spending">
-        <Empty>
-          Nothing to measure yet. Publish a period and the running costs show up here.
-        </Empty>
+        <Empty>Nothing to measure yet. Publish a bill and the running costs show up here.</Empty>
       </Card>
     );
   }
 
+  const myRoom = myRoomId ? summary.rooms.find((r) => r.roomId === myRoomId) : undefined;
+  const rangeName = count === 0 ? 'since the first bill' : `over the last ${count} months`;
+
   return (
     <div className="space-y-4">
-      <Card title="Utilities, per person">
-        <div className="px-4 py-5 sm:px-5">
-          <p className="text-xs font-medium text-ink-500">Average per person, per week</p>
-          <p className="mt-1 text-5xl font-semibold tracking-tight text-ink-900">
-            {formatMoney(stats.perPersonPerWeekCents, symbol)}
-          </p>
-          <p className="mt-2 text-sm text-ink-600">
-            across {stats.periods.length} {stats.periods.length === 1 ? 'bill' : 'bills'} and{' '}
-            {Math.round(stats.weeks)} weeks, counting everyone for the days they were here. Bills
-            covering the same weeks are counted once.
-          </p>
-
-          <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-ink-100 pt-4 sm:grid-cols-3">
-            <Stat label="The whole house, a week" value={formatMoney(stats.perWeekCents, symbol)} />
-            <Stat label="Billed in total" value={formatMoney(stats.totalBilledCents, symbol)} />
-            <Stat
-              label="Latest bill"
-              value={formatMoney(stats.periods.at(-1)!.perPersonPerWeekCents, symbol)}
-              hint={`${stats.periods.at(-1)!.label}, per person a week`}
-            />
-          </dl>
+      {ranges.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-xs font-medium text-ink-500">Show</span>
+          <Segmented
+            label="Months shown"
+            options={ranges.map((r) => ({ value: r.months, label: r.label }))}
+            value={count}
+            onChange={setRange}
+          />
         </div>
-      </Card>
+      )}
 
-      <SpendByMonth stack={stack} symbol={symbol} />
-      <RatePerWeek stack={stack} symbol={symbol} />
+      <Headline
+        summary={summary}
+        before={before}
+        count={count}
+        rangeName={rangeName}
+        myRoom={myRoom}
+        symbol={symbol}
+      />
 
-      <Card title="By room" subtitle="Rooms hold different numbers of people, so the per-person column is the fair comparison.">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[30rem] text-sm">
-            <thead>
-              <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
-                <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Room</th>
-                <th className="px-3 text-right font-medium">Per person, a week</th>
-                <th className="px-3 text-right font-medium">The room, a week</th>
-                <th className="py-2 pl-3 pr-4 text-right font-medium sm:pr-5">Billed in total</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-ink-100">
-              {stats.rooms.map((room) => (
-                <tr key={room.roomId}>
-                  <td className="py-2.5 pl-4 pr-3 sm:pl-5">
-                    <span className="font-medium text-ink-800">{room.roomName}</span>
-                    <span className="ml-1.5 text-xs text-ink-400">{room.houseId}</span>
-                  </td>
-                  <td className="px-3 text-right font-medium tabular text-ink-900">
-                    {formatMoney(room.perPersonPerWeekCents, symbol)}
-                  </td>
-                  <td className="px-3 text-right tabular text-ink-600">
-                    {formatMoney(room.perWeekCents, symbol)}
-                  </td>
-                  <td className="py-2.5 pl-3 pr-4 text-right tabular text-ink-600 sm:pr-5">
-                    {formatMoney(room.shareCents, symbol)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </Card>
+      <MonthByMonth
+        months={months}
+        categories={stats.categories}
+        myRoomId={myRoom ? myRoomId : null}
+        symbol={symbol}
+        locale={locale}
+      />
+
+      <WhereItGoes summary={summary} symbol={symbol} rangeName={rangeName} />
+
+      {summary.rooms.length > 1 && (
+        <RoomByRoom summary={summary} myRoomId={myRoomId} symbol={symbol} />
+      )}
     </div>
+  );
+}
+
+function Headline({
+  summary,
+  before,
+  count,
+  rangeName,
+  myRoom,
+  symbol,
+}: {
+  summary: Summary;
+  before: Summary | null;
+  count: number;
+  rangeName: string;
+  myRoom?: Summary['rooms'][number];
+  symbol: string;
+}) {
+  const delta = before ? summary.perPersonPerWeekCents - before.perPersonPerWeekCents : null;
+  const steady = delta !== null && Math.abs(delta) < Math.max(50, before!.perPersonPerWeekCents * 0.02);
+  const kinds = summary.categories.filter((c) => c.cents > 0).map((c) => c.label.toLowerCase());
+
+  return (
+    <Card>
+      <div className="px-4 py-5 sm:px-5">
+        <p className="text-xs font-medium text-ink-500">One person pays about</p>
+        <p className="mt-1 flex items-baseline gap-2">
+          <span className="text-5xl font-semibold tracking-tight text-ink-900">
+            {formatMoney(summary.perPersonPerWeekCents, symbol)}
+          </span>
+          <span className="text-lg font-medium text-ink-500">a week</span>
+        </p>
+
+        {delta !== null && (
+          <p className="mt-2 text-sm font-medium text-ink-700">
+            {steady ? (
+              <>About the same as the {count} months before</>
+            ) : (
+              <>
+                <span aria-hidden>{delta > 0 ? '↑' : '↓'}</span>{' '}
+                {formatMoney(Math.abs(delta), symbol)} {delta > 0 ? 'more' : 'less'} than the{' '}
+                {count} months before
+              </>
+            )}
+          </p>
+        )}
+
+        <p className="mt-2 text-sm text-ink-500">
+          {kinds.length > 0 && `${capitalise(listOf(kinds))} added up, `}
+          {rangeName}, for someone who shares in every bill.
+        </p>
+
+        <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-ink-100 pt-4 sm:grid-cols-3">
+          {myRoom && (
+            <Stat
+              label="Your room, a week"
+              value={formatMoney(myRoom.perWeekCents, symbol)}
+              hint={`${formatMoney(myRoom.perPersonPerWeekCents, symbol)} each for ${myRoom.persons} ${myRoom.persons === 1 ? 'person' : 'people'}`}
+            />
+          )}
+          <Stat label="The whole house, a week" value={formatMoney(summary.perWeekCents, symbol)} />
+          <Stat
+            label="Billed in these months"
+            value={formatMoney(summary.totalCents, symbol)}
+            hint={`${summary.months.length} ${summary.months.length === 1 ? 'month' : 'months'}`}
+          />
+        </dl>
+      </div>
+    </Card>
   );
 }
 
@@ -113,42 +187,120 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   );
 }
 
-function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
-  const [box, width] = useWidth();
-  const [hover, setHover] = useState<number | null>(null);
+const MEASURE_TEXT: Record<Measure, { label: string; subtitle: string }> = {
+  house: {
+    label: 'Whole house',
+    subtitle: 'What each month cost the house, bills spread over the days they cover.',
+  },
+  person: {
+    label: 'Per person',
+    subtitle: 'What each month came to for one person, a week.',
+  },
+  room: {
+    label: 'Your room',
+    subtitle: "Your room's share of each month.",
+  },
+};
+
+function MonthByMonth({
+  months,
+  categories,
+  myRoomId,
+  symbol,
+  locale,
+}: {
+  months: MonthStats[];
+  categories: string[];
+  myRoomId: string | null;
+  symbol: string;
+  locale: string;
+}) {
+  const [measure, setMeasure] = useState<Measure>('house');
+  const [only, setOnly] = useState<string | null>(null);
   const [showTable, setShowTable] = useState(false);
+  const [hover, setHover] = useState<number | null>(null);
+  const [box, width] = useWidth();
+
+  const active = measure === 'room' && !myRoomId ? 'house' : measure;
+  const shown = only && categories.includes(only) ? only : null;
+  const rows = months.map((month) => {
+    const values = monthValues(month, active, myRoomId).map((value, index) =>
+      shown === null || categories[index] === shown ? value : 0,
+    );
+    return { month, values, total: values.reduce((a, b) => a + b, 0) };
+  });
+
+  const complete = rows.filter((row) => row.month.waitingOn.length === 0 && row.total > 0);
+  const average = complete.length > 1 ? complete.reduce((a, r) => a + r.total, 0) / complete.length : null;
+  const anyWaiting = rows.some((row) => row.month.waitingOn.length > 0);
 
   const height = 240;
   const padLeft = 48;
   const padRight = 12;
-  const padTop = 12;
-  const axisBand = 28;
+  const padTop = 18;
+  const axisBand = 34;
   const plotWidth = Math.max(0, width - padLeft - padRight);
   const plotHeight = height - padTop - axisBand;
-  const ticks = niceTicks(Math.max(...stack.periods.map((p) => p.total), 1), 4);
+  const ticks = niceTicks(Math.max(...rows.map((r) => r.total), average ?? 0, 1), 4);
   const max = ticks[ticks.length - 1] ?? 1;
-  const band = Math.min(plotWidth / Math.max(1, stack.periods.length), 120);
-  const originX = padLeft + (plotWidth - band * stack.periods.length) / 2;
-  const barWidth = Math.max(8, Math.min(24, band - 16));
+  const band = Math.min(plotWidth / Math.max(1, rows.length), 96);
+  const originX = padLeft + (plotWidth - band * rows.length) / 2;
+  const barWidth = Math.max(4, Math.min(24, band - 8));
   const centreOf = (index: number) => originX + band * index + band / 2;
   const yOf = (cents: number) => padTop + plotHeight - (cents / max) * plotHeight;
-  const labelStep = band < 56 ? 2 : 1;
+  const labelStep = band < 26 ? 3 : band < 40 ? 2 : 1;
+  const lastIndex = rows.length - 1;
+
+  const measures = (Object.keys(MEASURE_TEXT) as Measure[]).filter((m) => m !== 'room' || myRoomId);
 
   return (
     <Card
-      title="Spend by period"
-      subtitle="Everything the suppliers billed in each period, split by what it was for."
+      title="Month by month"
+      subtitle={MEASURE_TEXT[active].subtitle}
       actions={
         <Button onClick={() => setShowTable((v) => !v)}>
           {showTable ? 'Hide numbers' : 'Show numbers'}
         </Button>
       }
     >
-      <div className="px-4 py-4 sm:px-5">
-        <Legend labels={stack.labels} />
-        <div ref={box} className="relative mt-3">
+      <div className="space-y-3 px-4 py-4 sm:px-5">
+        <Segmented
+          label="What the columns show"
+          options={measures.map((m) => ({ value: m, label: MEASURE_TEXT[m].label }))}
+          value={active}
+          onChange={setMeasure}
+        />
+
+        <ul className="flex flex-wrap gap-1.5">
+          {categories.map((label, index) => {
+            const on = shown === null || shown === label;
+            return (
+              <li key={label}>
+                <button
+                  type="button"
+                  aria-pressed={shown === label}
+                  onClick={() => setOnly((current) => (current === label ? null : label))}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+                    shown === label
+                      ? 'border-ink-400 bg-ink-50 font-medium text-ink-900'
+                      : 'border-ink-200 text-ink-600 hover:bg-ink-50'
+                  } ${on ? '' : 'opacity-50'}`}
+                >
+                  <span
+                    className="size-2.5 shrink-0 rounded-[2px]"
+                    style={{ background: colorFor(label, index) }}
+                    aria-hidden
+                  />
+                  {label}
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+
+        <div ref={box} className="relative">
           {width > 0 && (
-            <svg width={width} height={height} role="img" aria-label="Spend by period">
+            <svg width={width} height={height} role="img" aria-label={`Month by month, ${MEASURE_TEXT[active].label}`}>
               {ticks.map((tick) => (
                 <g key={tick}>
                   <line
@@ -167,296 +319,355 @@ function SpendByMonth({ stack, symbol }: { stack: Stack; symbol: string }) {
                     fill={MUTED}
                     style={{ fontVariantNumeric: 'tabular-nums' }}
                   >
-                    {formatTick(tick, symbol)}
+                    {formatTick(tick, symbol, active === 'person')}
                   </text>
                 </g>
               ))}
 
-              {stack.periods.map((period, i) => {
+              {rows.map((row, i) => {
                 const centre = centreOf(i);
                 const x = centre - barWidth / 2;
                 let cursor = padTop + plotHeight;
-                const topIndex = period.values.reduce(
-                  (last, value, index) => (value > 0 ? index : last),
-                  -1,
-                );
+                const topIndex = row.values.reduce((last, value, index) => (value > 0 ? index : last), -1);
+                const waiting = row.month.waitingOn.length > 0;
+                const faded = hover !== null && hover !== i;
 
                 return (
-                  <g key={period.periodId} opacity={hover === null || hover === i ? 1 : 0.55}>
-                    {period.values.map((value, index) => {
-                      if (value <= 0) return null;
-                      const full = (value / max) * plotHeight;
-                      const gap = index === topIndex ? 0 : 2;
-                      const top = cursor - full;
-                      const segmentHeight = Math.max(0, full - gap);
-                      cursor = top;
-                      return (
-                        <path
-                          key={stack.labels[index]}
-                          d={
-                            index === topIndex
-                              ? roundedTop(x, top, barWidth, segmentHeight, 4)
-                              : rect(x, top + gap, barWidth, segmentHeight)
-                          }
-                          fill={colorFor(stack.labels[index]!, index)}
-                        />
-                      );
-                    })}
+                  <g key={row.month.key}>
+                    <g opacity={(waiting ? 0.45 : 1) * (faded ? 0.6 : 1)}>
+                      {row.values.map((value, index) => {
+                        if (value <= 0) return null;
+                        const full = (value / max) * plotHeight;
+                        const gap = index === topIndex ? 0 : 2;
+                        const top = cursor - full;
+                        const segmentHeight = Math.max(0, full - gap);
+                        cursor = top;
+                        return (
+                          <path
+                            key={categories[index]}
+                            d={
+                              index === topIndex
+                                ? roundedTop(x, top, barWidth, segmentHeight, 4)
+                                : rect(x, top + gap, barWidth, segmentHeight)
+                            }
+                            fill={colorFor(categories[index]!, index)}
+                          />
+                        );
+                      })}
+                    </g>
+
+                    {i % labelStep === 0 || i === lastIndex ? (
+                      <MonthLabel
+                        x={centre}
+                        y={height - axisBand + 16}
+                        monthKey={row.month.key}
+                        withYear={i === 0 || row.month.key.endsWith('-01')}
+                        locale={locale}
+                      />
+                    ) : null}
 
                     <rect
                       x={originX + band * i}
                       y={padTop}
                       width={band}
-                      height={plotHeight}
+                      height={plotHeight + axisBand}
                       fill="transparent"
                       tabIndex={0}
-                      onPointerEnter={() => setHover(i)}
-                      onPointerLeave={() => setHover(null)}
+                      aria-label={`${monthName(row.month.key, locale)}: ${formatMoney(row.total, symbol)}`}
+                      className="outline-none"
+                      onPointerEnter={(event: PointerEvent) => event.pointerType === 'mouse' && setHover(i)}
+                      onPointerLeave={(event: PointerEvent) => event.pointerType === 'mouse' && setHover(null)}
                       onFocus={() => setHover(i)}
                       onBlur={() => setHover(null)}
                     />
-
-                    {i % labelStep === 0 && (
-                      <text
-                        x={centre}
-                        y={height - 9}
-                        textAnchor="middle"
-                        fontSize={11}
-                        fill={MUTED}
-                      >
-                        {period.label}
-                      </text>
-                    )}
                   </g>
                 );
               })}
-            </svg>
-          )}
 
-          {hover !== null && stack.periods[hover] && (
-            <Tooltip
-              left={centreOf(hover)}
-              width={width}
-              title={stack.periods[hover]!.label}
-              rows={stack.labels
-                .map((label, index) => ({
-                  label,
-                  color: colorFor(label, index),
-                  value: formatMoney(stack.periods[hover]!.values[index] ?? 0, symbol),
-                  raw: stack.periods[hover]!.values[index] ?? 0,
-                }))
-                .filter((row) => row.raw > 0)}
-              footer={`${formatMoney(stack.periods[hover]!.total, symbol)} in total`}
-            />
-          )}
-        </div>
-      </div>
-
-      {showTable && <StackTable stack={stack} symbol={symbol} />}
-    </Card>
-  );
-}
-
-function RatePerWeek({ stack, symbol }: { stack: Stack; symbol: string }) {
-  const [box, width] = useWidth();
-  const [hover, setHover] = useState<number | null>(null);
-
-  const height = 200;
-  const padLeft = 48;
-  const padRight = 52;
-  const padTop = 14;
-  const axisBand = 28;
-  const plotWidth = Math.max(0, width - padLeft - padRight);
-  const plotHeight = height - padTop - axisBand;
-  const values = stack.periods.map((p) => p.perPersonPerWeekCents);
-  const ticks = niceTicks(Math.max(...values, 1), 3);
-  const max = ticks[ticks.length - 1] ?? 1;
-  const count = stack.periods.length;
-  const step = count > 1 ? Math.min(plotWidth / (count - 1), 160) : 0;
-  const originX = padLeft + (plotWidth - step * (count - 1)) / 2;
-  const xOf = (i: number) => (count > 1 ? originX + step * i : padLeft + plotWidth / 2);
-  const yOf = (cents: number) => padTop + plotHeight - (cents / max) * plotHeight;
-  const last = count - 1;
-
-  return (
-    <Card
-      title="Per person, per week"
-      subtitle="Each period spread over the people it covers, and the days they were here."
-    >
-      <div className="px-4 py-4 sm:px-5">
-        <div ref={box} className="relative">
-          {width > 0 && (
-            <svg width={width} height={height} role="img" aria-label="Cost per person per week by period">
-              {ticks.map((tick) => (
-                <g key={tick}>
+              {average !== null && (
+                <g pointerEvents="none">
                   <line
                     x1={padLeft}
                     x2={width - padRight}
-                    y1={yOf(tick)}
-                    y2={yOf(tick)}
-                    stroke={tick === 0 ? AXIS : GRID}
+                    y1={yOf(average)}
+                    y2={yOf(average)}
+                    stroke={INK}
+                    strokeOpacity={0.5}
                     strokeWidth={1}
                   />
-                  <text
-                    x={padLeft - 8}
-                    y={yOf(tick) + 4}
-                    textAnchor="end"
-                    fontSize={11}
-                    fill={MUTED}
-                    style={{ fontVariantNumeric: 'tabular-nums' }}
-                  >
-                    {formatTick(tick, symbol)}
-                  </text>
                 </g>
-              ))}
-
-              {hover !== null && (
-                <line
-                  x1={xOf(hover)}
-                  x2={xOf(hover)}
-                  y1={padTop}
-                  y2={padTop + plotHeight}
-                  stroke={AXIS}
-                  strokeWidth={1}
-                />
               )}
-
-              <path
-                d={values.map((v, i) => `${i === 0 ? 'M' : 'L'}${xOf(i)},${yOf(v)}`).join(' ')}
-                fill="none"
-                stroke={SERIES_COLORS[0]}
-                strokeWidth={2}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-
-              {values.map((value, i) => (
-                <circle
-                  key={stack.periods[i]!.periodId}
-                  cx={xOf(i)}
-                  cy={yOf(value)}
-                  r={i === last || hover === i ? 4.5 : 3}
-                  fill={SERIES_COLORS[0]}
-                  stroke={SURFACE}
-                  strokeWidth={2}
-                />
-              ))}
-
-              <text
-                x={xOf(last) + 10}
-                y={yOf(values[last] ?? 0) + 4}
-                fontSize={12}
-                fontWeight={600}
-                fill="#252b38"
-                style={{ fontVariantNumeric: 'tabular-nums' }}
-              >
-                {formatMoney(values[last] ?? 0, symbol)}
-              </text>
-
-              {stack.periods.map((period, i) => (
-                <g key={period.periodId}>
-                  <rect
-                    x={xOf(i) - Math.max(12, step / 2)}
-                    y={padTop}
-                    width={Math.max(24, step)}
-                    height={plotHeight}
-                    fill="transparent"
-                    tabIndex={0}
-                    onPointerEnter={() => setHover(i)}
-                    onPointerLeave={() => setHover(null)}
-                    onFocus={() => setHover(i)}
-                    onBlur={() => setHover(null)}
-                  />
-                  {(i === 0 || i === last) && (
-                    <text
-                      x={xOf(i)}
-                      y={height - 9}
-                      textAnchor={i === 0 ? 'start' : 'middle'}
-                      fontSize={11}
-                      fill={MUTED}
-                    >
-                      {period.label}
-                    </text>
-                  )}
-                </g>
-              ))}
             </svg>
           )}
 
-          {hover !== null && stack.periods[hover] && (
+          {hover !== null && rows[hover] && (
             <Tooltip
-              left={xOf(hover)}
+              left={centreOf(hover)}
               width={width}
-              title={stack.periods[hover]!.label}
-              rows={[
-                {
-                  label: 'Per person, a week',
-                  color: SERIES_COLORS[0]!,
-                  value: formatMoney(values[hover] ?? 0, symbol),
-                  raw: values[hover] ?? 0,
-                },
+              title={monthName(rows[hover]!.month.key, locale)}
+              rows={categories
+                .map((label, index) => ({
+                  label,
+                  color: colorFor(label, index),
+                  value: formatValue(rows[hover]!.values[index] ?? 0, symbol, active),
+                  raw: rows[hover]!.values[index] ?? 0,
+                }))
+                .filter((row) => row.raw > 0)}
+              footer={[
+                `${formatValue(rows[hover]!.total, symbol, active)} in all`,
+                ...(rows[hover]!.month.waitingOn.length
+                  ? [`Still waiting on the ${listOf(rows[hover]!.month.waitingOn.map((l) => l.toLowerCase()))} bill`]
+                  : []),
               ]}
-              footer={`${formatMoney(stack.periods[hover]!.total, symbol)} billed in that period`}
             />
           )}
         </div>
+
+        {(average !== null || anyWaiting) && (
+          <div className="space-y-1 text-xs text-ink-500">
+            {average !== null && (
+              <p className="flex items-center gap-2">
+                <span className="h-px w-4 shrink-0" style={{ background: INK, opacity: 0.5 }} aria-hidden />
+                Average of the full months:{' '}
+                <span className="font-semibold tabular text-ink-900">{formatValue(average, symbol, active)}</span>
+              </p>
+            )}
+            {anyWaiting && <p>Faded months are still waiting on a bill, so they will go up once it arrives.</p>}
+          </div>
+        )}
       </div>
+
+      {showTable && (
+        <MonthTable rows={rows} categories={categories} symbol={symbol} measure={active} locale={locale} />
+      )}
     </Card>
   );
 }
 
-function Legend({ labels }: { labels: string[] }) {
+function MonthLabel({
+  x,
+  y,
+  monthKey,
+  withYear,
+  locale,
+}: {
+  x: number;
+  y: number;
+  monthKey: string;
+  withYear: boolean;
+  locale: string;
+}) {
+  const date = new Date(`${monthKey}-01T00:00:00Z`);
   return (
-    <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-      {labels.map((label, index) => (
-        <li key={label} className="flex items-center gap-1.5 text-xs text-ink-600">
-          <span
-            className="size-2.5 shrink-0 rounded-[2px]"
-            style={{ background: colorFor(label, index) }}
-            aria-hidden
-          />
-          {label}
-        </li>
-      ))}
-    </ul>
+    <text x={x} y={y} textAnchor="middle" fontSize={11} fill={MUTED}>
+      {date.toLocaleDateString(locale, { month: 'short', timeZone: 'UTC' })}
+      {withYear && (
+        <tspan x={x} dy={13} fontSize={10}>
+          {date.getUTCFullYear()}
+        </tspan>
+      )}
+    </text>
   );
 }
 
-function StackTable({ stack, symbol }: { stack: Stack; symbol: string }) {
+function MonthTable({
+  rows,
+  categories,
+  symbol,
+  measure,
+  locale,
+}: {
+  rows: Array<{ month: MonthStats; values: number[]; total: number }>;
+  categories: string[];
+  symbol: string;
+  measure: Measure;
+  locale: string;
+}) {
   return (
     <div className="overflow-x-auto border-t border-ink-100">
-      <table className="w-full min-w-[32rem] text-sm">
+      <table className="w-full min-w-[30rem] text-sm">
         <thead>
           <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
-            <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Period</th>
-            {stack.labels.map((label) => (
+            <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Month</th>
+            {categories.map((label) => (
               <th key={label} className="px-3 text-right font-medium">
                 {label}
               </th>
             ))}
-            <th className="px-3 text-right font-medium text-ink-600">Total</th>
-            <th className="py-2 pl-3 pr-4 text-right font-medium sm:pr-5">Each, a week</th>
+            <th className="py-2 pl-3 pr-4 text-right font-medium text-ink-600 sm:pr-5">Total</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-ink-100">
-          {stack.periods.map((period) => (
-            <tr key={period.periodId}>
-              <td className="py-2 pl-4 pr-3 font-medium text-ink-800 sm:pl-5">{period.label}</td>
-              {period.values.map((value, index) => (
-                <td key={stack.labels[index]} className="px-3 text-right tabular text-ink-600">
-                  {value > 0 ? formatMoney(value, symbol) : <span className="text-ink-300">—</span>}
+          {[...rows].reverse().map((row) => (
+            <tr key={row.month.key}>
+              <td className="whitespace-nowrap py-2 pl-4 pr-3 font-medium text-ink-800 sm:pl-5">
+                {monthName(row.month.key, locale)}
+                {row.month.waitingOn.length > 0 && (
+                  <span className="ml-1.5 text-xs font-normal text-ink-400">incomplete</span>
+                )}
+              </td>
+              {row.values.map((value, index) => (
+                <td key={categories[index]} className="px-3 text-right tabular text-ink-600">
+                  {value > 0 ? formatValue(value, symbol, measure) : <span className="text-ink-300">—</span>}
                 </td>
               ))}
-              <td className="px-3 text-right font-medium tabular text-ink-900">
-                {formatMoney(period.total, symbol)}
-              </td>
-              <td className="py-2 pl-3 pr-4 text-right tabular text-ink-600 sm:pr-5">
-                {formatMoney(period.perPersonPerWeekCents, symbol)}
+              <td className="py-2 pl-3 pr-4 text-right font-medium tabular text-ink-900 sm:pr-5">
+                {formatValue(row.total, symbol, measure)}
               </td>
             </tr>
           ))}
         </tbody>
       </table>
+    </div>
+  );
+}
+
+function WhereItGoes({
+  summary,
+  symbol,
+  rangeName,
+}: {
+  summary: Summary;
+  symbol: string;
+  rangeName: string;
+}) {
+  const items = summary.categories
+    .map((c, index) => ({ ...c, color: colorFor(c.label, index) }))
+    .filter((c) => c.cents > 0)
+    .sort((a, b) => b.cents - a.cents);
+  const biggest = items[0]?.cents ?? 1;
+
+  return (
+    <Card title="Where the money goes" subtitle={`Everything billed ${rangeName}, by what it was for.`}>
+      <ul className="space-y-4 px-4 py-4 sm:px-5">
+        {items.map((item) => (
+          <li key={item.label}>
+            <div className="flex items-baseline justify-between gap-3">
+              <span className="font-medium text-ink-800">{item.label}</span>
+              <span className="shrink-0 text-right">
+                <span className="font-semibold tabular text-ink-900">{formatMoney(item.cents, symbol)}</span>
+                <span className="ml-2 text-xs tabular text-ink-500">{Math.round(item.share * 100)}%</span>
+              </span>
+            </div>
+            <div className="mt-1.5 h-2.5 w-full" aria-hidden>
+              <div
+                className="h-full rounded-r-[4px]"
+                style={{ width: `${Math.max(1, (item.cents / biggest) * 100)}%`, background: item.color }}
+              />
+            </div>
+            <p className="mt-1 text-xs text-ink-500">
+              {formatMoney(item.perPersonPerWeekCents, symbol)} a person a week
+            </p>
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
+function RoomByRoom({
+  summary,
+  myRoomId,
+  symbol,
+}: {
+  summary: Summary;
+  myRoomId: string | null;
+  symbol: string;
+}) {
+  const rates = summary.rooms.map((r) => r.perPersonPerWeekCents);
+  const alike = Math.max(...rates) - Math.min(...rates) <= Math.max(...rates) * 0.02;
+  const [measure, setMeasure] = useState<'person' | 'room'>(alike ? 'room' : 'person');
+  const valueOf = (room: Summary['rooms'][number]) =>
+    measure === 'person' ? room.perPersonPerWeekCents : room.perWeekCents;
+  const rooms = [...summary.rooms].sort((a, b) => valueOf(b) - valueOf(a));
+  const biggest = Math.max(1, ...rooms.map(valueOf));
+  const hasMine = rooms.some((r) => r.roomId === myRoomId);
+
+  return (
+    <Card
+      title="Room by room"
+      subtitle={
+        measure === 'person'
+          ? 'Per person, a week — the fair comparison, since rooms hold different numbers of people.'
+          : 'What each room pays a week, all its people together.'
+      }
+    >
+      <div className="space-y-4 px-4 py-4 sm:px-5">
+        <Segmented
+          label="How rooms are compared"
+          options={[
+            { value: 'person' as const, label: 'Per person' },
+            { value: 'room' as const, label: 'Whole room' },
+          ]}
+          value={measure}
+          onChange={setMeasure}
+        />
+        <ul className="space-y-3">
+          {rooms.map((room) => {
+            const mine = room.roomId === myRoomId;
+            return (
+              <li key={room.roomId}>
+                <div className="flex items-baseline justify-between gap-3 text-sm">
+                  <span className="min-w-0 truncate">
+                    <span className={mine ? 'font-semibold text-ink-900' : 'font-medium text-ink-800'}>
+                      {mine ? `${room.roomName} (you)` : room.roomName}
+                    </span>
+                    <span className="ml-1.5 text-xs text-ink-400">
+                      {room.persons} {room.persons === 1 ? 'person' : 'people'}
+                    </span>
+                  </span>
+                  <span className="shrink-0 font-semibold tabular text-ink-900">
+                    {formatMoney(valueOf(room), symbol)}
+                  </span>
+                </div>
+                <div className="mt-1 h-2 w-full" aria-hidden>
+                  <div
+                    className="h-full rounded-r-[4px]"
+                    style={{
+                      width: `${Math.max(1, (valueOf(room) / biggest) * 100)}%`,
+                      background: !hasMine || mine ? ACCENT : DE_EMPHASIS,
+                    }}
+                  />
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </Card>
+  );
+}
+
+function Segmented<T extends string | number>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: Array<{ value: T; label: string }>;
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} className="inline-flex flex-wrap rounded-lg bg-ink-100 p-0.5">
+      {options.map((option) => {
+        const on = option.value === value;
+        return (
+          <button
+            key={String(option.value)}
+            type="button"
+            role="radio"
+            aria-checked={on}
+            onClick={() => onChange(option.value)}
+            className={`rounded-md px-3 py-1.5 text-xs font-medium transition ${
+              on ? 'bg-white text-ink-900 shadow-sm' : 'text-ink-600 hover:text-ink-900'
+            }`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -479,12 +690,12 @@ function Tooltip({
   width: number;
   title: string;
   rows: TooltipRow[];
-  footer: string;
+  footer: string[];
 }) {
-  const clamped = Math.min(Math.max(left, 90), Math.max(90, width - 90));
+  const clamped = Math.min(Math.max(left, 96), Math.max(96, width - 96));
   return (
     <div
-      className="pointer-events-none absolute top-0 z-10 w-44 -translate-x-1/2 rounded-xl border border-ink-200 bg-white p-3 text-xs shadow-lg"
+      className="pointer-events-none absolute top-0 z-10 w-48 -translate-x-1/2 rounded-xl border border-ink-200 bg-white p-3 text-xs shadow-lg"
       style={{ left: clamped }}
     >
       <p className="font-medium text-ink-900">{title}</p>
@@ -492,18 +703,18 @@ function Tooltip({
         {rows.map((row) => (
           <li key={row.label} className="flex items-center justify-between gap-3">
             <span className="flex min-w-0 items-center gap-1.5 text-ink-500">
-              <span
-                className="h-0.5 w-3 shrink-0 rounded-full"
-                style={{ background: row.color }}
-                aria-hidden
-              />
+              <span className="h-0.5 w-3 shrink-0 rounded-full" style={{ background: row.color }} aria-hidden />
               <span className="truncate">{row.label}</span>
             </span>
             <span className="shrink-0 font-semibold tabular text-ink-900">{row.value}</span>
           </li>
         ))}
       </ul>
-      <p className="mt-2 border-t border-ink-100 pt-1.5 text-ink-500">{footer}</p>
+      <div className="mt-2 space-y-0.5 border-t border-ink-100 pt-1.5 text-ink-500">
+        {footer.map((line) => (
+          <p key={line}>{line}</p>
+        ))}
+      </div>
     </div>
   );
 }
@@ -538,8 +749,7 @@ function niceTicks(maxValue: number, count: number): number[] {
   if (!Number.isFinite(maxValue) || maxValue <= 0) return [0, 100];
   const rough = maxValue / Math.max(1, count);
   const magnitude = 10 ** Math.floor(Math.log10(rough));
-  const step =
-    [1, 2, 2.5, 5, 10].map((s) => s * magnitude).find((s) => s >= rough) ?? 10 * magnitude;
+  const step = [1, 2, 2.5, 5, 10].map((s) => s * magnitude).find((s) => s >= rough) ?? 10 * magnitude;
   const top = Math.ceil(maxValue / step) * step;
 
   const ticks: number[] = [];
@@ -547,6 +757,29 @@ function niceTicks(maxValue: number, count: number): number[] {
   return ticks;
 }
 
-function formatTick(cents: number, symbol: string): string {
+function formatTick(cents: number, symbol: string, small: boolean): string {
+  if (small && cents < 10_000 && cents % 100 !== 0) return formatMoney(cents, symbol);
   return `${symbol}${Math.round(cents / 100).toLocaleString()}`;
+}
+
+function formatValue(cents: number, symbol: string, measure: Measure): string {
+  const money = formatMoney(Math.round(cents), symbol);
+  return measure === 'person' ? `${money}/wk` : money;
+}
+
+function monthName(key: string, locale: string): string {
+  return new Date(`${key}-01T00:00:00Z`).toLocaleDateString(locale, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
+}
+
+function listOf(items: string[]): string {
+  if (items.length <= 1) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items.at(-1)}`;
+}
+
+function capitalise(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }

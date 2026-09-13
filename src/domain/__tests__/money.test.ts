@@ -32,6 +32,8 @@ describe('toDecimal / formatMoney', () => {
   it('keeps the minus sign outside the currency symbol', () => {
     expect(formatMoney(-1234, '$')).toBe('-$12.34');
     expect(formatMoney(43067, '$')).toBe('$430.67');
+    expect(formatMoney(1_347_342, '$')).toBe('$13,473.42');
+    expect(formatMoney(-100_000_000, '$')).toBe('-$1,000,000.00');
   });
 });
 
