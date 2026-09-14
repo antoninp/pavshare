@@ -66,7 +66,7 @@ export default function App() {
               </h1>
               <p className="truncate text-xs text-ink-500">
                 {auth.user.displayName || auth.user.email}
-                {auth.user.role !== 'room' && ` · ${auth.user.role}`}
+                {` · ${auth.user.role === 'room' ? 'housemate' : auth.user.role}`}
               </p>
             </div>
             <div className="flex shrink-0 items-center gap-2">

@@ -99,7 +99,9 @@ export function useHousehold(): Household {
     [data.periods, rooms, data.payments],
   );
 
-  const access = accessFor(auth.user?.role, adminMode);
+  const liveMe = auth.user ? data.users.find((u) => u.uid === auth.user!.uid) : undefined;
+  const me = liveMe ? { ...auth, user: liveMe } : auth;
+  const access = accessFor(me.user?.role, adminMode);
   const collectorOf = (period: Pick<BillPeriod, 'collectorUid'>) => {
     const person = period.collectorUid ? data.users.find((u) => u.uid === period.collectorUid) : undefined;
     return {
@@ -110,7 +112,7 @@ export function useHousehold(): Household {
 
   return {
     backend,
-    auth,
+    auth: me,
     data: { ...data, rooms },
     periods,
     resultsById,
@@ -119,7 +121,7 @@ export function useHousehold(): Household {
     adminMode,
     enterAdminMode,
     exitAdminMode,
-    myRoomId: auth.user?.roomId ?? null,
+    myRoomId: me.user?.roomId ?? null,
     collects: (period) => collectsBill(access, period, uid),
     canEdit: (period) => canEditPeriod(access, period),
     collectorOf,
