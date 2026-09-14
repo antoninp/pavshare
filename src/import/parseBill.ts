@@ -128,7 +128,7 @@ function parseMercury(text: string): ParsedBill {
     if (rest !== 0) {
       charges.push({
         label: /router|cero|charged\s*=/i.test(text)
-          ? 'Router instalment'
+          ? 'Router'
           : 'Other charges and credits',
         amountCents: rest,
         suggestSharedWithB: true,

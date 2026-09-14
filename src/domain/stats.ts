@@ -60,7 +60,10 @@ export interface Summary {
 export type Measure = 'house' | 'person' | 'room';
 
 export function categoryOf(label: string): string {
-  const base = label.replace(/\s*\([^)]*\)\s*$/, '').trim();
+  const base = label
+    .replace(/\s*\([^)]*\)\s*$/, '')
+    .replace(/\s+instal{1,2}ments?$/i, '')
+    .trim();
   return base || 'Unnamed charge';
 }
 

@@ -53,7 +53,7 @@ describe('Mercury power bill', () => {
     expect(bill.charges.map((c) => c.label)).toEqual([
       'Electricity',
       'Broadband',
-      'Router instalment',
+      'Router',
     ]);
     expect(bill.charges.map((c) => c.amountCents)).toEqual([88_802, 11_100, 1_000]);
   });
@@ -108,7 +108,7 @@ describe('Mercury bill as a screenshot', () => {
     expect(bill.charges.map((c) => c.label)).toEqual([
       'Electricity',
       'Broadband',
-      'Router instalment',
+      'Router',
       'Late payment fee',
     ]);
     expect(bill.charges.map((c) => c.amountCents)).toEqual([78_353, 11_100, 1_000, 800]);
@@ -144,7 +144,7 @@ describe('Mercury bill as a small forwarded screenshot', () => {
     expect(july.charges.map((c) => c.label)).toEqual([
       'Electricity',
       'Broadband',
-      'Router instalment',
+      'Router',
     ]);
     expect(july.charges.map((c) => c.amountCents)).toEqual([81_614, 11_100, 1_000]);
     expect(july.charges[0]!.coversFrom).toBe('2026-06-09');
@@ -169,7 +169,7 @@ describe('Mercury bill as a small forwarded screenshot', () => {
   });
 
   it('adds up the other charges row by row when their total is missing', () => {
-    expect(faint.charges[2]).toMatchObject({ label: 'Router instalment', amountCents: 1_000 });
+    expect(faint.charges[2]).toMatchObject({ label: 'Router', amountCents: 1_000 });
     expect(faint.notes.join(' ')).toContain('rows above it have been added up');
   });
 
@@ -214,7 +214,7 @@ OTHER CHARGES AND CREDITS TOTAL $18.00`;
 
   it('still knows the router instalments when the word itself is mangled', () => {
     const bill = parseBill(roughed('10 Jun 26 eeto devlce (Balance to be charged=55.00) $5.00'));
-    expect(bill.charges.map((c) => c.label)).toContain('Router instalment');
+    expect(bill.charges.map((c) => c.label)).toContain('Router');
   });
 });
 

@@ -112,7 +112,7 @@ export function buildSeedData(): HouseholdData {
           },
           {
             id: 'charge-2026-08-router',
-            label: 'Router instalment',
+            label: 'Router',
             source: 'Power Ltd',
             reference: '5000000001',
             amountCents: 1_000,

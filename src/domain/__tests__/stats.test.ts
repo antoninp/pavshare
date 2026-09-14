@@ -167,6 +167,7 @@ describe('calendar months', () => {
 describe('categories', () => {
   it('treats "Broadband" and "Broadband" as one', () => {
     expect(categoryOf('Broadband')).toBe('Broadband');
+    expect(categoryOf('Router instalment')).toBe('Router');
     const march = period({ charges: [charge('Broadband', 11_000)] });
     const april = period({ id: 'p2', startDate: '2026-04-01', endDate: '2026-04-28', charges: [charge('broadband', 11_000)] });
     const { stats, summary } = whole([march, april]);
