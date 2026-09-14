@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   buildStats,
   categoryOf,
+  forHouse,
   lastMonths,
   monthValues,
   monthsBefore,
@@ -203,6 +204,54 @@ describe('categories', () => {
     const { summary } = whole([period({ charges: [charge('Electricity', 30_000), charge('Water', 10_000)] })]);
     expect(summary.categories[0]!.share).toBeCloseTo(0.75, 9);
     expect(summary.categories[1]!.share).toBeCloseTo(0.25, 9);
+  });
+});
+
+describe('one house at a time', () => {
+  const bills = [
+    period({
+      charges: [
+        charge('Electricity', 21_000),
+        charge('Electricity', 12_000, { id: 'b-power', houseIds: ['B'] }),
+        charge('Water', 16_800, { houseIds: ['A', 'B'] }),
+      ],
+    }),
+  ];
+
+  it("gives a B resident B's electricity, not house A's", () => {
+    const stats = buildStats(bills, rooms, []);
+    const house = forHouse(stats, 'B');
+    const aa = summarise(house, house.months);
+    expect(aa.categories.map((c) => c.perPersonPerWeekCents)).toEqual([1_000, 700]);
+    expect(aa.perPersonPerWeekCents).toBe(1_700);
+    expect(aa.totalCents).toBe(12_000 + 8_400);
+  });
+
+  it("gives house A its own electricity and its share of the water", () => {
+    const stats = buildStats(bills, rooms, []);
+    const house = forHouse(stats, 'A');
+    const ha = summarise(house, house.months);
+    expect(ha.perPersonPerWeekCents).toBe(1_750 + 700);
+    expect(ha.rooms.map((r) => r.roomId).sort()).toEqual(['a', 'b']);
+    expect(ha.perWeekCents).toBe(Math.round((21_000 + 8_400) / 4));
+  });
+
+  it('leaves the whole household as it was when no house is picked', () => {
+    const stats = buildStats(bills, rooms, []);
+    expect(forHouse(stats, null)).toBe(stats);
+  });
+
+  it('flags a month waiting on a bill only for the house that pays it', () => {
+    const power = period({ endDate: '2026-05-31', daysInPeriod: 92, charges: [charge('Electricity', 92_000)] });
+    const waterb = period({
+      id: 'w',
+      endDate: '2026-04-30',
+      daysInPeriod: 61,
+      charges: [charge('Water', 61_000, { houseIds: ['B'] })],
+    });
+    const stats = buildStats([power, waterb], rooms, []);
+    expect(forHouse(stats, 'B').months.map((m) => m.waitingOn)).toEqual([[], [], ['Water']]);
+    expect(forHouse(stats, 'A').months.map((m) => m.waitingOn)).toEqual([[], [], []]);
   });
 });
 

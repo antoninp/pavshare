@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { formatMoney } from '../../domain/money';
 import {
   buildStats,
+  forHouse,
   lastMonths,
   monthValues,
   monthsBefore,
@@ -25,6 +26,8 @@ const AXIS = '#c3c2b7';
 const MUTED = '#898781';
 const INK = '#252b38';
 
+const ALL_HOUSES = 'all';
+
 const RANGES = [
   { months: 3, label: '3 months' },
   { months: 6, label: '6 months' },
@@ -41,10 +44,17 @@ export default function StatsView({ household }: { household: Household }) {
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
 
-  const stats = useMemo(
+  const everyone = useMemo(
     () => buildStats(data.periods, data.rooms, data.payments),
     [data.periods, data.rooms, data.payments],
   );
+
+  const houses = data.houses.filter((h) => everyone.rooms.some((r) => r.houseId === h.id));
+  const myHouse = data.rooms.find((r) => r.id === myRoomId)?.houseId ?? null;
+  const [houseChoice, setHouseChoice] = useState<string>(myHouse ?? ALL_HOUSES);
+  const house = houses.some((h) => h.id === houseChoice) ? houseChoice : null;
+  const houseName = house ? `house ${data.houses.find((h) => h.id === house)?.name ?? house}` : null;
+  const stats = useMemo(() => forHouse(everyone, house), [everyone, house]);
 
   const ranges = RANGES.filter((r) => r.months === 0 || r.months < stats.months.length);
   const [range, setRange] = useState<number>(12);
@@ -67,18 +77,37 @@ export default function StatsView({ household }: { household: Household }) {
 
   const myRoom = myRoomId ? summary.rooms.find((r) => r.roomId === myRoomId) : undefined;
   const rangeName = count === 0 ? 'since the first bill' : `over the last ${count} months`;
+  const houseOptions = [
+    ...houses.map((h) => ({ value: h.id, label: `House ${h.name}` })),
+    { value: ALL_HOUSES, label: houses.length === 2 ? 'Both' : 'All' },
+  ];
 
   return (
     <div className="space-y-4">
-      {ranges.length > 1 && (
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-ink-500">Show</span>
-          <Segmented
-            label="Months shown"
-            options={ranges.map((r) => ({ value: r.months, label: r.label }))}
-            value={count}
-            onChange={setRange}
-          />
+      {(ranges.length > 1 || houses.length > 1) && (
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          {houses.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-ink-500">For</span>
+              <Segmented
+                label="Which house"
+                options={houseOptions}
+                value={house ?? ALL_HOUSES}
+                onChange={setHouseChoice}
+              />
+            </div>
+          )}
+          {ranges.length > 1 && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-xs font-medium text-ink-500">Show</span>
+              <Segmented
+                label="Months shown"
+                options={ranges.map((r) => ({ value: r.months, label: r.label }))}
+                value={count}
+                onChange={setRange}
+              />
+            </div>
+          )}
         </div>
       )}
 
@@ -87,6 +116,7 @@ export default function StatsView({ household }: { household: Household }) {
         before={before}
         count={count}
         rangeName={rangeName}
+        houseName={houseName}
         myRoom={myRoom}
         symbol={symbol}
       />
@@ -95,6 +125,7 @@ export default function StatsView({ household }: { household: Household }) {
         months={months}
         categories={stats.categories}
         myRoomId={myRoom ? myRoomId : null}
+        houseName={houseName}
         symbol={symbol}
         locale={locale}
       />
@@ -113,6 +144,7 @@ function Headline({
   before,
   count,
   rangeName,
+  houseName,
   myRoom,
   symbol,
 }: {
@@ -120,6 +152,7 @@ function Headline({
   before: Summary | null;
   count: number;
   rangeName: string;
+  houseName: string | null;
   myRoom?: Summary['rooms'][number];
   symbol: string;
 }) {
@@ -130,7 +163,9 @@ function Headline({
   return (
     <Card>
       <div className="px-4 py-5 sm:px-5">
-        <p className="text-xs font-medium text-ink-500">One person pays about</p>
+        <p className="text-xs font-medium text-ink-500">
+          {houseName ? `One person in ${houseName} pays about` : 'One person pays about'}
+        </p>
         <p className="mt-1 flex items-baseline gap-2">
           <span className="text-5xl font-semibold tracking-tight text-ink-900">
             {formatMoney(summary.perPersonPerWeekCents, symbol)}
@@ -154,7 +189,7 @@ function Headline({
 
         <p className="mt-2 text-sm text-ink-500">
           {kinds.length > 0 && `${capitalise(listOf(kinds))} added up, `}
-          {rangeName}, for someone who shares in every bill.
+          {rangeName}, {houseName ? `for someone in ${houseName}` : 'for someone who shares in every bill'}.
         </p>
 
         <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-ink-100 pt-4 sm:grid-cols-3">
@@ -165,7 +200,10 @@ function Headline({
               hint={`${formatMoney(myRoom.perPersonPerWeekCents, symbol)} each for ${myRoom.persons} ${myRoom.persons === 1 ? 'person' : 'people'}`}
             />
           )}
-          <Stat label="The whole house, a week" value={formatMoney(summary.perWeekCents, symbol)} />
+          <Stat
+            label={houseName ? `All of ${houseName}, a week` : 'Everyone, a week'}
+            value={formatMoney(summary.perWeekCents, symbol)}
+          />
           <Stat
             label="Billed in these months"
             value={formatMoney(summary.totalCents, symbol)}
@@ -206,12 +244,14 @@ function MonthByMonth({
   months,
   categories,
   myRoomId,
+  houseName,
   symbol,
   locale,
 }: {
   months: MonthStats[];
   categories: string[];
   myRoomId: string | null;
+  houseName: string | null;
   symbol: string;
   locale: string;
 }) {
@@ -252,11 +292,18 @@ function MonthByMonth({
   const lastIndex = rows.length - 1;
 
   const measures = (Object.keys(MEASURE_TEXT) as Measure[]).filter((m) => m !== 'room' || myRoomId);
+  const text = (m: Measure) =>
+    m === 'house'
+      ? {
+          label: houseName ? capitalise(houseName) : 'Everyone',
+          subtitle: `What each month cost ${houseName ?? 'everyone'}, bills spread over the days they cover.`,
+        }
+      : MEASURE_TEXT[m];
 
   return (
     <Card
       title="Month by month"
-      subtitle={MEASURE_TEXT[active].subtitle}
+      subtitle={text(active).subtitle}
       actions={
         <Button onClick={() => setShowTable((v) => !v)}>
           {showTable ? 'Hide numbers' : 'Show numbers'}
@@ -266,7 +313,7 @@ function MonthByMonth({
       <div className="space-y-3 px-4 py-4 sm:px-5">
         <Segmented
           label="What the columns show"
-          options={measures.map((m) => ({ value: m, label: MEASURE_TEXT[m].label }))}
+          options={measures.map((m) => ({ value: m, label: text(m).label }))}
           value={active}
           onChange={setMeasure}
         />
@@ -300,7 +347,7 @@ function MonthByMonth({
 
         <div ref={box} className="relative">
           {width > 0 && (
-            <svg width={width} height={height} role="img" aria-label={`Month by month, ${MEASURE_TEXT[active].label}`}>
+            <svg width={width} height={height} role="img" aria-label={`Month by month, ${text(active).label}`}>
               {ticks.map((tick) => (
                 <g key={tick}>
                   <line

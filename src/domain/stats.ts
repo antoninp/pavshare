@@ -12,6 +12,7 @@ const COVERED_ENOUGH = 0.8;
 export interface RoomPart {
   cents: number;
   personDays: number;
+  coveredDays: number;
 }
 
 export interface CategoryMonth {
@@ -150,9 +151,10 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
       target.coveredDays += 1;
       for (const [roomId, people] of cell.people) {
         target.personDays += people;
-        const room = (target.rooms[roomId] ??= { cents: 0, personDays: 0 });
+        const room = (target.rooms[roomId] ??= { cents: 0, personDays: 0, coveredDays: 0 });
         room.personDays += people;
         room.cents += cell.roomCents.get(roomId) ?? 0;
+        room.coveredDays += 1;
       }
     }
   });
@@ -170,6 +172,37 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
     categories,
     months,
     rooms: rooms.filter((room) => paying.has(room.id)),
+  };
+}
+
+export function forHouse(stats: Stats, houseId: string | null): Stats {
+  if (!houseId) return stats;
+  const inHouse = new Set(stats.rooms.filter((r) => r.houseId === houseId).map((r) => r.id));
+
+  const months: MonthStats[] = stats.months.map((month) => ({
+    ...month,
+    categories: month.categories.map((part) => {
+      const rooms: Record<string, RoomPart> = {};
+      let cents = 0;
+      let personDays = 0;
+      let coveredDays = 0;
+      for (const [roomId, room] of Object.entries(part.rooms)) {
+        if (!inHouse.has(roomId)) continue;
+        rooms[roomId] = room;
+        cents += room.cents;
+        personDays += room.personDays;
+        coveredDays = Math.max(coveredDays, room.coveredDays);
+      }
+      return { cents, personDays, coveredDays, rooms };
+    }),
+    waitingOn: [],
+  }));
+  markWaiting(months, stats.categories);
+
+  return {
+    categories: stats.categories,
+    months,
+    rooms: stats.rooms.filter((room) => inHouse.has(room.id)),
   };
 }
 
