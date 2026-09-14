@@ -9,10 +9,21 @@ import { newId } from '../../storage';
 import type { Household } from '../useHousehold';
 import ImportDialog from './ImportDialog';
 import PeriodEditor from './PeriodEditor';
-import { Badge, Button, Card, Empty, formatDate } from './primitives';
+import { Badge, Button, Card, Empty, formatDate, Segmented } from './primitives';
 
 export default function PeriodsView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, collectorOf } = household;
+  const { data, resultsById, backend, auth, collectorOf } = household;
+  const [house, setHouse] = useState<string>('all');
+  const houses = data.houses.filter((h) =>
+    household.periods.some((p) => p.charges.some((c) => c.houseIds.includes(h.id))),
+  );
+  const periods = useMemo(
+    () =>
+      house === 'all'
+        ? household.periods
+        : household.periods.filter((p) => p.charges.some((c) => c.houseIds.includes(house))),
+    [household.periods, house],
+  );
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const symbol = data.settings.currencySymbol;
@@ -70,6 +81,20 @@ export default function PeriodsView({ household }: { household: Household }) {
         </>
       }
     >
+      {houses.length > 1 && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5 sm:px-5">
+          <span className="text-xs font-medium text-ink-500">For</span>
+          <Segmented
+            label="Which house"
+            options={[
+              { value: 'all', label: 'All' },
+              ...houses.map((h) => ({ value: h.id, label: `House ${h.name}` })),
+            ]}
+            value={house}
+            onChange={setHouse}
+          />
+        </div>
+      )}
       {periods.length === 0 ? (
         <Empty>Nothing yet. Add a bill and its name and dates come from the invoice.</Empty>
       ) : (

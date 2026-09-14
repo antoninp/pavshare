@@ -18,6 +18,8 @@ const BILL_TABS: Array<{ id: Tab; label: string }> = [
   { id: 'collect', label: 'Collect' },
 ];
 
+const HOUSEMATE_BILLS_TAB: { id: Tab; label: string } = { id: 'bills', label: 'Bills' };
+
 const STATS_TAB: { id: Tab; label: string } = { id: 'stats', label: 'Stats' };
 const PEOPLE_TAB: { id: Tab; label: string } = { id: 'people', label: 'People' };
 const SETTINGS_TAB: { id: Tab; label: string } = { id: 'settings', label: 'Settings' };
@@ -47,7 +49,7 @@ export default function App() {
         ...(access.managePeople ? [PEOPLE_TAB] : []),
         ...(access.unlocked ? [SETTINGS_TAB] : []),
       ]
-    : [...ROOM_TABS, STATS_TAB];
+    : [...ROOM_TABS, HOUSEMATE_BILLS_TAB, STATS_TAB];
   const activeTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
 
   return (
@@ -130,7 +132,12 @@ export default function App() {
         )}
 
         {activeTab === 'mine' && <RoomView household={household} />}
-        {activeTab === 'bills' && <PeriodsView household={household} />}
+        {activeTab === 'bills' &&
+          (access.runBills ? (
+            <PeriodsView household={household} />
+          ) : (
+            <RoomView household={household} view="bills" />
+          ))}
         {activeTab === 'collect' && <CollectView household={household} />}
         {activeTab === 'stats' && <StatsView household={household} />}
         {activeTab === 'people' && <PeopleView household={household} />}

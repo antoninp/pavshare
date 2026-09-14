@@ -18,11 +18,19 @@ interface Bill {
   result: PeriodResult;
 }
 
-export default function RoomView({ household }: { household: Household }) {
+export default function RoomView({
+  household,
+  view = 'current',
+}: {
+  household: Household;
+  view?: 'current' | 'bills';
+}) {
   const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf } = household;
   const [paying, setPaying] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
+  const [openId, setOpenId] = useState<string | null>(null);
   const symbol = data.settings.currencySymbol;
+  const locale = data.settings.locale;
 
   const room = data.rooms.find((r) => r.id === myRoomId);
   const visible = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
@@ -117,135 +125,195 @@ export default function RoomView({ household }: { household: Household }) {
       .values(),
   ];
 
-  return (
-    <div className="space-y-4">
-      <Card title={`${room.name} · house ${room.houseId}`}>
-        <div className="px-4 py-4 sm:px-5">
-          <p className="text-xs font-medium text-ink-500">
-            {open.length === 0
-              ? 'Nothing outstanding'
-              : `Owing across ${open.length} ${open.length === 1 ? 'bill' : 'bills'}`}
-          </p>
-          <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-900">
-            {formatMoney(owed, symbol)}
-          </p>
-          {ledger && ledger.balanceCents !== owed && (
-            <p className="mt-1 text-xs text-ink-500">
-              {ledger.balanceCents < 0
-                ? `${formatMoney(-ledger.balanceCents, symbol)} in credit across every month — you have paid a little over.`
-                : `${formatMoney(ledger.balanceCents, symbol)} across every month, counting what you have already paid.`}
-            </p>
-          )}
+  const opened = bills.find((b) => b.period.id === openId);
+  const billCardFor = (bill: Bill) => (
+    <BillCard
+      key={bill.period.id}
+      bill={bill}
+      symbol={symbol}
+      locale={locale}
+      collector={collectorOf(bill.period).name}
+      receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
+      onPay={() => setPaying(bill.period.id)}
+      onView={setPreview}
+    />
+  );
 
-          {payees.length > 1 || payees[0]?.name ? (
-            <ul className="mt-4 space-y-2">
-              {payees.map((payee) => (
-                <li key={payee.key} className="rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
-                  <div className="flex items-baseline justify-between gap-3">
-                    <span className="font-medium text-ink-900">Pay {payee.name ?? 'the house'}</span>
-                    <span className="font-semibold tabular text-ink-900">
-                      {formatMoney(payee.cents, symbol)}
-                    </span>
-                  </div>
-                  {payee.payTo && <p className="mt-0.5 whitespace-pre-line">{payee.payTo}</p>}
-                </li>
-              ))}
-            </ul>
-          ) : (
-            data.settings.payTo && (
-              <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
-                <span className="font-medium text-ink-900">How to pay: </span>
-                {data.settings.payTo}
-              </div>
-            )
-          )}
-        </div>
-      </Card>
-
-      {bills.length === 0 ? (
-        <Card>
-          <Empty>No bills have been published for you yet.</Empty>
+  const allBills = opened ? (
+    <>
+      <Button variant="ghost" onClick={() => setOpenId(null)}>
+        ← All bills
+      </Button>
+      {billCardFor(opened)}
+      {filesFor(opened.period.id).length > 0 && (
+        <Card title="Files" subtitle="The invoice, your own payment screenshots, and proof it was paid on.">
+          <div className="px-4 py-3 sm:px-5">
+            <FileChips files={filesFor(opened.period.id)} onOpen={setPreview} />
+          </div>
         </Card>
-      ) : (
-        shown.map((bill) => (
-          <BillCard
-            key={bill.period.id}
-            bill={bill}
-            symbol={symbol}
-            locale={data.settings.locale}
-            collector={collectorOf(bill.period).name}
-            receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
-            onPay={() => setPaying(bill.period.id)}
-            onView={setPreview}
-          />
-        ))
       )}
-      <Card
-        title="Your history"
-        subtitle="Newest first, with the invoice, your payment screenshot, and proof the bill was paid on."
-      >
-        {!ledger || ledger.entries.length === 0 ? (
-          <Empty>Nothing yet.</Empty>
-        ) : (
-          <ul className="divide-y divide-ink-100">
-            {[...ledger.entries].reverse().map((entry) => {
-              const files = filesFor(entry.periodId);
-              const settlement = data.periods.find((p) => p.id === entry.periodId)?.settlement;
-              return (
-                <li
-                  key={entry.periodId}
-                  className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5"
+    </>
+  ) : (
+    <Card title="Bills" subtitle="Every bill you are part of, newest first. Tap one to see it in full.">
+      {bills.length === 0 ? (
+        <Empty>No bills have been published for you yet.</Empty>
+      ) : (
+        <ul className="divide-y divide-ink-100">
+          {[...bills].reverse().map(({ period, statement, result }) => {
+            const collector = collectorOf(period).name;
+            return (
+              <li key={period.id}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpenId(period.id);
+                    window.scrollTo(0, 0);
+                  }}
+                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
                 >
-                  <div className="min-w-0 flex-1">
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-medium text-ink-800">{entry.label}</span>
-                      {files.length > 0 && (
-                        <div className="flex basis-full flex-wrap items-center gap-1.5 sm:basis-auto">
-                          {files.map((file, _index, all) => {
-                            const kind = chipKind(file);
-                            const sameKind = all.filter((other) => chipKind(other) === kind);
-                            const label =
-                              sameKind.length > 1 ? `${kind} ${sameKind.indexOf(file) + 1}` : kind;
-                            return (
-                              <button
-                                key={file.id}
-                                type="button"
-                                title={file.name}
-                                onClick={() => setPreview(file)}
-                                className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
-                              >
-                                <span aria-hidden>{CHIP_ICONS[kind]}</span>
-                                {label}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      )}
+                      <span className="font-medium text-ink-900">{period.label}</span>
+                      <span className="flex items-center gap-1.5">
+                        {statement.balanceCents <= 0 ? (
+                          <Badge tone="green">paid</Badge>
+                        ) : statement.pendingCents > 0 ? (
+                          <Badge tone="blue">waiting to confirm</Badge>
+                        ) : (
+                          <Badge tone="amber">to pay</Badge>
+                        )}
+                        {period.settlement && <Badge tone="green">landlord paid</Badge>}
+                      </span>
                     </div>
-                    <div className="mt-0.5 text-xs text-ink-500">
-                      owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
-                      {formatMoney(entry.paidCents, symbol)}
-                      {settlement && ` · paid to ${settlement.paidTo}`}
-                    </div>
+                    <p className="mt-0.5 truncate text-xs text-ink-500">
+                      {formatDate(period.startDate, locale)} – {formatDate(period.endDate, locale)}
+                      {collector && ` · owed to ${collector}`}
+                    </p>
                   </div>
                   <div className="shrink-0 text-right">
-                    {entry.balanceCents <= 0 ? (
-                      <Badge tone="green">settled</Badge>
-                    ) : (
-                      <>
-                        <div className="font-medium tabular text-ink-900">
-                          {formatMoney(entry.balanceCents, symbol)}
-                        </div>
-                        <div className="text-[11px] text-ink-400">still to pay</div>
-                      </>
-                    )}
+                    <div className="font-medium tabular text-ink-900">
+                      {formatMoney(statement.totalDueCents, symbol)}
+                    </div>
+                    <div className="text-xs tabular text-ink-500">
+                      of {formatMoney(result.billedCents, symbol)}
+                    </div>
                   </div>
-                </li>
-              );
-            })}
-          </ul>
-        )}
-      </Card>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </Card>
+  );
+
+  return (
+    <div className="space-y-4">
+      {view === 'bills' ? (
+        allBills
+      ) : (
+        <>
+          <Card title={`${room.name} · house ${room.houseId}`}>
+            <div className="px-4 py-4 sm:px-5">
+              <p className="text-xs font-medium text-ink-500">
+                {open.length === 0
+                  ? 'Nothing outstanding'
+                  : `Owing across ${open.length} ${open.length === 1 ? 'bill' : 'bills'}`}
+              </p>
+              <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-900">
+                {formatMoney(owed, symbol)}
+              </p>
+              {ledger && ledger.balanceCents !== owed && (
+                <p className="mt-1 text-xs text-ink-500">
+                  {ledger.balanceCents < 0
+                    ? `${formatMoney(-ledger.balanceCents, symbol)} in credit across every month — you have paid a little over.`
+                    : `${formatMoney(ledger.balanceCents, symbol)} across every month, counting what you have already paid.`}
+                </p>
+              )}
+
+              {payees.length > 1 || payees[0]?.name ? (
+                <ul className="mt-4 space-y-2">
+                  {payees.map((payee) => (
+                    <li key={payee.key} className="rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
+                      <div className="flex items-baseline justify-between gap-3">
+                        <span className="font-medium text-ink-900">Pay {payee.name ?? 'the house'}</span>
+                        <span className="font-semibold tabular text-ink-900">
+                          {formatMoney(payee.cents, symbol)}
+                        </span>
+                      </div>
+                      {payee.payTo && <p className="mt-0.5 whitespace-pre-line">{payee.payTo}</p>}
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                data.settings.payTo && (
+                  <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
+                    <span className="font-medium text-ink-900">How to pay: </span>
+                    {data.settings.payTo}
+                  </div>
+                )
+              )}
+            </div>
+          </Card>
+
+          {bills.length === 0 ? (
+            <Card>
+              <Empty>No bills have been published for you yet.</Empty>
+            </Card>
+          ) : (
+            shown.map(billCardFor)
+          )}
+          <Card
+            title="Your history"
+            subtitle="Newest first, with the invoice, your payment screenshot, and proof the bill was paid on."
+          >
+            {!ledger || ledger.entries.length === 0 ? (
+              <Empty>Nothing yet.</Empty>
+            ) : (
+              <ul className="divide-y divide-ink-100">
+                {[...ledger.entries].reverse().map((entry) => {
+                  const files = filesFor(entry.periodId);
+                  const settlement = data.periods.find((p) => p.id === entry.periodId)?.settlement;
+                  return (
+                    <li
+                      key={entry.periodId}
+                      className="flex items-start justify-between gap-3 px-4 py-3 sm:px-5"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                          <span className="font-medium text-ink-800">{entry.label}</span>
+                          {files.length > 0 && (
+                            <div className="basis-full sm:basis-auto">
+                              <FileChips files={files} onOpen={setPreview} />
+                            </div>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-xs text-ink-500">
+                          owed {formatMoney(entry.dueCents, symbol)} · paid{' '}
+                          {formatMoney(entry.paidCents, symbol)}
+                          {settlement && ` · paid to ${settlement.paidTo}`}
+                        </div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        {entry.balanceCents <= 0 ? (
+                          <Badge tone="green">settled</Badge>
+                        ) : (
+                          <>
+                            <div className="font-medium tabular text-ink-900">
+                              {formatMoney(entry.balanceCents, symbol)}
+                            </div>
+                            <div className="text-[11px] text-ink-400">still to pay</div>
+                          </>
+                        )}
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </Card>
+        </>
+      )}
 
       {preview && backend && (
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
@@ -278,6 +346,30 @@ const CHIP_ICONS: Record<ChipKind, string> = {
   'Your payment': '🧾',
   'Paid to landlord': '🏠',
 };
+
+function FileChips({ files, onOpen }: { files: Attachment[]; onOpen: (file: Attachment) => void }) {
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      {files.map((file, _index, all) => {
+        const kind = chipKind(file);
+        const sameKind = all.filter((other) => chipKind(other) === kind);
+        const label = sameKind.length > 1 ? `${kind} ${sameKind.indexOf(file) + 1}` : kind;
+        return (
+          <button
+            key={file.id}
+            type="button"
+            title={file.name}
+            onClick={() => onOpen(file)}
+            className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
+          >
+            <span aria-hidden>{CHIP_ICONS[kind]}</span>
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 function chipKind(file: Attachment): ChipKind {
   if (file.receipt) return 'Paid to landlord';
