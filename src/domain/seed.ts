@@ -142,7 +142,7 @@ export function buildSeedData(): HouseholdData {
     users: [
       { uid: 'demo-admin', email: 'admin@demo', displayName: 'House admin', role: 'admin' },
       { uid: 'demo-manager', email: 'manager@demo', displayName: 'Ruby', role: 'manager', roomId: 'room-ruby' },
-      { uid: 'demo-collector', email: 'collector@demo', displayName: 'Wren', role: 'collector', roomId: 'room-b' },
+      { uid: 'demo-wren', email: 'wren@demo', displayName: 'Wren', role: 'manager', roomId: 'room-b' },
     ],
     attachments: [],
     settings: DEFAULT_SETTINGS,

@@ -74,8 +74,8 @@ export class DemoBackend implements Backend {
     const seeded = this.data.users.find((u) => u.uid === `demo-${choice}`);
     const user: UserProfile = seeded
       ? seeded
-      : choice === 'collector'
-        ? { uid: 'demo-collector', email: 'collector@demo', displayName: 'Collector', role: 'collector' }
+      : choice === 'wren'
+        ? { uid: 'demo-wren', email: 'wren@demo', displayName: 'Wren', role: 'manager' }
       : choice === 'admin' || choice === 'manager'
         ? {
             uid: `demo-${choice}`,

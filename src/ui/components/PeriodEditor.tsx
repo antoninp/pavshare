@@ -203,14 +203,14 @@ export default function PeriodEditor({
           <label htmlFor="collector" className="text-xs font-medium text-ink-600">
             Collected by
           </label>
-          {access.allBills ? (
+          {access.runBills ? (
             <select
               id="collector"
               className={`${inputClass} w-auto py-1.5`}
               value={period.collectorUid ?? ''}
               onChange={(e) => void save({ collectorUid: e.target.value || undefined })}
             >
-              <option value="">Whoever runs the bills</option>
+              <option value="">Any manager</option>
               {data.users
                 .filter((u) => u.role !== 'room' || u.uid === period.collectorUid)
                 .map((u) => (
@@ -220,7 +220,7 @@ export default function PeriodEditor({
                 ))}
             </select>
           ) : (
-            <span className="text-ink-800">{collectorOf(period).name ?? 'Whoever runs the bills'}</span>
+            <span className="text-ink-800">{collectorOf(period).name ?? 'Any manager'}</span>
           )}
         </div>
         <div className="flex items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">

@@ -1,7 +1,7 @@
 /** The one place the UI talks to the backend. */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { accessFor, canEditPeriod, collectsBill, runsBill, type Access } from '../domain/access';
+import { accessFor, canEditPeriod, collectsBill, type Access } from '../domain/access';
 import { buildLedger, computePeriod, type PeriodResult } from '../domain/calc';
 import { DEFAULT_SETTINGS } from '../domain/seed';
 import type { BillPeriod, HouseholdData } from '../domain/types';
@@ -35,9 +35,8 @@ export interface Household {
   enterAdminMode: () => void;
   exitAdminMode: () => void;
   myRoomId: string | null;
-  runsBill: (period: Pick<BillPeriod, 'collectorUid'>) => boolean;
   collects: (period: Pick<BillPeriod, 'collectorUid'>) => boolean;
-  canEdit: (period: Pick<BillPeriod, 'status' | 'collectorUid'>) => boolean;
+  canEdit: (period: Pick<BillPeriod, 'status'>) => boolean;
   collectorOf: (period: Pick<BillPeriod, 'collectorUid'>) => { name: string | null; payTo: string };
 }
 
@@ -121,9 +120,8 @@ export function useHousehold(): Household {
     enterAdminMode,
     exitAdminMode,
     myRoomId: auth.user?.roomId ?? null,
-    runsBill: (period) => runsBill(access, period, uid),
     collects: (period) => collectsBill(access, period, uid),
-    canEdit: (period) => canEditPeriod(access, period, uid),
+    canEdit: (period) => canEditPeriod(access, period),
     collectorOf,
   };
 }

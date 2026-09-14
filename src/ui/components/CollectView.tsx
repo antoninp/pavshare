@@ -13,15 +13,15 @@ import { Badge, Banner, Button, Card, Empty, formatDate, inputClass } from './pr
 const DEFAULT_PAYEE = 'Example Property';
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, ledgerFor, access, runsBill, collects, collectorOf } = household;
+  const { data, periods, resultsById, backend, auth, ledgerFor, access, collects, collectorOf } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
   const collectable = useMemo(
     () =>
       periods
-        .filter((p) => p.status !== 'draft' && runsBill(p))
+        .filter((p) => p.status !== 'draft')
         .sort((a, b) => Number(collects(b)) - Number(collects(a))),
-    [periods, runsBill, collects],
+    [periods, collects],
   );
   const [periodId, setPeriodId] = useState<string | null>(null);
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
@@ -471,7 +471,7 @@ function PayMeCard({ household }: { household: Household }) {
   return (
     <Card
       title="How housemates pay you"
-      subtitle="Shown on the bills you collect. Leave it empty to use the house's payment details."
+      subtitle="Shown on the bills you collect (Collected by, on each bill). Leave it empty to use the house's payment details."
     >
       <div className="space-y-2 px-4 py-4 sm:px-5">
         <textarea

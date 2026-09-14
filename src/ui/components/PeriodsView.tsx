@@ -12,8 +12,7 @@ import PeriodEditor from './PeriodEditor';
 import { Badge, Button, Card, Empty, formatDate } from './primitives';
 
 export default function PeriodsView({ household }: { household: Household }) {
-  const { data, resultsById, backend, auth, runsBill, collectorOf } = household;
-  const periods = useMemo(() => household.periods.filter(runsBill), [household.periods, runsBill]);
+  const { data, periods, resultsById, backend, auth, collectorOf } = household;
   const [editing, setEditing] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const symbol = data.settings.currencySymbol;
