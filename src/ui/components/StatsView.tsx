@@ -15,7 +15,7 @@ import {
   type Summary,
 } from '../../domain/stats';
 import type { Household } from '../useHousehold';
-import { Button, Card, Empty, Segmented } from './primitives';
+import { Card, Empty, Segmented } from './primitives';
 
 const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
   { match: /electric|power/i, color: '#eda100' },
@@ -312,15 +312,7 @@ function MonthByMonth({
       : MEASURE_TEXT[m];
 
   return (
-    <Card
-      title="Month by month"
-      subtitle={text(active).subtitle}
-      actions={
-        <Button onClick={() => setShowTable((v) => !v)}>
-          {showTable ? 'Hide numbers' : 'Show numbers'}
-        </Button>
-      }
-    >
+    <Card title="Month by month" subtitle={text(active).subtitle}>
       <div className="space-y-3 px-4 py-4 sm:px-5">
         <Segmented
           label="What the columns show"
@@ -493,6 +485,15 @@ function MonthByMonth({
             {anyWaiting && <p>Faded months are still waiting on a bill, so they will go up once it arrives.</p>}
           </div>
         )}
+
+        <button
+          type="button"
+          onClick={() => setShowTable((v) => !v)}
+          className="text-sm font-medium text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+          aria-expanded={showTable}
+        >
+          {showTable ? '− Hide the numbers' : '+ See the numbers month by month'}
+        </button>
       </div>
 
       {showTable && (
@@ -546,7 +547,7 @@ function MonthTable({
       <table className="w-full min-w-[30rem] text-sm">
         <thead>
           <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
-            <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Month</th>
+            <th className="sticky left-0 z-[1] bg-white py-2 pl-4 pr-3 font-medium sm:pl-5">Month</th>
             {categories.map((label) => (
               <th key={label} className="px-3 text-right font-medium">
                 {label}
@@ -558,7 +559,7 @@ function MonthTable({
         <tbody className="divide-y divide-ink-100">
           {[...rows].reverse().map((row) => (
             <tr key={row.month.key}>
-              <td className="whitespace-nowrap py-2 pl-4 pr-3 font-medium text-ink-800 sm:pl-5">
+              <td className="sticky left-0 z-[1] whitespace-nowrap bg-white py-2 pl-4 pr-3 font-medium text-ink-800 sm:pl-5">
                 {monthName(row.month.key, locale)}
                 {row.month.waitingOn.length > 0 && (
                   <span className="ml-1.5 text-xs font-normal text-ink-400">incomplete</span>
