@@ -15,6 +15,9 @@ rules_version = '2';
  *     They cannot touch rooms, logins or roles. The app also keeps a
  *     manager's riskier actions behind "admin mode", but that guards against
  *     slips rather than people, so it does not appear here.
+ *   - Collectors run only the bills they collect: a bill that names them as its
+ *     collector, its payments and its files. They cannot touch anyone else's
+ *     bills, or hand one of their own to someone else.
  *   - A room may read everything (they are splitting these bills together, so
  *     they are entitled to check the workings) but may only write one thing:
  *     a payment claim about their own room, which an admin or manager then
@@ -44,7 +47,17 @@ service cloud.firestore {
       return signedIn() && profileExists() && profile().role == 'manager';
     }
 
-    /** Admins and managers: the people who run the bills. */
+    function isCollector() {
+      return signedIn() && profileExists() && profile().role == 'collector';
+    }
+
+    /** A collector named on this bill. Fails closed if the bill does not exist. */
+    function collects(periodId) {
+      return isCollector()
+        && get(/databases/$(database)/documents/periods/$(periodId)).data.get('collectorUid', null) == request.auth.uid;
+    }
+
+    /** Admins and managers: the people who run every bill. */
     function runsBills() {
       return isAdmin() || isManager();
     }
@@ -71,6 +84,10 @@ service cloud.firestore {
                        );
 
       allow update, delete: if isAdmin();
+
+      allow update: if signedIn()
+                    && request.auth.uid == uid
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payTo', 'displayName']);
     }
 
     match /meta/{document} {
@@ -87,6 +104,12 @@ service cloud.firestore {
     match /periods/{periodId} {
       allow read: if signedIn();
       allow write: if runsBills() || (signedIn() && noAdminYet());
+
+      allow create: if isCollector() && request.resource.data.collectorUid == request.auth.uid;
+      allow update: if isCollector()
+                    && resource.data.get('collectorUid', null) == request.auth.uid
+                    && request.resource.data.get('collectorUid', null) == request.auth.uid;
+      allow delete: if isCollector() && resource.data.get('collectorUid', null) == request.auth.uid;
     }
 
     match /payments/{paymentId} {
@@ -102,6 +125,11 @@ service cloud.firestore {
       );
 
       allow update, delete: if runsBills();
+
+      allow create: if collects(request.resource.data.periodId);
+      allow update: if collects(resource.data.periodId)
+                    && request.resource.data.periodId == resource.data.periodId;
+      allow delete: if collects(resource.data.periodId);
     }
 
     match /attachments/{attachmentId} {
@@ -112,10 +140,15 @@ service cloud.firestore {
                     && request.resource.data.uploadedBy == request.auth.uid
                     && request.resource.data.paymentId is string;
 
+      allow create: if collects(request.resource.data.periodId);
+      allow update: if collects(resource.data.periodId) && collects(request.resource.data.periodId);
+      allow delete: if collects(resource.data.periodId);
+
       match /chunks/{index} {
         allow read: if signedIn();
         allow create: if signedIn();
-        allow update, delete: if runsBills();
+        allow update, delete: if runsBills()
+                              || collects(get(/databases/$(database)/documents/attachments/$(attachmentId)).data.periodId);
       }
     }
 

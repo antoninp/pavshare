@@ -71,6 +71,9 @@ function DemoLogin({ backend, data }: { backend: Backend; data: HouseholdData })
           <Button className="w-full" disabled={busy} onClick={() => void choose('manager')}>
             House manager (bills and payments)
           </Button>
+          <Button className="w-full" disabled={busy} onClick={() => void choose('collector')}>
+            Collector in B (their own bills)
+          </Button>
           {data.rooms.map((room) => (
             <Button
               key={room.id}

@@ -104,7 +104,7 @@ export default function PeopleView({ household }: { household: Household }) {
 
       <Card
         title="Logins"
-        subtitle="Link each account to a room and choose its role. A manager runs the bills and collects payments; an admin can also change rooms, logins and roles."
+        subtitle="Link each account to a room and choose its role. A manager runs every bill and collects payments; a collector runs only the bills they collect, such as B's own electricity; an admin can also change rooms, logins and roles."
       >
         {backend?.kind === 'demo' ? (
           <div className="px-4 py-4 sm:px-5">
@@ -157,6 +157,7 @@ export default function PeopleView({ household }: { household: Household }) {
                   >
                     <option value="room">Housemate</option>
                     <option value="manager">Manager</option>
+                    <option value="collector">Collector (own bills)</option>
                     <option value="admin">Admin</option>
                   </select>
                 </div>

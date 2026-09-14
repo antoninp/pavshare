@@ -1,7 +1,6 @@
 /** Admin: everything about one billing period. */
 
 import { useMemo, useRef, useState } from 'react';
-import { canEditPeriod } from '../../domain/access';
 import { daysBetween, occupancyFor } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
@@ -24,12 +23,12 @@ export default function PeriodEditor({
   period: BillPeriod;
   onClose: () => void;
 }) {
-  const { data, resultsById, backend, access, enterAdminMode } = household;
+  const { data, resultsById, backend, access, enterAdminMode, canEdit, collectorOf } = household;
   const [editingCharge, setEditingCharge] = useState<Charge | null>(null);
   const [importing, setImporting] = useState(false);
   const symbol = data.settings.currencySymbol;
   const result = resultsById.get(period.id);
-  const editable = canEditPeriod(access, period);
+  const editable = canEdit(period);
 
   const save = async (next: Partial<BillPeriod>) => {
     if (!backend) return;
@@ -200,6 +199,30 @@ export default function PeriodEditor({
             <Banner tone="warn">{dateWarning}</Banner>
           </div>
         )}
+        <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-sm sm:px-5">
+          <label htmlFor="collector" className="text-xs font-medium text-ink-600">
+            Collected by
+          </label>
+          {access.allBills ? (
+            <select
+              id="collector"
+              className={`${inputClass} w-auto py-1.5`}
+              value={period.collectorUid ?? ''}
+              onChange={(e) => void save({ collectorUid: e.target.value || undefined })}
+            >
+              <option value="">Whoever runs the bills</option>
+              {data.users
+                .filter((u) => u.role !== 'room' || u.uid === period.collectorUid)
+                .map((u) => (
+                  <option key={u.uid} value={u.uid}>
+                    {u.displayName || u.email}
+                  </option>
+                ))}
+            </select>
+          ) : (
+            <span className="text-ink-800">{collectorOf(period).name ?? 'Whoever runs the bills'}</span>
+          )}
+        </div>
         <div className="flex items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
           <StatusBadge status={period.status} />
           <span>

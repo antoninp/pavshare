@@ -44,10 +44,11 @@ export default function ImportDialog({
   onCancel: () => void;
   onDone: (periodId: string) => void;
 }) {
-  const { data, backend } = household;
+  const { data, backend, auth, myRoomId } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
-  const otherHouses = data.houses.map((h) => h.id).filter((id) => id !== HOUSE_A);
+  const homeHouse = data.rooms.find((r) => r.id === myRoomId)?.houseId ?? HOUSE_A;
+  const otherHouses = data.houses.map((h) => h.id).filter((id) => id !== homeHouse);
 
   const [status, setStatus] = useState<string | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
@@ -132,7 +133,7 @@ export default function ImportDialog({
           unit: d.unit,
           unitRateCents: d.unitRateCents,
           dueDate: bill.dueDate,
-          houseIds: d.shared ? [HOUSE_A, ...otherHouses] : [HOUSE_A],
+          houseIds: d.shared ? [homeHouse, ...otherHouses] : [homeHouse],
           basis: 'perPerson',
           collect: true,
         }));
@@ -147,6 +148,7 @@ export default function ImportDialog({
         status: 'draft',
         charges: [],
         occupancy: {},
+        collectorUid: auth.user?.uid,
         createdAt: now,
         updatedAt: now,
       };
@@ -407,7 +409,9 @@ export default function ImportDialog({
                           : 'border-ink-200 bg-white text-ink-600'
                       }`}
                     >
-                      {draft.shared ? 'Shared with B' : 'House A only'}
+                      {draft.shared
+                        ? `Shared with ${otherHouses.map((h) => data.houses.find((x) => x.id === h)?.name ?? h).join(' & ')}`
+                        : `House ${data.houses.find((x) => x.id === homeHouse)?.name ?? homeHouse} only`}
                     </button>
                     {draft.coversFrom && draft.coversTo && (
                       <span className="text-xs text-ink-500">

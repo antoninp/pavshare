@@ -127,16 +127,16 @@ export class FirebaseBackend implements Backend {
   }
 
   async deletePeriod(periodId: string): Promise<void> {
+    for (const file of this.data.attachments.filter((a) => a.periodId === periodId)) {
+      await this.deleteAttachment(file.id);
+    }
+
     const batch = writeBatch(this.db);
     batch.delete(doc(this.db, 'periods', periodId));
     for (const payment of this.data.payments.filter((p) => p.periodId === periodId)) {
       batch.delete(doc(this.db, 'payments', payment.id));
     }
     await batch.commit();
-
-    for (const file of this.data.attachments.filter((a) => a.periodId === periodId)) {
-      await this.deleteAttachment(file.id);
-    }
   }
 
   async savePayment(payment: Payment): Promise<void> {

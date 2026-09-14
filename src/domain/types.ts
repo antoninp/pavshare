@@ -59,6 +59,7 @@ export interface BillPeriod {
   charges: Charge[];
   occupancy: Record<string, Occupancy>;
   notes?: string;
+  collectorUid?: string;
   settlement?: Settlement;
   createdAt: string;
   updatedAt: string;
@@ -91,7 +92,7 @@ export interface Payment {
   reviewedAt?: string;
 }
 
-export type Role = 'admin' | 'manager' | 'room';
+export type Role = 'admin' | 'manager' | 'collector' | 'room';
 
 export interface UserProfile {
   uid: string;
@@ -99,6 +100,7 @@ export interface UserProfile {
   displayName?: string;
   role: Role;
   roomId?: string;
+  payTo?: string;
 }
 
 export interface Attachment {

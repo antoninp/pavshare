@@ -13,10 +13,16 @@ import { Badge, Banner, Button, Card, Empty, formatDate, inputClass } from './pr
 const DEFAULT_PAYEE = 'Example Property';
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, ledgerFor, access } = household;
+  const { data, periods, resultsById, backend, auth, ledgerFor, access, runsBill, collects, collectorOf } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
-  const collectable = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
+  const collectable = useMemo(
+    () =>
+      periods
+        .filter((p) => p.status !== 'draft' && runsBill(p))
+        .sort((a, b) => Number(collects(b)) - Number(collects(a))),
+    [periods, runsBill, collects],
+  );
   const [periodId, setPeriodId] = useState<string | null>(null);
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
   const [payingOn, setPayingOn] = useState(false);
@@ -26,8 +32,12 @@ export default function CollectView({ household }: { household: Household }) {
   const result = active ? resultsById.get(active.id) : undefined;
 
   const pending = useMemo(
-    () => data.payments.filter((p) => p.status === 'claimed'),
-    [data.payments],
+    () =>
+      data.payments.filter((p) => {
+        const period = periods.find((x) => x.id === p.periodId);
+        return p.status === 'claimed' && !!period && collects(period);
+      }),
+    [data.payments, periods, collects],
   );
 
   const recorded = useMemo(
@@ -202,6 +212,7 @@ export default function CollectView({ household }: { household: Household }) {
               {collectable.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
+                  {!collects(p) && collectorOf(p).name ? ` · ${collectorOf(p).name}` : ''}
                   {p.settlement ? ' · landlord paid' : ''}
                 </option>
               ))}
@@ -332,6 +343,8 @@ export default function CollectView({ household }: { household: Household }) {
         </>
       )}
 
+      {access.runBills && <PayMeCard household={household} />}
+
       {preview && backend && (
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
       )}
@@ -437,6 +450,44 @@ function PaidOnCard({
               Remove
             </Button>
           )}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function PayMeCard({ household }: { household: Household }) {
+  const { data, auth, backend } = household;
+  const me = data.users.find((u) => u.uid === auth.user?.uid) ?? auth.user;
+  const [text, setText] = useState(me?.payTo ?? '');
+  const [saved, setSaved] = useState(false);
+  if (!me || !backend) return null;
+
+  const save = async () => {
+    await backend.saveUser({ ...me, payTo: text.trim() || undefined });
+    setSaved(true);
+  };
+
+  return (
+    <Card
+      title="How housemates pay you"
+      subtitle="Shown on the bills you collect. Leave it empty to use the house's payment details."
+    >
+      <div className="space-y-2 px-4 py-4 sm:px-5">
+        <textarea
+          className={`${inputClass} min-h-20`}
+          value={text}
+          placeholder={data.settings.payTo || 'Bank account, reference to use…'}
+          onChange={(e) => {
+            setText(e.target.value);
+            setSaved(false);
+          }}
+        />
+        <div className="flex items-center gap-3">
+          <Button onClick={() => void save()} disabled={text.trim() === (me.payTo ?? '')}>
+            Save
+          </Button>
+          {saved && <span className="text-xs text-ink-500">Saved.</span>}
         </div>
       </div>
     </Card>

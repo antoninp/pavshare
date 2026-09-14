@@ -19,7 +19,7 @@ interface Bill {
 }
 
 export default function RoomView({ household }: { household: Household }) {
-  const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth } = household;
+  const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf } = household;
   const [paying, setPaying] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const symbol = data.settings.currencySymbol;
@@ -106,6 +106,17 @@ export default function RoomView({ household }: { household: Household }) {
   const owed = open.reduce((a, b) => a + b.statement.balanceCents, 0);
   const payingBill = bills.find((b) => b.period.id === paying);
 
+  const payees = [
+    ...open
+      .reduce((groups, bill) => {
+        const key = bill.period.collectorUid ?? '';
+        const group = groups.get(key) ?? { key, ...collectorOf(bill.period), cents: 0 };
+        group.cents += bill.statement.balanceCents;
+        return groups.set(key, group);
+      }, new Map<string, { key: string; name: string | null; payTo: string; cents: number }>())
+      .values(),
+  ];
+
   return (
     <div className="space-y-4">
       <Card title={`${room.name} · house ${room.houseId}`}>
@@ -126,11 +137,27 @@ export default function RoomView({ household }: { household: Household }) {
             </p>
           )}
 
-          {data.settings.payTo && (
-            <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
-              <span className="font-medium text-ink-900">How to pay: </span>
-              {data.settings.payTo}
-            </div>
+          {payees.length > 1 || payees[0]?.name ? (
+            <ul className="mt-4 space-y-2">
+              {payees.map((payee) => (
+                <li key={payee.key} className="rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <span className="font-medium text-ink-900">Pay {payee.name ?? 'the house'}</span>
+                    <span className="font-semibold tabular text-ink-900">
+                      {formatMoney(payee.cents, symbol)}
+                    </span>
+                  </div>
+                  {payee.payTo && <p className="mt-0.5 whitespace-pre-line">{payee.payTo}</p>}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            data.settings.payTo && (
+              <div className="mt-4 rounded-xl bg-ink-50 px-4 py-3 text-sm text-ink-700">
+                <span className="font-medium text-ink-900">How to pay: </span>
+                {data.settings.payTo}
+              </div>
+            )
           )}
         </div>
       </Card>
@@ -146,6 +173,7 @@ export default function RoomView({ household }: { household: Household }) {
             bill={bill}
             symbol={symbol}
             locale={data.settings.locale}
+            collector={collectorOf(bill.period).name}
             receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
             onPay={() => setPaying(bill.period.id)}
             onView={setPreview}
@@ -228,6 +256,11 @@ export default function RoomView({ household }: { household: Household }) {
           symbol={symbol}
           defaultAmountCents={payingBill.statement.balanceCents}
           periodLabel={payingBill.period.label}
+          title={
+            collectorOf(payingBill.period).name
+              ? `Record a payment to ${collectorOf(payingBill.period).name}`
+              : undefined
+          }
           onCancel={() => setPaying(null)}
           onSubmit={(amount, paidOn, method, note, proof) =>
             recordPayment(payingBill.period.id, amount, paidOn, method, note, proof)
@@ -255,6 +288,7 @@ function BillCard({
   bill,
   symbol,
   locale,
+  collector,
   receipt,
   onPay,
   onView,
@@ -262,6 +296,7 @@ function BillCard({
   bill: Bill;
   symbol: string;
   locale: string;
+  collector: string | null;
   receipt?: Attachment;
   onPay: () => void;
   onView: (file: Attachment) => void;
@@ -297,7 +332,7 @@ function BillCard({
             ? `Paid in full — ${formatMoney(-statement.balanceCents, symbol)} over.`
             : statement.balanceCents === 0
               ? 'Nothing outstanding for this bill.'
-              : `of ${formatMoney(statement.totalDueCents, symbol)} owed`}
+              : `of ${formatMoney(statement.totalDueCents, symbol)} owed${collector ? ` to ${collector}` : ''}`}
           {statement.pendingCents > 0 &&
             ` · ${formatMoney(statement.pendingCents, symbol)} waiting to be confirmed`}
         </p>

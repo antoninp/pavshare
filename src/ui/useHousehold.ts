@@ -1,10 +1,10 @@
 /** The one place the UI talks to the backend. */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { accessFor, type Access } from '../domain/access';
+import { accessFor, canEditPeriod, collectsBill, runsBill, type Access } from '../domain/access';
 import { buildLedger, computePeriod, type PeriodResult } from '../domain/calc';
 import { DEFAULT_SETTINGS } from '../domain/seed';
-import type { HouseholdData } from '../domain/types';
+import type { BillPeriod, HouseholdData } from '../domain/types';
 import type { AuthState, Backend } from '../storage/backend';
 import { initBackend } from '../storage';
 
@@ -35,6 +35,10 @@ export interface Household {
   enterAdminMode: () => void;
   exitAdminMode: () => void;
   myRoomId: string | null;
+  runsBill: (period: Pick<BillPeriod, 'collectorUid'>) => boolean;
+  collects: (period: Pick<BillPeriod, 'collectorUid'>) => boolean;
+  canEdit: (period: Pick<BillPeriod, 'status' | 'collectorUid'>) => boolean;
+  collectorOf: (period: Pick<BillPeriod, 'collectorUid'>) => { name: string | null; payTo: string };
 }
 
 export function useHousehold(): Household {
@@ -96,6 +100,15 @@ export function useHousehold(): Household {
     [data.periods, rooms, data.payments],
   );
 
+  const access = accessFor(auth.user?.role, adminMode);
+  const collectorOf = (period: Pick<BillPeriod, 'collectorUid'>) => {
+    const person = period.collectorUid ? data.users.find((u) => u.uid === period.collectorUid) : undefined;
+    return {
+      name: person ? person.displayName || person.email : null,
+      payTo: person?.payTo || data.settings.payTo,
+    };
+  };
+
   return {
     backend,
     auth,
@@ -103,10 +116,14 @@ export function useHousehold(): Household {
     periods,
     resultsById,
     ledgerFor,
-    access: accessFor(auth.user?.role, adminMode),
+    access,
     adminMode,
     enterAdminMode,
     exitAdminMode,
     myRoomId: auth.user?.roomId ?? null,
+    runsBill: (period) => runsBill(access, period, uid),
+    collects: (period) => collectsBill(access, period, uid),
+    canEdit: (period) => canEditPeriod(access, period, uid),
+    collectorOf,
   };
 }

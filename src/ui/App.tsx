@@ -45,7 +45,7 @@ export default function App() {
         ...BILL_TABS,
         STATS_TAB,
         ...(access.managePeople ? [PEOPLE_TAB] : []),
-        ...(access.unlocked ? [SETTINGS_TAB] : []),
+        ...(access.unlocked && access.allBills ? [SETTINGS_TAB] : []),
       ]
     : [...ROOM_TABS, STATS_TAB];
   const activeTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
