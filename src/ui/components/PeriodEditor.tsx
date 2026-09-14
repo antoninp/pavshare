@@ -11,6 +11,7 @@ import ChargeEditor from './ChargeEditor';
 import FilePreview from './FilePreview';
 import ImportDialog from './ImportDialog';
 import ShareButtons from './ShareButtons';
+import { billMessage, houseParts } from '../../domain/shareMessage';
 import { StatusBadge } from './PeriodsView';
 import SplitTable from './SplitTable';
 import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
@@ -143,9 +144,14 @@ export default function PeriodEditor({
         >
           <div className="px-4 py-3 sm:px-5">
             <ShareButtons
-              message={`${period.label} is in: ${formatMoney(result.collectibleCents, symbol)} for the house${
-                period.dueDate ? `, due ${formatDate(period.dueDate, data.settings.locale)}` : ''
-              }. Your share is in the app: ${window.location.origin}`}
+              message={billMessage({
+                label: period.label,
+                parts: houseParts(result, data.houses),
+                totalCents: result.collectibleCents,
+                due: period.dueDate ? formatDate(period.dueDate, data.settings.locale) : undefined,
+                symbol,
+                url: window.location.origin,
+              })}
             />
           </div>
         </Card>

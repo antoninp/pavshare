@@ -9,6 +9,7 @@ import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
 import ShareButtons from './ShareButtons';
+import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMessage';
 import { Badge, Banner, Button, Card, Empty, formatDate, inputClass } from './primitives';
 
 const DEFAULT_PAYEE = 'Example Property';
@@ -222,6 +223,7 @@ export default function CollectView({ household }: { household: Household }) {
 
           <PaidOnCard
             period={active}
+            parts={result ? houseParts(result, data.houses) : []}
             collectedCents={result?.collectedCents ?? 0}
             collectibleCents={result?.collectibleCents ?? 0}
             receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
@@ -382,6 +384,7 @@ export default function CollectView({ household }: { household: Household }) {
 
 function PaidOnCard({
   period,
+  parts,
   collectedCents,
   collectibleCents,
   receipt,
@@ -394,6 +397,7 @@ function PaidOnCard({
   onView,
 }: {
   period: Household['periods'][number];
+  parts: HousePart[];
   collectedCents: number;
   collectibleCents: number;
   receipt?: Attachment;
@@ -426,7 +430,14 @@ function PaidOnCard({
             </p>
             <div className="mt-3">
               <ShareButtons
-                message={`${period.label} has been paid to ${settlement.paidTo}: ${formatMoney(settlement.amountCents, symbol)}. Details in the app: ${window.location.origin}`}
+                message={paidOnMessage({
+                  label: period.label,
+                  parts,
+                  paidTo: settlement.paidTo,
+                  amountCents: settlement.amountCents,
+                  symbol,
+                  url: window.location.origin,
+                })}
               />
             </div>
             {collectedCents < settlement.amountCents && (
