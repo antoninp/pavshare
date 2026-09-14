@@ -10,6 +10,7 @@ import type { Household } from '../useHousehold';
 import ChargeEditor from './ChargeEditor';
 import FilePreview from './FilePreview';
 import ImportDialog from './ImportDialog';
+import ShareButtons from './ShareButtons';
 import { StatusBadge } from './PeriodsView';
 import SplitTable from './SplitTable';
 import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
@@ -72,7 +73,7 @@ export default function PeriodEditor({
     ) {
       return;
     }
-    await save({ status: 'published' });
+    await save({ status: 'published', publishedAt: period.publishedAt ?? new Date().toISOString() });
   };
 
   const dateWarning = useMemo(() => {
@@ -133,6 +134,21 @@ export default function PeriodEditor({
             </>
           )}
         </Banner>
+      )}
+
+      {period.status !== 'draft' && result && (
+        <Card
+          title="Tell the house"
+          subtitle="It is already in the app. A message in the group chat makes sure nobody misses it."
+        >
+          <div className="px-4 py-3 sm:px-5">
+            <ShareButtons
+              message={`${period.label} is in: ${formatMoney(result.collectibleCents, symbol)} for the house${
+                period.dueDate ? `, due ${formatDate(period.dueDate, data.settings.locale)}` : ''
+              }. Your share is in the app: ${window.location.origin}`}
+            />
+          </div>
+        </Card>
       )}
 
       {result?.warnings.map((warning) => (

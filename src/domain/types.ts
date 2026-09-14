@@ -61,6 +61,7 @@ export interface BillPeriod {
   notes?: string;
   collectorUid?: string;
   settlement?: Settlement;
+  publishedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -101,6 +102,7 @@ export interface UserProfile {
   role: Role;
   roomId?: string;
   payTo?: string;
+  seenAt?: string;
 }
 
 export interface Attachment {

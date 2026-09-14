@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { computePeriod, type PeriodResult } from '../calc';
+import { buildNotifications, unseenCount, type NotificationInput } from '../notifications';
+import type { BillPeriod, Payment, Room, UserProfile } from '../types';
+
+const rooms: Room[] = [
+  { id: 'otis', name: 'Otis', houseId: 'A', persons: 2, active: true },
+  { id: 'ruby-room', name: 'Ruby', houseId: 'A', persons: 2, active: true },
+];
+
+const users: UserProfile[] = [
+  { uid: 'ruby', email: 'ruby@x', displayName: 'Ruby', role: 'manager', roomId: 'ruby-room' },
+  { uid: 'otis-login', email: 'otis@x', displayName: 'Otis', role: 'room', roomId: 'otis' },
+];
+
+function bill(over: Partial<BillPeriod> = {}): BillPeriod {
+  return {
+    id: 'water-aug',
+    label: 'Water August 2026',
+    startDate: '2026-07-17',
+    endDate: '2026-08-17',
+    daysInPeriod: 32,
+    status: 'published',
+    charges: [
+      { id: 'w', label: 'Water', source: 't', amountCents: 40_000, houseIds: ['A'], basis: 'perPerson', collect: true },
+    ],
+    occupancy: {},
+    collectorUid: 'ruby',
+    publishedAt: '2026-08-25T09:00:00Z',
+    createdAt: '2026-08-24T09:00:00Z',
+    updatedAt: '2026-08-25T09:00:00Z',
+    ...over,
+  };
+}
+
+function payment(over: Partial<Payment> = {}): Payment {
+  return {
+    id: 'pay1',
+    periodId: 'water-aug',
+    roomId: 'otis',
+    amountCents: 20_000,
+    paidOn: '2026-08-26',
+    status: 'claimed',
+    recordedBy: 'otis-login',
+    recordedAt: '2026-08-26T10:00:00Z',
+    ...over,
+  };
+}
+
+function input(periods: BillPeriod[], payments: Payment[], who: 'otis' | 'ruby'): NotificationInput {
+  const resultsById = new Map<string, PeriodResult>(
+    periods.map((p) => [p.id, computePeriod(p, rooms, payments)]),
+  );
+  return {
+    periods,
+    payments,
+    users,
+    resultsById,
+    uid: who === 'otis' ? 'otis-login' : 'ruby',
+    roomId: who === 'otis' ? 'otis' : 'ruby-room',
+    collects: (p) => p.collectorUid === (who === 'otis' ? 'otis-login' : 'ruby'),
+    symbol: '$',
+  };
+}
+
+describe('buildNotifications', () => {
+  it('tells a housemate about a new bill, with their share', () => {
+    const [first] = buildNotifications(input([bill()], [], 'otis'));
+    expect(first).toMatchObject({ kind: 'bill', at: '2026-08-25T09:00:00Z' });
+    expect(first!.text).toBe('New bill: Water August 2026. Your share is $200.00.');
+  });
+
+  it('says nothing about a draft', () => {
+    expect(buildNotifications(input([bill({ status: 'draft' })], [], 'otis'))).toEqual([]);
+  });
+
+  it('tells a housemate their payment was confirmed, or not received', () => {
+    const confirmed = payment({ status: 'confirmed', reviewedBy: 'ruby', reviewedAt: '2026-08-27T08:00:00Z' });
+    const texts = buildNotifications(input([bill()], [confirmed], 'otis')).map((n) => n.text);
+    expect(texts[0]).toBe('Ruby confirmed your payment of $200.00 for Water August 2026.');
+
+    const rejected = payment({ status: 'rejected', reviewedBy: 'ruby', reviewedAt: '2026-08-27T08:00:00Z' });
+    expect(buildNotifications(input([bill()], [rejected], 'otis'))[0]!.text).toBe(
+      'Ruby has not received your payment of $200.00 for Water August 2026.',
+    );
+  });
+
+  it('tells a housemate when the bill has gone on to the landlord', () => {
+    const paid = bill({
+      settlement: {
+        paidTo: 'Example Property',
+        amountCents: 40_000,
+        paidOn: '2026-09-01',
+        recordedBy: 'ruby',
+        recordedAt: '2026-09-01T12:00:00Z',
+      },
+    });
+    expect(buildNotifications(input([paid], [], 'otis'))[0]!.text).toBe(
+      'Water August 2026 was paid to Example Property.',
+    );
+  });
+
+  it('tells the collector about a claim waiting for them, and nobody else', () => {
+    const claim = payment();
+    const forRuby = buildNotifications(input([bill()], [claim], 'ruby'));
+    expect(forRuby.map((n) => n.kind)).toContain('claim');
+    expect(forRuby.find((n) => n.kind === 'claim')!.text).toBe(
+      'Otis says they paid $200.00 for Water August 2026.',
+    );
+
+    const wrensBill = bill({ collectorUid: 'wren' });
+    expect(buildNotifications(input([wrensBill], [claim], 'ruby')).map((n) => n.kind)).not.toContain('claim');
+  });
+
+  it('never tells someone about what they did themselves', () => {
+    const ownConfirm = payment({ roomId: 'ruby-room', status: 'confirmed', recordedBy: 'ruby', reviewedBy: 'ruby', reviewedAt: '2026-08-27T08:00:00Z' });
+    const kinds = buildNotifications(input([bill()], [ownConfirm], 'ruby')).map((n) => n.kind);
+    expect(kinds).not.toContain('confirmed');
+  });
+
+  it('puts the newest first', () => {
+    const older = bill({ id: 'old', label: 'Old', publishedAt: '2026-07-01T00:00:00Z' });
+    const ats = buildNotifications(input([older, bill()], [], 'otis')).map((n) => n.at);
+    expect(ats).toEqual([...ats].sort().reverse());
+  });
+});
+
+describe('unseenCount', () => {
+  const list = buildNotifications(input([bill()], [], 'otis'));
+
+  it('counts what came after the person last looked', () => {
+    expect(unseenCount(list, '2026-08-01T00:00:00Z')).toBe(1);
+    expect(unseenCount(list, '2026-09-01T00:00:00Z')).toBe(0);
+  });
+
+  it('counts nothing for someone who has never looked, rather than everything ever', () => {
+    expect(unseenCount(list, undefined)).toBe(0);
+  });
+});

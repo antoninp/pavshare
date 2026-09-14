@@ -7,6 +7,7 @@ import CollectView from './components/CollectView';
 import PeopleView from './components/PeopleView';
 import SettingsView from './components/SettingsView';
 import StatsView from './components/StatsView';
+import NotificationBell from './components/NotificationBell';
 import { Banner, Button } from './components/primitives';
 
 type Tab = 'mine' | 'bills' | 'collect' | 'stats' | 'people' | 'settings';
@@ -75,9 +76,14 @@ export default function App() {
                   variant={adminMode ? 'danger' : 'secondary'}
                   onClick={adminMode ? exitAdminMode : enterAdminMode}
                 >
-                  {adminMode ? 'Exit admin mode' : 'Admin mode'}
+                  <span className="sm:hidden">{adminMode ? 'Exit admin' : 'Admin'}</span>
+                  <span className="hidden sm:inline">{adminMode ? 'Exit admin mode' : 'Admin mode'}</span>
                 </Button>
               )}
+              <NotificationBell
+                household={household}
+                onOpen={(notification) => setTab(notification.kind === 'claim' ? 'collect' : 'bills')}
+              />
               <Button variant="ghost" onClick={() => void backend.signOut()}>
                 Sign out
               </Button>

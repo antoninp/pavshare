@@ -8,6 +8,7 @@ import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
+import ShareButtons from './ShareButtons';
 import { Badge, Banner, Button, Card, Empty, formatDate, inputClass } from './primitives';
 
 const DEFAULT_PAYEE = 'Example Property';
@@ -423,6 +424,11 @@ function PaidOnCard({
               {settlement.method && ` · ${settlement.method}`}
               {settlement.note && ` · ${settlement.note}`}
             </p>
+            <div className="mt-3">
+              <ShareButtons
+                message={`${period.label} has been paid to ${settlement.paidTo}: ${formatMoney(settlement.amountCents, symbol)}. Details in the app: ${window.location.origin}`}
+              />
+            </div>
             {collectedCents < settlement.amountCents && (
               <p className="mt-1 text-xs text-ink-600">
                 {formatMoney(collectedCents, symbol)} of it collected so far —{' '}

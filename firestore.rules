@@ -74,7 +74,7 @@ service cloud.firestore {
 
       allow update: if signedIn()
                     && request.auth.uid == uid
-                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payTo', 'displayName']);
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payTo', 'displayName', 'seenAt']);
     }
 
     match /meta/{document} {

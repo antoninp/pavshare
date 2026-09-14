@@ -1,6 +1,7 @@
 /** A dialog that rises from the bottom of a phone and sits in the middle of a wider screen. */
 
 import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 
 const WIDTHS = {
   md: 'sm:max-w-md',
@@ -52,7 +53,7 @@ export default function Sheet({
     </>
   );
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-900/40 pt-[calc(var(--sat)+0.75rem)] sm:items-center sm:p-4">
       {onSubmit ? (
         <form onSubmit={onSubmit} className={className}>
@@ -61,7 +62,8 @@ export default function Sheet({
       ) : (
         <div className={className}>{body}</div>
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
 
