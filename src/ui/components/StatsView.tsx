@@ -17,9 +17,15 @@ import {
 import type { Household } from '../useHousehold';
 import { Button, Card, Empty, Segmented } from './primitives';
 
-const SERIES_COLORS = ['#2a78d6', '#eb6834', '#1baf7a', '#eda100'];
+const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
+  { match: /electric|power/i, color: '#eda100' },
+  { match: /water/i, color: '#2a78d6' },
+  { match: /broadband|internet|fibre|wi-?fi/i, color: '#1baf7a' },
+  { match: /router|router|modem/i, color: '#4a3aa7' },
+];
+const SPARE_COLORS = ['#eb6834', '#e87ba4', '#008300', '#e34948'];
 const OTHER_COLOR = '#898781';
-const ACCENT = SERIES_COLORS[0]!;
+const ACCENT = '#2a78d6';
 const DE_EMPHASIS = '#cfcec6';
 const GRID = '#e1e0d9';
 const AXIS = '#c3c2b7';
@@ -36,7 +42,12 @@ const RANGES = [
 ] as const;
 
 function colorFor(label: string, index: number): string {
-  return label === OTHER_LABEL ? OTHER_COLOR : (SERIES_COLORS[index] ?? OTHER_COLOR);
+  if (label === OTHER_LABEL) return OTHER_COLOR;
+  return (
+    CATEGORY_COLORS.find((c) => c.match.test(label))?.color ??
+    SPARE_COLORS[index % SPARE_COLORS.length] ??
+    OTHER_COLOR
+  );
 }
 
 export default function StatsView({ household }: { household: Household }) {
