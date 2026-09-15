@@ -1,23 +1,21 @@
-# Publishes the app to GitHub Pages on every push to main.
+# Tests, builds and publishes the app on every push.
 name: Deploy
 
 on:
   push:
-    branches: [main]
+    branches: [utility-bill-splitter]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pages: write
-  id-token: write
-
 concurrency:
-  group: pages
+  group: deploy
   cancel-in-progress: false
 
 jobs:
-  build:
+  deploy:
     runs-on: ubuntu-latest
+    env:
+      PROJECT: pavshare-example
+      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE != '' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -27,26 +25,25 @@ jobs:
           cache: npm
 
       - run: npm ci
+      - run: npm run typecheck
 
       - run: npm test
 
       - run: npm run build
-        env:
-          BASE_PATH: /${{ github.event.repository.name }}/
 
-      - run: cp dist/index.html dist/404.html
+      - name: Say why nothing was deployed
+        if: env.HAS_KEY != 'true'
+        run: echo "::notice::No FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE secret yet, so this run only tested and built. See README, Deploying from GitHub."
 
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - uses: google-github-actions/auth@v2
+        if: env.HAS_KEY == 'true'
         with:
-          path: dist
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE }}
 
-  deploy:
-    needs: build
-    runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
-    steps:
-      - id: deployment
-        uses: actions/deploy-pages@v4
+      - name: Publish Firestore rules
+        if: env.HAS_KEY == 'true'
+        run: npx --yes firebase-tools@15 deploy --only firestore:rules --project "$PROJECT" --non-interactive
+
+      - name: Publish the app
+        if: env.HAS_KEY == 'true'
+        run: npx --yes firebase-tools@15 deploy --only hosting --project "$PROJECT" --non-interactive
