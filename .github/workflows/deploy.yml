@@ -17,9 +17,9 @@ jobs:
       PROJECT: pavshare-example
       HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE != '' }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
