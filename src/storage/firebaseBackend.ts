@@ -16,7 +16,6 @@ import {
   collection,
   deleteDoc,
   doc,
-  getDoc,
   getDocs,
   getFirestore,
   onSnapshot,
@@ -64,6 +63,7 @@ export class FirebaseBackend implements Backend {
   private authListeners = new Set<(s: AuthState) => void>();
   private dataListeners = new Set<(d: HouseholdData) => void>();
   private unsubscribeData: Array<() => void> = [];
+  private unsubscribeProfile: (() => void) | null = null;
 
   constructor() {
     this.app = initializeApp(firebaseConfig);
@@ -94,15 +94,20 @@ export class FirebaseBackend implements Backend {
   async register(email: string, password: string, displayName: string): Promise<void> {
     const credential = await createUserWithEmailAndPassword(this.auth, email.trim(), password);
     if (displayName) await updateProfile(credential.user, { displayName });
-    const claimed = await getDoc(doc(this.db, SETTINGS_DOC));
-    const isFirst = !claimed.exists();
-    const profile: UserProfile = {
+    const base = {
       uid: credential.user.uid,
       email: credential.user.email ?? email.trim(),
       displayName: displayName || undefined,
-      role: isFirst ? 'admin' : 'room',
     };
-    await setDoc(doc(this.db, 'users', profile.uid), stripUndefined(profile));
+    const profileRef = doc(this.db, 'users', base.uid);
+    let isFirst = true;
+    try {
+      await setDoc(profileRef, stripUndefined<UserProfile>({ ...base, role: 'admin' }));
+    } catch (error) {
+      if ((error as { code?: string }).code !== 'permission-denied') throw error;
+      isFirst = false;
+      await setDoc(profileRef, stripUndefined<UserProfile>({ ...base, role: 'room' }));
+    }
     if (isFirst) await this.seedEmptyHousehold();
   }
 
@@ -207,6 +212,8 @@ export class FirebaseBackend implements Backend {
   }
 
   private async handleAuthChange(user: User | null): Promise<void> {
+    this.unsubscribeProfile?.();
+    this.unsubscribeProfile = null;
     this.detachData();
     if (!user) {
       this.hasData = false;
@@ -214,33 +221,34 @@ export class FirebaseBackend implements Backend {
       return;
     }
 
-    let profile: UserProfile | null = null;
-    try {
-      const snap = await getDoc(doc(this.db, 'users', user.uid));
-      if (snap.exists()) profile = snap.data() as UserProfile;
-    } catch {
-    }
+    this.unsubscribeProfile = onSnapshot(
+      doc(this.db, 'users', user.uid),
+      (snap) => this.applyProfile(user, snap.exists() ? (snap.data() as UserProfile) : null),
+      () => this.applyProfile(user, null),
+    );
+  }
 
-    if (!profile) {
-      this.setAuth({
-        status: 'signedIn',
-        pendingApproval: true,
-        user: {
-          uid: user.uid,
-          email: user.email ?? '',
-          displayName: user.displayName ?? undefined,
-          role: 'room',
-        },
-      });
-      return;
-    }
+  private applyProfile(user: User, profile: UserProfile | null): void {
+    const member = !!profile && (profile.role !== 'room' || !!profile.roomId);
 
     this.setAuth({
       status: 'signedIn',
-      user: profile,
-      pendingApproval: profile.role === 'room' && !profile.roomId,
+      pendingApproval: !member,
+      user: profile ?? {
+        uid: user.uid,
+        email: user.email ?? '',
+        displayName: user.displayName ?? undefined,
+        role: 'room',
+      },
     });
-    this.attachData();
+
+    if (member && this.unsubscribeData.length === 0) {
+      this.attachData();
+    } else if (!member && this.unsubscribeData.length > 0) {
+      this.detachData();
+      this.data = { ...buildSeedData(), periods: [], payments: [], users: [], attachments: [] };
+      this.emitData();
+    }
   }
 
   private attachData(): void {
