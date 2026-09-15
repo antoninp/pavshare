@@ -35,7 +35,7 @@ jobs:
         if: env.HAS_KEY != 'true'
         run: echo "::notice::No FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE secret yet, so this run only tested and built. See README, Deploying from GitHub."
 
-      - uses: google-github-actions/auth@v2
+      - uses: google-github-actions/auth@v3
         if: env.HAS_KEY == 'true'
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE }}
