@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { formatMoney } from '../../domain/money';
 import {
+  buildBills,
   buildStats,
   forHouse,
   lastMonths,
@@ -10,12 +11,13 @@ import {
   monthsBefore,
   OTHER_LABEL,
   summarise,
+  type BillSpend,
   type Measure,
   type MonthStats,
   type Summary,
 } from '../../domain/stats';
 import type { Household } from '../useHousehold';
-import { Card, Empty, Segmented } from './primitives';
+import { Card, Empty, formatDate, Segmented } from './primitives';
 
 const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
   { match: /electric|power/i, color: '#eda100' },
@@ -67,11 +69,16 @@ export default function StatsView({ household }: { household: Household }) {
   const houseName = house ? `house ${data.houses.find((h) => h.id === house)?.name ?? house}` : null;
   const stats = useMemo(() => forHouse(everyone, house), [everyone, house]);
 
-  const ranges = RANGES.filter((r) => r.months === 0 || r.months < stats.months.length);
   const [range, setRange] = useState<number>(12);
-  const count = ranges.some((r) => r.months === range) ? range : 0;
+  const count = range;
 
   const months = useMemo(() => lastMonths(stats, count), [stats, count]);
+  const bills = useMemo(() => {
+    const inHouse = house
+      ? new Set(data.rooms.filter((r) => r.houseId === house).map((r) => r.id))
+      : null;
+    return buildBills(data.periods, data.rooms, data.payments, stats.categories, inHouse);
+  }, [data.periods, data.rooms, data.payments, stats.categories, house]);
   const summary = useMemo(() => summarise(stats, months), [stats, months]);
   const before = useMemo(() => {
     const previous = monthsBefore(stats, count);
@@ -87,7 +94,15 @@ export default function StatsView({ household }: { household: Household }) {
   }
 
   const myRoom = myRoomId ? summary.rooms.find((r) => r.roomId === myRoomId) : undefined;
-  const rangeName = count === 0 ? 'since the first bill' : `over the last ${count} months`;
+  const rangeName =
+    count === 0 || count >= stats.months.length
+      ? 'since the first bill'
+      : `over the last ${count} months`;
+  const billsInRange = bills.filter(
+    (bill) =>
+      bill.endDate.slice(0, 7) >= (months[0]?.key ?? '') &&
+      bill.endDate.slice(0, 7) <= (months.at(-1)?.key ?? ''),
+  );
   const houseOptions = [
     ...houses.map((h) => ({ value: h.id, label: `House ${h.name}` })),
     { value: ALL_HOUSES, label: houses.length === 2 ? 'Both' : 'All' },
@@ -95,7 +110,7 @@ export default function StatsView({ household }: { household: Household }) {
 
   return (
     <div className="space-y-4">
-      {(ranges.length > 1 || houses.length > 1) && (
+      {(stats.months.length > 1 || houses.length > 1) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {houses.length > 1 && (
             <div className="flex flex-wrap items-center gap-2">
@@ -108,12 +123,12 @@ export default function StatsView({ household }: { household: Household }) {
               />
             </div>
           )}
-          {ranges.length > 1 && (
+          {stats.months.length > 1 && (
             <div className="flex flex-wrap items-center gap-2">
               <span className="text-xs font-medium text-ink-500">Show</span>
               <Segmented
                 label="Months shown"
-                options={ranges.map((r) => ({ value: r.months, label: r.label }))}
+                options={RANGES.map((r) => ({ value: r.months, label: r.label }))}
                 value={count}
                 onChange={setRange}
               />
@@ -140,6 +155,10 @@ export default function StatsView({ household }: { household: Household }) {
         symbol={symbol}
         locale={locale}
       />
+
+      {billsInRange.length > 0 && (
+        <BillByBill bills={billsInRange} categories={stats.categories} symbol={symbol} locale={locale} />
+      )}
 
       <WhereItGoes summary={summary} symbol={symbol} rangeName={rangeName} />
 
@@ -278,12 +297,13 @@ function MonthByMonth({
     const values = monthValues(month, active, myRoomId).map((value, index) =>
       shown === null || categories[index] === shown ? value : 0,
     );
-    return { month, values, total: values.reduce((a, b) => a + b, 0) };
+    const waiting = shown === null ? month.waitingOn : month.waitingOn.filter((l) => l === shown);
+    return { month, values, waiting, total: values.reduce((a, b) => a + b, 0) };
   });
 
-  const complete = rows.filter((row) => row.month.waitingOn.length === 0 && row.total > 0);
+  const complete = rows.filter((row) => row.waiting.length === 0 && row.total > 0);
   const average = complete.length > 1 ? complete.reduce((a, r) => a + r.total, 0) / complete.length : null;
-  const anyWaiting = rows.some((row) => row.month.waitingOn.length > 0);
+  const anyWaiting = rows.some((row) => row.waiting.length > 0);
 
   const height = 240;
   const padLeft = 48;
@@ -379,7 +399,7 @@ function MonthByMonth({
                 const x = centre - barWidth / 2;
                 let cursor = padTop + plotHeight;
                 const topIndex = row.values.reduce((last, value, index) => (value > 0 ? index : last), -1);
-                const waiting = row.month.waitingOn.length > 0;
+                const waiting = row.waiting.length > 0;
                 const faded = hover !== null && hover !== i;
 
                 return (
@@ -465,8 +485,8 @@ function MonthByMonth({
                 .filter((row) => row.raw > 0)}
               footer={[
                 `${formatValue(rows[hover]!.total, symbol, active)} in all`,
-                ...(rows[hover]!.month.waitingOn.length
-                  ? [`Still waiting on the ${listOf(rows[hover]!.month.waitingOn.map((l) => l.toLowerCase()))} bill`]
+                ...(rows[hover]!.waiting.length
+                  ? [`Still waiting on the ${listOf(rows[hover]!.waiting.map((l) => l.toLowerCase()))} bill`]
                   : []),
               ]}
             />
@@ -536,7 +556,7 @@ function MonthTable({
   measure,
   locale,
 }: {
-  rows: Array<{ month: MonthStats; values: number[]; total: number }>;
+  rows: Array<{ month: MonthStats; values: number[]; waiting: string[]; total: number }>;
   categories: string[];
   symbol: string;
   measure: Measure;
@@ -561,7 +581,7 @@ function MonthTable({
             <tr key={row.month.key}>
               <td className="sticky left-0 z-[1] whitespace-nowrap bg-white py-2 pl-4 pr-3 font-medium text-ink-800 sm:pl-5">
                 {monthName(row.month.key, locale)}
-                {row.month.waitingOn.length > 0 && (
+                {row.waiting.length > 0 && (
                   <span className="ml-1.5 text-xs font-normal text-ink-400">incomplete</span>
                 )}
               </td>
@@ -578,6 +598,77 @@ function MonthTable({
         </tbody>
       </table>
     </div>
+  );
+}
+
+function BillByBill({
+  bills,
+  categories,
+  symbol,
+  locale,
+}: {
+  bills: BillSpend[];
+  categories: string[];
+  symbol: string;
+  locale: string;
+}) {
+  const biggest = Math.max(1, ...bills.map((bill) => bill.total));
+
+  return (
+    <Card
+      title="Bill by bill"
+      subtitle="Each invoice as it arrived, newest first, rather than spread over the months it covers."
+    >
+      <div className="space-y-4 px-4 py-4 sm:px-5">
+        <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {categories.map((label, index) => (
+            <li key={label} className="flex items-center gap-1.5 text-xs text-ink-600">
+              <span
+                className="size-2.5 shrink-0 rounded-[2px]"
+                style={{ background: colorFor(label, index) }}
+                aria-hidden
+              />
+              {label}
+            </li>
+          ))}
+        </ul>
+
+        <ul className="space-y-3">
+          {bills.map((bill) => (
+            <li key={bill.periodId}>
+              <div className="flex items-baseline justify-between gap-3 text-sm">
+                <span className="min-w-0 truncate font-medium text-ink-800">{bill.label}</span>
+                <span className="shrink-0 font-semibold tabular text-ink-900">
+                  {formatMoney(bill.total, symbol)}
+                </span>
+              </div>
+              <div
+                className="mt-1.5 flex h-2.5 gap-0.5 overflow-hidden rounded-r-[4px]"
+                style={{ width: `${Math.max(2, (bill.total / biggest) * 100)}%` }}
+                aria-hidden
+              >
+                {bill.values.map((value, index) =>
+                  value > 0 ? (
+                    <div
+                      key={categories[index]}
+                      style={{ flexGrow: value, background: colorFor(categories[index]!, index) }}
+                    />
+                  ) : null,
+                )}
+              </div>
+              <p className="mt-1 text-xs text-ink-500">
+                {formatDate(bill.startDate, locale)} – {formatDate(bill.endDate, locale)}
+                {bill.values
+                  .map((value, index) =>
+                    value > 0 ? ` · ${categories[index]} ${formatMoney(value, symbol)}` : '',
+                  )
+                  .join('')}
+              </p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </Card>
   );
 }
 

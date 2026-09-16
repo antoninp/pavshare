@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildBills,
   buildStats,
   categoryOf,
   forHouse,
@@ -278,5 +279,44 @@ describe('rooms', () => {
     const { summary } = whole([period(), again]);
     const a = summary.rooms.find((r) => r.roomId === 'a')!;
     expect(a.perPersonPerWeekCents).toBe(3_500);
+  });
+});
+
+describe('bill by bill', () => {
+  const power = period({
+    id: 'power',
+    label: 'Power March 2026',
+    charges: [charge('Electricity', 21_000), charge('Broadband', 11_100, { houseIds: ['A', 'B'] })],
+  });
+  const water = period({
+    id: 'water',
+    label: 'Water March 2026',
+    startDate: '2026-03-10',
+    endDate: '2026-04-09',
+    charges: [charge('Water', 40_000, { houseIds: ['A', 'B'] })],
+  });
+
+  it('gives each bill its own total, by category, without spreading it over months', () => {
+    const stats = buildStats([power, water], rooms, []);
+    const bills = buildBills([power, water], rooms, [], stats.categories);
+    expect(bills.map((b) => b.label)).toEqual(['Water March 2026', 'Power March 2026']);
+    const powerBill = bills.find((b) => b.periodId === 'power')!;
+    expect(powerBill.total).toBe(32_100);
+    expect(powerBill.values[stats.categories.indexOf('Electricity')]).toBe(21_000);
+    expect(powerBill.values[stats.categories.indexOf('Broadband')]).toBe(11_100);
+  });
+
+  it("shows one house's share of each bill", () => {
+    const stats = buildStats([power, water], rooms, []);
+    const inHouse = new Set(rooms.filter((r) => r.houseId === 'B').map((r) => r.id));
+    const bills = buildBills([power, water], rooms, [], stats.categories, inHouse);
+    const powerBill = bills.find((b) => b.periodId === 'power')!;
+    expect(powerBill.values[stats.categories.indexOf('Electricity')]).toBe(0);
+    expect(powerBill.values[stats.categories.indexOf('Broadband')]).toBe(5_550);
+  });
+
+  it('leaves drafts out', () => {
+    const stats = buildStats([power], rooms, []);
+    expect(buildBills([period({ status: 'draft' })], rooms, [], stats.categories)).toEqual([]);
   });
 });

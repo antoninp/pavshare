@@ -361,3 +361,52 @@ function foldTail(labels: string[]): string[] {
   if (labels.length <= MAX_CATEGORIES + 1) return labels;
   return [...labels.slice(0, MAX_CATEGORIES), OTHER_LABEL];
 }
+
+export interface BillSpend {
+  periodId: string;
+  label: string;
+  startDate: string;
+  endDate: string;
+  values: number[];
+  total: number;
+}
+
+export function buildBills(
+  periods: BillPeriod[],
+  rooms: Room[],
+  payments: Payment[],
+  categories: string[],
+  inHouse?: Set<string> | null,
+): BillSpend[] {
+  const slotOf = (label: string) => {
+    const key = categoryOf(label).toLowerCase();
+    const found = categories.findIndex((c) => c.toLowerCase() === key);
+    return found >= 0 ? found : categories.indexOf(OTHER_LABEL);
+  };
+
+  return periods
+    .filter((period) => period.status !== 'draft')
+    .map((period) => {
+      const result = computePeriod(period, rooms, payments);
+      const values = categories.map(() => 0);
+      for (const { charge, shares } of result.charges) {
+        const slot = slotOf(charge.label);
+        if (slot < 0) continue;
+        values[slot] =
+          (values[slot] ?? 0) +
+          (inHouse
+            ? shares.filter((s) => inHouse.has(s.roomId)).reduce((a, s) => a + s.shareCents, 0)
+            : charge.amountCents);
+      }
+      return {
+        periodId: period.id,
+        label: period.label,
+        startDate: period.startDate,
+        endDate: period.endDate,
+        values,
+        total: values.reduce((a, b) => a + b, 0),
+      };
+    })
+    .filter((bill) => bill.total > 0)
+    .sort((a, b) => b.endDate.localeCompare(a.endDate) || b.label.localeCompare(a.label));
+}
