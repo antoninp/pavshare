@@ -369,6 +369,7 @@ export interface BillSpend {
   endDate: string;
   values: number[];
   total: number;
+  sources: string[];
 }
 
 export function buildBills(
@@ -389,7 +390,9 @@ export function buildBills(
     .map((period) => {
       const result = computePeriod(period, rooms, payments);
       const values = categories.map(() => 0);
+      const sources = new Set<string>();
       for (const { charge, shares } of result.charges) {
+        if (charge.source.trim()) sources.add(charge.source.trim());
         const slot = slotOf(charge.label);
         if (slot < 0) continue;
         values[slot] =
@@ -405,6 +408,7 @@ export function buildBills(
         endDate: period.endDate,
         values,
         total: values.reduce((a, b) => a + b, 0),
+        sources: [...sources].sort(),
       };
     })
     .filter((bill) => bill.total > 0)

@@ -17,7 +17,7 @@ import {
   type Summary,
 } from '../../domain/stats';
 import type { Household } from '../useHousehold';
-import { Card, Empty, formatDate, Segmented } from './primitives';
+import { Card, Empty, formatDate, inputClass, Segmented } from './primitives';
 
 const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
   { match: /electric|power/i, color: '#eda100' },
@@ -35,6 +35,7 @@ const MUTED = '#898781';
 const INK = '#252b38';
 
 const ALL_HOUSES = 'all';
+const ALL_SOURCES = 'all';
 
 const RANGES = [
   { months: 3, label: '3 months' },
@@ -612,7 +613,21 @@ function BillByBill({
   symbol: string;
   locale: string;
 }) {
-  const biggest = Math.max(1, ...bills.map((bill) => bill.total));
+  const [source, setSource] = useState<string>(ALL_SOURCES);
+  const [only, setOnly] = useState<string | null>(null);
+  const sources = [...new Set(bills.flatMap((bill) => bill.sources))].sort();
+  const shown = only && categories.includes(only) ? only : null;
+
+  const rows = bills
+    .filter((bill) => source === ALL_SOURCES || bill.sources.includes(source))
+    .map((bill) => {
+      const values = bill.values.map((value, index) =>
+        shown === null || categories[index] === shown ? value : 0,
+      );
+      return { ...bill, values, total: values.reduce((a, b) => a + b, 0) };
+    })
+    .filter((bill) => bill.total > 0);
+  const biggest = Math.max(1, ...rows.map((bill) => bill.total));
 
   return (
     <Card
@@ -620,21 +635,59 @@ function BillByBill({
       subtitle="Each invoice as it arrived, newest first, rather than spread over the months it covers."
     >
       <div className="space-y-4 px-4 py-4 sm:px-5">
-        <ul className="flex flex-wrap gap-x-4 gap-y-1.5">
-          {categories.map((label, index) => (
-            <li key={label} className="flex items-center gap-1.5 text-xs text-ink-600">
-              <span
-                className="size-2.5 shrink-0 rounded-[2px]"
-                style={{ background: colorFor(label, index) }}
-                aria-hidden
-              />
-              {label}
-            </li>
-          ))}
+        {sources.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <label htmlFor="bill-source" className="text-xs font-medium text-ink-500">
+              From
+            </label>
+            <select
+              id="bill-source"
+              className={`${inputClass} w-auto max-w-full py-1.5 text-sm`}
+              value={source}
+              onChange={(e) => setSource(e.target.value)}
+            >
+              <option value={ALL_SOURCES}>Every supplier</option>
+              {sources.map((name) => (
+                <option key={name} value={name}>
+                  {name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        <ul className="flex flex-wrap gap-1.5">
+          {categories.map((label, index) => {
+            const on = shown === null || shown === label;
+            return (
+              <li key={label}>
+                <button
+                  type="button"
+                  aria-pressed={shown === label}
+                  onClick={() => setOnly((current) => (current === label ? null : label))}
+                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+                    shown === label
+                      ? 'border-ink-400 bg-ink-50 font-medium text-ink-900'
+                      : 'border-ink-200 text-ink-600 hover:bg-ink-50'
+                  } ${on ? '' : 'opacity-50'}`}
+                >
+                  <span
+                    className="size-2.5 shrink-0 rounded-[2px]"
+                    style={{ background: colorFor(label, index) }}
+                    aria-hidden
+                  />
+                  {label}
+                </button>
+              </li>
+            );
+          })}
         </ul>
 
+        {rows.length === 0 ? (
+          <p className="py-4 text-center text-sm text-ink-500">No bills match that.</p>
+        ) : (
         <ul className="space-y-3">
-          {bills.map((bill) => (
+          {rows.map((bill) => (
             <li key={bill.periodId}>
               <div className="flex items-baseline justify-between gap-3 text-sm">
                 <span className="min-w-0 truncate font-medium text-ink-800">{bill.label}</span>
@@ -667,6 +720,7 @@ function BillByBill({
             </li>
           ))}
         </ul>
+        )}
       </div>
     </Card>
   );

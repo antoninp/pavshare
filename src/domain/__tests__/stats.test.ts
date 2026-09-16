@@ -320,3 +320,25 @@ describe('bill by bill', () => {
     expect(buildBills([period({ status: 'draft' })], rooms, [], stats.categories)).toEqual([]);
   });
 });
+
+describe('filtering bills', () => {
+  it('names the suppliers on each bill, so they can be filtered by sender', () => {
+    const power = period({
+      id: 'm',
+      label: 'Power March 2026',
+      charges: [
+        charge('Electricity', 21_000, { source: 'Power Ltd' }),
+        charge('Broadband', 11_100, { source: 'Power Ltd', houseIds: ['A', 'B'] }),
+      ],
+    });
+    const water = period({
+      id: 'w',
+      label: 'Water March 2026',
+      charges: [charge('Water', 40_000, { source: 'Example Property Services' })],
+    });
+    const stats = buildStats([power, water], rooms, []);
+    const bills = buildBills([power, water], rooms, [], stats.categories);
+    expect(bills.find((b) => b.periodId === 'm')!.sources).toEqual(['Power Ltd']);
+    expect(bills.find((b) => b.periodId === 'w')!.sources).toEqual(['Example Property Services']);
+  });
+});
