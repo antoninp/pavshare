@@ -25,6 +25,30 @@ const STATS_TAB: { id: Tab; label: string } = { id: 'stats', label: 'Stats' };
 const PEOPLE_TAB: { id: Tab; label: string } = { id: 'people', label: 'People' };
 const SETTINGS_TAB: { id: Tab; label: string } = { id: 'settings', label: 'Settings' };
 
+function AdminModeLock({ on, onToggle }: { on: boolean; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-pressed={on}
+      aria-label={on ? 'Admin mode is on. Switch it off' : 'Turn on admin mode'}
+      title={
+        on
+          ? 'Admin mode is on — published bills, deleting and settings are unlocked'
+          : 'Admin mode is off — published bills are locked'
+      }
+      className={`inline-flex size-9 items-center justify-center rounded-lg transition ${
+        on ? 'bg-red-50 text-red-700 hover:bg-red-100' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900'
+      }`}
+    >
+      <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+        <rect x="4.5" y="10.5" width="15" height="10" rx="2.5" />
+        <path strokeLinecap="round" d={on ? 'M8 10.5V7a4 4 0 0 1 8 0' : 'M8 10.5V7a4 4 0 0 1 8 0v3.5'} />
+      </svg>
+    </button>
+  );
+}
+
 export default function App() {
   const household = useHousehold();
   const { backend, auth, data, access, adminMode, enterAdminMode, exitAdminMode } = household;
@@ -72,13 +96,7 @@ export default function App() {
             </div>
             <div className="flex shrink-0 items-center gap-2">
               {access.hasAdminMode && (
-                <Button
-                  variant={adminMode ? 'danger' : 'secondary'}
-                  onClick={adminMode ? exitAdminMode : enterAdminMode}
-                >
-                  <span className="sm:hidden">{adminMode ? 'Exit admin' : 'Admin'}</span>
-                  <span className="hidden sm:inline">{adminMode ? 'Exit admin mode' : 'Admin mode'}</span>
-                </Button>
+                <AdminModeLock on={adminMode} onToggle={adminMode ? exitAdminMode : enterAdminMode} />
               )}
               <NotificationBell
                 household={household}

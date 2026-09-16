@@ -124,6 +124,15 @@ export function Banner({
   );
 }
 
+export function DownloadIcon({ className = 'size-5' }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v11m0 0 4-4m-4 4-4-4" />
+      <path strokeLinecap="round" d="M5 18.5h14" />
+    </svg>
+  );
+}
+
 export function formatDate(iso: string | undefined, locale = 'en-NZ'): string {
   if (!iso) return '—';
   const date = new Date(`${iso}T00:00:00`);

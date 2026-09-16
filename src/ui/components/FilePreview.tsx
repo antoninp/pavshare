@@ -5,7 +5,7 @@ import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
 import { humanSize } from '../../storage/fileChunks';
 import PdfPages from './PdfPages';
-import { Banner, Button } from './primitives';
+import { Banner, Button, DownloadIcon } from './primitives';
 
 export default function FilePreview({
   backend,
@@ -73,9 +73,11 @@ export default function FilePreview({
               <a
                 href={url}
                 download={file.name}
-                className="inline-flex items-center justify-center rounded-lg border border-ink-200 bg-white px-3 py-2 text-sm font-medium text-ink-800 transition hover:bg-ink-50"
+                aria-label={`Download ${file.name}`}
+                title="Download"
+                className="inline-flex size-9 items-center justify-center rounded-lg text-ink-600 transition hover:bg-ink-100 hover:text-ink-900"
               >
-                Download
+                <DownloadIcon />
               </a>
             )}
             <Button onClick={onClose}>Close</Button>
@@ -102,7 +104,7 @@ export default function FilePreview({
             <PdfPages blob={blob} title={file.name} />
           ) : (
             <p className="max-w-sm text-center text-sm text-ink-600">
-              This kind of file cannot be shown here. Download it to open it.
+              This kind of file cannot be shown here. Use the download button above to open it.
             </p>
           )}
         </div>

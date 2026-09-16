@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { Settings } from '../../domain/types';
 import { DemoBackend } from '../../storage';
 import type { Household } from '../useHousehold';
-import { Banner, Button, Card, Field, inputClass } from './primitives';
+import { Banner, Button, Card, DownloadIcon, Field, inputClass } from './primitives';
 
 export default function SettingsView({ household }: { household: Household }) {
   const { data, backend } = household;
@@ -96,7 +96,10 @@ export default function SettingsView({ household }: { household: Household }) {
 
       <Card title="Your data" subtitle="It is yours — take a copy whenever you like.">
         <div className="space-y-3 px-4 py-4 sm:px-5">
-          <Button onClick={exportJson}>Download everything as JSON</Button>
+          <Button onClick={exportJson}>
+            <DownloadIcon className="size-4" />
+            Everything as JSON
+          </Button>
 
           {backend instanceof DemoBackend && (
             <>

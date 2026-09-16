@@ -68,7 +68,7 @@ export default function PdfPages({ blob, title }: { blob: Blob; title: string })
       {status && <p className="py-6 text-center text-sm text-ink-500">{status}</p>}
       {error && (
         <p className="py-6 text-center text-sm text-ink-600">
-          {error} Use Download to open it instead.
+          {error} Use the download button above to open it instead.
         </p>
       )}
     </div>
