@@ -62,14 +62,13 @@ export default function PeopleView({ household }: { household: Household }) {
         ) : (
           <ul className="divide-y divide-ink-100">
             {data.rooms.map((room) => {
-              const balance = ledgerFor(room.id).balanceCents;
               const logins = data.users.filter((u) => u.roomId === room.id);
               return (
                 <li key={room.id}>
                   <button
                     type="button"
                     onClick={() => setEditing(room)}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
+                    className="block w-full px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
                   >
                     <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
@@ -87,13 +86,6 @@ export default function PeopleView({ household }: { household: Household }) {
                           : logins.map((l) => l.email).join(', ')}
                       </p>
                     </div>
-                    <span
-                      className={`shrink-0 text-sm font-medium tabular ${
-                        balance > 0 ? 'text-ink-900' : 'text-emerald-600'
-                      }`}
-                    >
-                      {formatMoney(balance, symbol)}
-                    </span>
                   </button>
                 </li>
               );

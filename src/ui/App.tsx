@@ -71,7 +71,7 @@ export default function App() {
         ...(household.myRoomId ? ROOM_TABS : []),
         ...BILL_TABS,
         STATS_TAB,
-        ...(access.managePeople ? [PEOPLE_TAB] : []),
+        ...(access.managePeople && (access.manageAdmins || access.unlocked) ? [PEOPLE_TAB] : []),
         ...(access.unlocked ? [SETTINGS_TAB] : []),
       ]
     : [...ROOM_TABS, HOUSEMATE_BILLS_TAB, STATS_TAB];

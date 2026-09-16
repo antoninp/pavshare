@@ -17,7 +17,7 @@ import {
   type Summary,
 } from '../../domain/stats';
 import type { Household } from '../useHousehold';
-import { Card, Empty, formatDate, inputClass, Segmented } from './primitives';
+import { Card, Empty, formatDate, Segmented } from './primitives';
 
 const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
   { match: /electric|power/i, color: '#eda100' },
@@ -35,7 +35,7 @@ const MUTED = '#898781';
 const INK = '#252b38';
 
 const ALL_HOUSES = 'all';
-const ALL_SOURCES = 'all';
+const ALL_KINDS = 'all';
 
 const RANGES = [
   { months: 3, label: '3 months' },
@@ -613,13 +613,13 @@ function BillByBill({
   symbol: string;
   locale: string;
 }) {
-  const [source, setSource] = useState<string>(ALL_SOURCES);
+  const [kind, setKind] = useState<string>(ALL_KINDS);
   const [only, setOnly] = useState<string | null>(null);
-  const sources = [...new Set(bills.flatMap((bill) => bill.sources))].sort();
+  const kinds = categories.filter((label) => bills.some((bill) => bill.kind === label));
   const shown = only && categories.includes(only) ? only : null;
 
   const rows = bills
-    .filter((bill) => source === ALL_SOURCES || bill.sources.includes(source))
+    .filter((bill) => kind === ALL_KINDS || bill.kind === kind)
     .map((bill) => {
       const values = bill.values.map((value, index) =>
         shown === null || categories[index] === shown ? value : 0,
@@ -635,24 +635,18 @@ function BillByBill({
       subtitle="Each invoice as it arrived, newest first, rather than spread over the months it covers."
     >
       <div className="space-y-4 px-4 py-4 sm:px-5">
-        {sources.length > 1 && (
+        {kinds.length > 1 && (
           <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="bill-source" className="text-xs font-medium text-ink-500">
-              From
-            </label>
-            <select
-              id="bill-source"
-              className={`${inputClass} w-auto max-w-full py-1.5 text-sm`}
-              value={source}
-              onChange={(e) => setSource(e.target.value)}
-            >
-              <option value={ALL_SOURCES}>Every supplier</option>
-              {sources.map((name) => (
-                <option key={name} value={name}>
-                  {name}
-                </option>
-              ))}
-            </select>
+            <span className="text-xs font-medium text-ink-500">Bills</span>
+            <Segmented
+              label="Which bills"
+              options={[
+                { value: ALL_KINDS, label: 'All' },
+                ...kinds.map((label) => ({ value: label, label })),
+              ]}
+              value={kind}
+              onChange={setKind}
+            />
           </div>
         )}
 

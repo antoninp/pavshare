@@ -322,7 +322,7 @@ describe('bill by bill', () => {
 });
 
 describe('filtering bills', () => {
-  it('names the suppliers on each bill, so they can be filtered by sender', () => {
+  it('calls a bill by what it is mostly for, however many charges it carries', () => {
     const power = period({
       id: 'm',
       label: 'Power March 2026',
@@ -338,7 +338,11 @@ describe('filtering bills', () => {
     });
     const stats = buildStats([power, water], rooms, []);
     const bills = buildBills([power, water], rooms, [], stats.categories);
-    expect(bills.find((b) => b.periodId === 'm')!.sources).toEqual(['Power Ltd']);
-    expect(bills.find((b) => b.periodId === 'w')!.sources).toEqual(['Example Property Services']);
+    expect(bills.find((b) => b.periodId === 'm')!.kind).toBe('Electricity');
+    expect(bills.find((b) => b.periodId === 'w')!.kind).toBe('Water');
+
+    const onlyB = new Set(rooms.filter((r) => r.houseId === 'B').map((r) => r.id));
+    const scoped = buildBills([power, water], rooms, [], stats.categories, onlyB);
+    expect(scoped.find((b) => b.periodId === 'm')!.kind).toBe('Electricity');
   });
 });
