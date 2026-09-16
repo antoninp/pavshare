@@ -8,6 +8,7 @@ describe('accessFor', () => {
         runBills: true,
         unlocked: true,
         managePeople: true,
+        manageAdmins: true,
       });
     }
   });
@@ -16,13 +17,14 @@ describe('accessFor', () => {
     expect(accessFor('manager', false)).toEqual({
       runBills: true,
       unlocked: false,
-      managePeople: false,
+      managePeople: true,
+      manageAdmins: false,
       hasAdminMode: true,
     });
   });
 
-  it('unlocks a manager in admin mode, but never hands over rooms and roles', () => {
-    expect(accessFor('manager', true)).toMatchObject({ unlocked: true, managePeople: false });
+  it('lets a manager put people in rooms, but never hands over the admin role', () => {
+    expect(accessFor('manager', true)).toMatchObject({ managePeople: true, manageAdmins: false });
   });
 
   it('gives a room, or a login with no profile yet, nothing to run', () => {
@@ -31,6 +33,7 @@ describe('accessFor', () => {
         runBills: false,
         unlocked: false,
         managePeople: false,
+        manageAdmins: false,
         hasAdminMode: false,
       });
     }

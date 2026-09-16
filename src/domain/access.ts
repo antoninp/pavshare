@@ -6,17 +6,18 @@ export interface Access {
   runBills: boolean;
   unlocked: boolean;
   managePeople: boolean;
+  manageAdmins: boolean;
   hasAdminMode: boolean;
 }
 
 export function accessFor(role: Role | undefined, adminMode: boolean): Access {
   switch (role) {
     case 'admin':
-      return { runBills: true, unlocked: true, managePeople: true, hasAdminMode: false };
+      return { runBills: true, unlocked: true, managePeople: true, manageAdmins: true, hasAdminMode: false };
     case 'manager':
-      return { runBills: true, unlocked: adminMode, managePeople: false, hasAdminMode: true };
+      return { runBills: true, unlocked: adminMode, managePeople: true, manageAdmins: false, hasAdminMode: true };
     default:
-      return { runBills: false, unlocked: false, managePeople: false, hasAdminMode: false };
+      return { runBills: false, unlocked: false, managePeople: false, manageAdmins: false, hasAdminMode: false };
   }
 }
 

@@ -1,4 +1,4 @@
-/** Admin: the rooms, and which login speaks for each of them. */
+/** The rooms, and which login speaks for each of them. */
 
 import { useState } from 'react';
 import { formatMoney } from '../../domain/money';
@@ -9,7 +9,7 @@ import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } fro
 import Sheet, { focusOnOpen } from './Sheet';
 
 export default function PeopleView({ household }: { household: Household }) {
-  const { data, backend, ledgerFor, auth } = household;
+  const { data, backend, ledgerFor, auth, access } = household;
   const symbol = data.settings.currencySymbol;
   const [editing, setEditing] = useState<Room | null>(null);
 
@@ -104,7 +104,7 @@ export default function PeopleView({ household }: { household: Household }) {
 
       <Card
         title="Logins"
-        subtitle="Link each account to a room and choose its role. A manager runs the bills and collects payments — there can be more than one, each collecting the bills that name them; an admin can also change rooms, logins and roles."
+        subtitle="Link each account to a room and choose its role. A manager runs the bills and collects payments — there can be more than one, each collecting the bills that name them — and can put people in rooms. Only an admin hands out the admin role or deletes anyone."
       >
         {backend?.kind === 'demo' ? (
           <div className="px-4 py-4 sm:px-5">
@@ -147,17 +147,23 @@ export default function PeopleView({ household }: { household: Household }) {
                   <select
                     className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-sm"
                     value={user.role}
-                    disabled={user.uid === auth.user?.uid}
+                    disabled={
+                      user.uid === auth.user?.uid || (user.role === 'admin' && !access.manageAdmins)
+                    }
                     title={
                       user.uid === auth.user?.uid
-                        ? 'You cannot remove your own admin rights — that would lock everyone out.'
-                        : undefined
+                        ? 'You cannot change your own role — that could lock everyone out.'
+                        : user.role === 'admin' && !access.manageAdmins
+                          ? 'Only an admin can change an admin.'
+                          : undefined
                     }
                     onChange={(e) => void assign(user, { role: e.target.value as UserProfile['role'] })}
                   >
                     <option value="room">Housemate</option>
                     <option value="manager">Manager</option>
-                    <option value="admin">Admin</option>
+                    {(access.manageAdmins || user.role === 'admin') && (
+                      <option value="admin">Admin</option>
+                    )}
                   </select>
                 </div>
               </li>
@@ -179,7 +185,9 @@ export default function PeopleView({ household }: { household: Household }) {
           houses={data.houses}
           onSave={saveRoom}
           onDelete={
-            data.rooms.some((r) => r.id === editing.id) ? () => void removeRoom(editing) : undefined
+            access.manageAdmins && data.rooms.some((r) => r.id === editing.id)
+              ? () => void removeRoom(editing)
+              : undefined
           }
           onCancel={() => setEditing(null)}
         />

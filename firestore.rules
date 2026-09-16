@@ -15,9 +15,10 @@ rules_version = '2';
  *     until they are let in.
  *   - Admins may write everything.
  *   - Managers run the bills: periods, payments and the household settings.
- *     They cannot touch rooms, logins or roles. The app also keeps a
- *     manager's riskier actions behind "admin mode", but that guards against
- *     slips rather than people, so it does not appear here.
+ *     They also set up rooms and put logins in them, and can make someone a
+ *     manager — but never an admin, and they cannot delete a room or a login.
+ *     The app also keeps a manager's riskier actions behind "admin mode", but
+ *     that guards against slips rather than people, so it does not appear here.
  *   - A room may read everything (they are splitting these bills together, so
  *     they are entitled to check the workings) but may only write one thing:
  *     a payment claim about their own room, which an admin or manager then
@@ -81,6 +82,11 @@ service cloud.firestore {
 
       allow update, delete: if isAdmin();
 
+      allow update: if isManager()
+                    && resource.data.role != 'admin'
+                    && request.resource.data.role in ['room', 'manager']
+                    && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['role', 'roomId']);
+
       allow update: if signedIn()
                     && request.auth.uid == uid
                     && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['payTo', 'displayName', 'seenAt']);
@@ -95,6 +101,8 @@ service cloud.firestore {
     match /rooms/{roomId} {
       allow read: if isMember();
       allow write: if isAdmin() || (signedIn() && noAdminYet());
+
+      allow create, update: if isManager();
     }
 
     match /periods/{periodId} {
