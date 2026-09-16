@@ -112,6 +112,7 @@ export default function RoomView({
 
   const shown = open.length > 0 ? open : bills.slice(-1);
   const owed = open.reduce((a, b) => a + b.statement.balanceCents, 0);
+  const sent = open.reduce((a, b) => a + Math.min(b.statement.pendingCents, b.statement.balanceCents), 0);
   const payingBill = bills.find((b) => b.period.id === paying);
 
   const payees = [
@@ -223,6 +224,13 @@ export default function RoomView({
               <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-900">
                 {formatMoney(owed, symbol)}
               </p>
+              {sent > 0 && (
+                <p className="mt-1 text-xs font-medium text-sky-700">
+                  {sent >= owed
+                    ? 'All of it sent, waiting to be confirmed.'
+                    : `${formatMoney(sent, symbol)} of it sent, waiting to be confirmed.`}
+                </p>
+              )}
               {ledger && ledger.balanceCents !== owed && (
                 <p className="mt-1 text-xs text-ink-500">
                   {ledger.balanceCents < 0
@@ -322,8 +330,18 @@ export default function RoomView({
       {payingBill && (
         <PaymentDialog
           symbol={symbol}
-          defaultAmountCents={payingBill.statement.balanceCents}
+          defaultAmountCents={Math.max(
+            0,
+            payingBill.statement.balanceCents - payingBill.statement.pendingCents,
+          )}
           periodLabel={payingBill.period.label}
+          notice={
+            payingBill.statement.pendingCents > 0
+              ? `You've already recorded ${formatMoney(payingBill.statement.pendingCents, symbol)} for this bill, waiting for ${
+                  collectorOf(payingBill.period).name ?? 'the manager'
+                } to confirm. Only add this if you've sent more.`
+              : undefined
+          }
           title={
             collectorOf(payingBill.period).name
               ? `Record a payment to ${collectorOf(payingBill.period).name}`
@@ -401,6 +419,7 @@ function BillCard({
   onView: (file: Attachment) => void;
 }) {
   const { period, statement, result } = bill;
+  const covered = statement.pendingCents > 0 && statement.pendingCents >= statement.balanceCents;
   const settlement = period.settlement;
   const [showSplit, setShowSplit] = useState(false);
 
@@ -413,12 +432,14 @@ function BillCard({
           : `${formatDate(period.startDate, locale)} – ${formatDate(period.endDate, locale)}`
       }
       actions={
-        statement.balanceCents > 0 ? (
-          <Button variant="primary" onClick={onPay}>
-            I've paid this
-          </Button>
-        ) : (
+        statement.balanceCents <= 0 ? (
           <Badge tone="green">paid</Badge>
+        ) : covered ? (
+          <Badge tone="blue">payment sent</Badge>
+        ) : (
+          <Button variant="primary" onClick={onPay}>
+            {statement.pendingCents > 0 ? 'Pay the rest' : "I've paid this"}
+          </Button>
         )
       }
     >
@@ -440,7 +461,19 @@ function BillCard({
           <div className="mt-4">
             <Banner tone="info">
               You have recorded a payment of {formatMoney(statement.pendingCents, symbol)}. It
-              counts once the admin confirms it arrived.
+              counts once {collector ?? 'the manager'} confirms it arrived.
+              {covered && (
+                <>
+                  {' '}
+                  <button
+                    type="button"
+                    onClick={onPay}
+                    className="font-medium underline underline-offset-2"
+                  >
+                    Record another payment
+                  </button>
+                </>
+              )}
             </Banner>
           </div>
         )}

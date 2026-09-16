@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
-import { Button, Field, inputClass } from './primitives';
+import { Banner, Button, Field, inputClass } from './primitives';
 import Sheet, { focusOnOpen } from './Sheet';
 
 export default function PaymentDialog({
@@ -10,6 +10,7 @@ export default function PaymentDialog({
   defaultAmountCents,
   periodLabel,
   title = "Record a payment",
+  notice,
   paidTo,
   onCancel,
   onSubmit,
@@ -18,6 +19,7 @@ export default function PaymentDialog({
   defaultAmountCents: number;
   periodLabel: string;
   title?: string;
+  notice?: React.ReactNode;
   paidTo?: string;
   onCancel: () => void;
   onSubmit: (
@@ -72,6 +74,7 @@ export default function PaymentDialog({
       }
     >
       <div className="space-y-3">
+        {notice && <Banner tone="warn">{notice}</Banner>}
         {asksPayee && (
           <Field label="Paid to">
             <input
