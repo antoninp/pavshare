@@ -213,7 +213,7 @@ export default function RoomView({
         allBills
       ) : (
         <>
-          <Card title={`${room.name} · house ${room.houseId}`}>
+          <Card title={roomTitle(room.name, room.houseId)}>
             <div className="px-4 py-4 sm:px-5">
               <p className="text-xs font-medium text-ink-500">
                 {open.length === 0
@@ -337,6 +337,13 @@ export default function RoomView({
       )}
     </div>
   );
+}
+
+function roomTitle(name: string, houseId: string): string {
+  const title = /\b(house|room|flat|unit)\b/i.test(name) ? name : `${name}'s room`;
+  return title.toLowerCase().includes(`house ${houseId}`.toLowerCase())
+    ? title
+    : `${title} · house ${houseId}`;
 }
 
 type ChipKind = 'Invoice' | 'Your payment' | 'Paid to landlord';
