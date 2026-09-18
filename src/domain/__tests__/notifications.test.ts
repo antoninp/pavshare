@@ -81,8 +81,27 @@ describe('buildNotifications', () => {
 
     const rejected = payment({ status: 'rejected', reviewedBy: 'ruby', reviewedAt: '2026-08-27T08:00:00Z' });
     expect(buildNotifications(input([bill()], [rejected], 'otis'))[0]!.text).toBe(
-      'Ruby has not received your payment of $200.00 for Water August 2026.',
+      'Ruby has not received your payment of $200.00 for Water August 2026 yet.',
     );
+  });
+
+  it('passes on what the collector said about a payment they have not received', () => {
+    const rejected = payment({
+      status: 'rejected',
+      reviewedBy: 'ruby',
+      reviewedAt: '2026-08-27T08:00:00Z',
+      reviewNote: "Can't see it — what reference did you use?",
+    });
+    expect(buildNotifications(input([bill()], [rejected], 'otis'))[0]!.text).toBe(
+      'Ruby has not received your payment of $200.00 for Water August 2026 yet. ' +
+        'They said: “Can\'t see it — what reference did you use?”',
+    );
+  });
+
+  it('drops the claim notification once a payment is put back to waiting', () => {
+    const back = payment({ status: 'claimed', recordedBy: 'otis' });
+    const texts = buildNotifications(input([bill()], [back], 'otis')).map((n) => n.text);
+    expect(texts.some((t) => t.includes('has not received'))).toBe(false);
   });
 
   it('tells a housemate when the bill has gone on to the landlord', () => {

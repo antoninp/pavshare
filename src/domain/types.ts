@@ -91,6 +91,7 @@ export interface Payment {
   recordedAt: string;
   reviewedBy?: string;
   reviewedAt?: string;
+  reviewNote?: string;
 }
 
 export type Role = 'admin' | 'manager' | 'room';

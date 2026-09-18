@@ -61,6 +61,11 @@ export default function RoomView({
     [data.payments, myRoomId],
   );
 
+  const notReceivedFor = (periodId: string) =>
+    data.payments.filter(
+      (p) => p.periodId === periodId && p.roomId === myRoomId && p.status === 'rejected',
+    );
+
   const filesFor = (periodId: string) =>
     data.attachments
       .filter((a) => a.periodId === periodId && (!a.paymentId || myPaymentIds.has(a.paymentId)))
@@ -134,6 +139,7 @@ export default function RoomView({
       symbol={symbol}
       locale={locale}
       collector={collectorOf(bill.period).name}
+      notReceived={notReceivedFor(bill.period.id)}
       receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
       onPay={() => setPaying(bill.period.id)}
       onView={setPreview}
@@ -406,6 +412,7 @@ function BillCard({
   symbol,
   locale,
   collector,
+  notReceived = [],
   receipt,
   onPay,
   onView,
@@ -414,6 +421,7 @@ function BillCard({
   symbol: string;
   locale: string;
   collector: string | null;
+  notReceived?: Payment[];
   receipt?: Attachment;
   onPay: () => void;
   onView: (file: Attachment) => void;
@@ -456,6 +464,18 @@ function BillCard({
           {statement.pendingCents > 0 &&
             ` · ${formatMoney(statement.pendingCents, symbol)} waiting to be confirmed`}
         </p>
+
+        {notReceived.map((payment) => (
+          <div key={payment.id} className="mt-4">
+            <Banner tone="warn">
+              {collector ?? 'The manager'} has not received the{' '}
+              {formatMoney(payment.amountCents, symbol)} you recorded on{' '}
+              {formatDate(payment.paidOn, locale)} yet. Check it went to the right account, and
+              have a word if it did.
+              {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
+            </Banner>
+          </div>
+        ))}
 
         {statement.pendingCents > 0 && (
           <div className="mt-4">

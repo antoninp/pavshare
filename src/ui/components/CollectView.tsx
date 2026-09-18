@@ -9,8 +9,9 @@ import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
 import ShareButtons from './ShareButtons';
+import Sheet, { focusOnOpen } from './Sheet';
 import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMessage';
-import { Badge, Banner, Button, Card, Empty, formatDate, inputClass } from './primitives';
+import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
 
 const DEFAULT_PAYEE = 'Example Property';
 
@@ -29,6 +30,7 @@ export default function CollectView({ household }: { household: Household }) {
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
   const [payingOn, setPayingOn] = useState(false);
   const [preview, setPreview] = useState<Attachment | null>(null);
+  const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
@@ -58,14 +60,22 @@ export default function CollectView({ household }: { household: Household }) {
     [periods],
   );
 
-  const review = async (payment: Payment, status: Payment['status']) => {
+  const review = async (payment: Payment, status: Payment['status'], reviewNote?: string) => {
     if (!backend) return;
     await backend.savePayment({
       ...payment,
       status,
       reviewedBy: auth.user?.uid ?? 'unknown',
       reviewedAt: new Date().toISOString(),
+      reviewNote: reviewNote?.trim() || undefined,
     });
+    setNotReceiving(null);
+  };
+
+  const putBackToWaiting = async (payment: Payment) => {
+    if (!backend) return;
+    const { reviewedBy: _by, reviewedAt: _at, reviewNote: _note, ...rest } = payment;
+    await backend.savePayment({ ...rest, status: 'claimed' });
   };
 
   const proofFor = (paymentId: string) => data.attachments.find((a) => a.paymentId === paymentId);
@@ -179,17 +189,21 @@ export default function CollectView({ household }: { household: Household }) {
                       {payment.note && ` · ${payment.note}`}
                     </p>
                   </div>
-                  <div className="flex gap-2">
+                  <div className="flex items-center gap-2">
                     {proofFor(payment.id) && (
                       <Button onClick={() => setPreview(proofFor(payment.id)!)}>Screenshot</Button>
                     )}
-                    <Button variant="danger" onClick={() => void review(payment, 'rejected')}>
-                      Not received
-                    </Button>
                     <Button variant="primary" onClick={() => void review(payment, 'confirmed')}>
                       Confirm
                     </Button>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotReceiving(payment)}
+                    className="basis-full text-left text-sm font-medium text-ink-500 underline-offset-2 hover:text-ink-900 hover:underline"
+                  >
+                    I haven't received this
+                  </button>
                 </li>
               );
             })}
@@ -311,6 +325,11 @@ export default function CollectView({ household }: { household: Household }) {
                           {formatDate(payment.paidOn, locale)}
                           {payment.method && ` · ${payment.method}`}
                         </span>
+                        {payment.reviewNote && (
+                          <p className="truncate text-xs text-ink-500">
+                            Told them: “{payment.reviewNote}”
+                          </p>
+                        )}
                       </div>
                       <div className="flex items-center gap-2">
                         <span className="tabular text-ink-700">
@@ -318,7 +337,12 @@ export default function CollectView({ household }: { household: Household }) {
                         </span>
                         {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
                         {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
-                        {payment.status === 'rejected' && <Badge tone="red">rejected</Badge>}
+                        {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
+                        {payment.status === 'rejected' && access.runBills && (
+                          <Button onClick={() => void putBackToWaiting(payment)}>
+                            Put back to waiting
+                          </Button>
+                        )}
                         {proofFor(payment.id) && (
                           <Button variant="ghost" onClick={() => setPreview(proofFor(payment.id)!)}>
                             Screenshot
@@ -378,7 +402,89 @@ export default function CollectView({ household }: { household: Household }) {
           onSubmit={recordPaidOn}
         />
       )}
+
+      {notReceiving && (
+        <NotReceivedDialog
+          payment={notReceiving}
+          roomName={data.rooms.find((r) => r.id === notReceiving.roomId)?.name ?? 'the room'}
+          periodLabel={periods.find((p) => p.id === notReceiving.periodId)?.label ?? 'this bill'}
+          symbol={symbol}
+          onCancel={() => setNotReceiving(null)}
+          onConfirm={(note) => review(notReceiving, 'rejected', note)}
+        />
+      )}
     </div>
+  );
+}
+
+function NotReceivedDialog({
+  payment,
+  roomName,
+  periodLabel,
+  symbol,
+  onCancel,
+  onConfirm,
+}: {
+  payment: Payment;
+  roomName: string;
+  periodLabel: string;
+  symbol: string;
+  onCancel: () => void;
+  onConfirm: (note: string) => Promise<void>;
+}) {
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    try {
+      await onConfirm(note);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      onSubmit={submit}
+      header={
+        <div>
+          <h2 className="text-base font-semibold text-ink-900">
+            Tell {roomName} you haven't received this?
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-500">
+            {formatMoney(payment.amountCents, symbol)} for {periodLabel}.
+          </p>
+        </div>
+      }
+      footer={
+        <div className="flex gap-2">
+          <Button className="flex-1" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="danger" className="flex-1" disabled={busy}>
+            {busy ? 'Saving…' : 'Tell them'}
+          </Button>
+        </div>
+      }
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-ink-600">
+          {roomName} will be told the money has not arrived, and this bill goes back to unpaid for
+          them. You can put it back to waiting later if it turns up.
+        </p>
+        <Field label="Anything to tell them (optional)">
+          <input
+            className={inputClass}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Can't see it — what reference did you use?"
+            autoFocus={focusOnOpen}
+          />
+        </Field>
+      </div>
+    </Sheet>
   );
 }
 

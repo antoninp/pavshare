@@ -83,7 +83,9 @@ export function buildNotifications(input: NotificationInput): Notification[] {
           id: `rejected:${payment.id}`,
           kind: 'rejected',
           at: payment.reviewedAt,
-          text: `${nameOf(payment.reviewedBy)} has not received your payment of ${amount} for ${period.label}.`,
+          text:
+            `${nameOf(payment.reviewedBy)} has not received your payment of ${amount} for ${period.label} yet.` +
+            (payment.reviewNote ? ` They said: “${payment.reviewNote}”` : ''),
           periodId: period.id,
         });
       }
