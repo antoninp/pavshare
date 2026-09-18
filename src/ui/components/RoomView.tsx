@@ -556,7 +556,7 @@ function BillCard({
           )}
           {receipt && (
             <Button variant="ghost" onClick={() => onView(receipt)}>
-              Screenshot
+              Proof
             </Button>
           )}
         </div>

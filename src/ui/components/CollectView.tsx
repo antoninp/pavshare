@@ -199,7 +199,7 @@ export default function CollectView({ household }: { household: Household }) {
                   </div>
                   <div className="flex items-center gap-2">
                     {proofFor(payment.id) && (
-                      <Button onClick={() => setPreview(proofFor(payment.id)!)}>Screenshot</Button>
+                      <Button onClick={() => setPreview(proofFor(payment.id)!)}>Proof</Button>
                     )}
                     <Button variant="primary" onClick={() => void review(payment, 'confirmed')}>
                       Confirm
@@ -350,7 +350,7 @@ export default function CollectView({ household }: { household: Household }) {
                         {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
                         {proofFor(payment.id) && (
                           <Button variant="ghost" onClick={() => setPreview(proofFor(payment.id)!)}>
-                            Screenshot
+                            Proof
                           </Button>
                         )}
                         {access.unlocked && (
@@ -649,7 +649,7 @@ function PaidOnCard({
         )}
 
         <div className="flex shrink-0 gap-2">
-          {receipt && <Button onClick={() => onView(receipt)}>Screenshot</Button>}
+          {receipt && <Button onClick={() => onView(receipt)}>Proof</Button>}
           {!settlement && canRecord && (
             <Button variant="primary" onClick={onRecord}>
               Record paying it
