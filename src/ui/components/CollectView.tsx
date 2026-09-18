@@ -31,6 +31,7 @@ export default function CollectView({ household }: { household: Household }) {
   const [payingOn, setPayingOn] = useState(false);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
+  const [removing, setRemoving] = useState<Payment | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
@@ -76,6 +77,13 @@ export default function CollectView({ household }: { household: Household }) {
     if (!backend) return;
     const { reviewedBy: _by, reviewedAt: _at, reviewNote: _note, ...rest } = payment;
     await backend.savePayment({ ...rest, status: 'claimed' });
+    setRemoving(null);
+  };
+
+  const deletePayment = async (payment: Payment) => {
+    if (!backend) return;
+    await backend.deletePayment(payment.id);
+    setRemoving(null);
   };
 
   const proofFor = (paymentId: string) => data.attachments.find((a) => a.paymentId === paymentId);
@@ -340,39 +348,17 @@ export default function CollectView({ household }: { household: Household }) {
                         {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
                         {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
                         {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
+                        {proofFor(payment.id) && (
+                          <Button variant="ghost" onClick={() => setPreview(proofFor(payment.id)!)}>
+                            Screenshot
+                          </Button>
+                        )}
+                        {access.unlocked && (
+                          <Button variant="ghost" onClick={() => setRemoving(payment)}>
+                            ✕
+                          </Button>
+                        )}
                       </div>
-                      {(proofFor(payment.id) || access.unlocked) && (
-                        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
-                          {payment.status === 'rejected' && access.unlocked && (
-                            <Button
-                              className="whitespace-nowrap"
-                              onClick={() => void putBackToWaiting(payment)}
-                            >
-                              Put back to waiting
-                            </Button>
-                          )}
-                          {proofFor(payment.id) && (
-                            <Button
-                              variant="ghost"
-                              onClick={() => setPreview(proofFor(payment.id)!)}
-                            >
-                              Screenshot
-                            </Button>
-                          )}
-                          {access.unlocked && (
-                            <Button
-                              variant="ghost"
-                              onClick={() => {
-                                if (confirm('Delete this payment record?')) {
-                                  void backend?.deletePayment(payment.id);
-                                }
-                              }}
-                            >
-                              ✕
-                            </Button>
-                          )}
-                        </div>
-                      )}
                     </li>
                   );
                 })}
@@ -425,7 +411,96 @@ export default function CollectView({ household }: { household: Household }) {
           onConfirm={(note) => review(notReceiving, 'rejected', note)}
         />
       )}
+
+      {removing && (
+        <RemovePaymentDialog
+          payment={removing}
+          roomName={data.rooms.find((r) => r.id === removing.roomId)?.name ?? 'the room'}
+          symbol={symbol}
+          locale={locale}
+          onCancel={() => setRemoving(null)}
+          onPutBack={() => putBackToWaiting(removing)}
+          onDelete={() => deletePayment(removing)}
+        />
+      )}
     </div>
+  );
+}
+
+function RemovePaymentDialog({
+  payment,
+  roomName,
+  symbol,
+  locale,
+  onCancel,
+  onPutBack,
+  onDelete,
+}: {
+  payment: Payment;
+  roomName: string;
+  symbol: string;
+  locale: string;
+  onCancel: () => void;
+  onPutBack: () => Promise<void>;
+  onDelete: () => Promise<void>;
+}) {
+  const [busy, setBusy] = useState(false);
+
+  const run = (action: () => Promise<void>) => async () => {
+    setBusy(true);
+    try {
+      await action();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const choiceClass =
+    'w-full rounded-xl border border-ink-200 px-4 py-3 text-left transition hover:bg-ink-50 disabled:cursor-not-allowed disabled:opacity-50';
+
+  return (
+    <Sheet
+      header={
+        <div>
+          <h2 className="text-base font-semibold text-ink-900">
+            {roomName}'s payment of {formatMoney(payment.amountCents, symbol)}
+          </h2>
+          <p className="mt-0.5 text-xs text-ink-500">
+            Recorded {formatDate(payment.paidOn, locale)}
+            {payment.method && ` · ${payment.method}`}
+          </p>
+        </div>
+      }
+      footer={
+        <Button className="w-full" onClick={onCancel} disabled={busy}>
+          Cancel
+        </Button>
+      }
+    >
+      <div className="space-y-2">
+        {payment.status === 'rejected' && (
+          <button type="button" className={choiceClass} disabled={busy} onClick={run(onPutBack)}>
+            <span className="block font-medium text-ink-900">Put back to waiting</span>
+            <span className="mt-0.5 block text-xs text-ink-500">
+              It goes back to the claims waiting for you, as though you had never looked at it.{' '}
+              {roomName} stops being told you haven't received it.
+            </span>
+          </button>
+        )}
+        <button
+          type="button"
+          className={`${choiceClass} border-red-200 hover:bg-red-50`}
+          disabled={busy}
+          onClick={run(onDelete)}
+        >
+          <span className="block font-medium text-red-700">Delete it for good</span>
+          <span className="mt-0.5 block text-xs text-ink-500">
+            The record goes completely, and nothing shows that {roomName} ever said they paid. For
+            a payment that should never have been recorded.
+          </span>
+        </button>
+      </div>
+    </Sheet>
   );
 }
 
