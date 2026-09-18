@@ -197,13 +197,15 @@ export default function CollectView({ household }: { household: Household }) {
                       Confirm
                     </Button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setNotReceiving(payment)}
-                    className="basis-full text-left text-sm font-medium text-ink-500 underline-offset-2 hover:text-ink-900 hover:underline"
-                  >
-                    I haven't received this
-                  </button>
+                  {access.unlocked && (
+                    <button
+                      type="button"
+                      onClick={() => setNotReceiving(payment)}
+                      className="basis-full text-left text-sm font-medium text-ink-500 underline-offset-2 hover:text-ink-900 hover:underline"
+                    >
+                      I haven't received this
+                    </button>
+                  )}
                 </li>
               );
             })}
@@ -317,7 +319,7 @@ export default function CollectView({ household }: { household: Household }) {
                   return (
                     <li
                       key={payment.id}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-2.5 text-sm sm:px-5"
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 text-sm sm:px-5"
                     >
                       <div className="min-w-0">
                         <span className="font-medium text-ink-800">{room?.name ?? '—'}</span>
@@ -331,36 +333,46 @@ export default function CollectView({ household }: { household: Household }) {
                           </p>
                         )}
                       </div>
-                      <div className="flex items-center gap-2">
+                      <div className="flex shrink-0 items-center gap-2">
                         <span className="tabular text-ink-700">
                           {formatMoney(payment.amountCents, symbol)}
                         </span>
                         {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
                         {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
                         {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
-                        {payment.status === 'rejected' && access.runBills && (
-                          <Button onClick={() => void putBackToWaiting(payment)}>
-                            Put back to waiting
-                          </Button>
-                        )}
-                        {proofFor(payment.id) && (
-                          <Button variant="ghost" onClick={() => setPreview(proofFor(payment.id)!)}>
-                            Screenshot
-                          </Button>
-                        )}
-                        {access.unlocked && (
-                          <Button
-                            variant="ghost"
-                            onClick={() => {
-                              if (confirm('Delete this payment record?')) {
-                                void backend?.deletePayment(payment.id);
-                              }
-                            }}
-                          >
-                            ✕
-                          </Button>
-                        )}
                       </div>
+                      {(proofFor(payment.id) || access.unlocked) && (
+                        <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto">
+                          {payment.status === 'rejected' && access.unlocked && (
+                            <Button
+                              className="whitespace-nowrap"
+                              onClick={() => void putBackToWaiting(payment)}
+                            >
+                              Put back to waiting
+                            </Button>
+                          )}
+                          {proofFor(payment.id) && (
+                            <Button
+                              variant="ghost"
+                              onClick={() => setPreview(proofFor(payment.id)!)}
+                            >
+                              Screenshot
+                            </Button>
+                          )}
+                          {access.unlocked && (
+                            <Button
+                              variant="ghost"
+                              onClick={() => {
+                                if (confirm('Delete this payment record?')) {
+                                  void backend?.deletePayment(payment.id);
+                                }
+                              }}
+                            >
+                              ✕
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </li>
                   );
                 })}
