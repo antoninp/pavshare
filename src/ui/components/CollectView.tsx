@@ -27,7 +27,7 @@ export default function CollectView({ household }: { household: Household }) {
     [periods, collects],
   );
   const [periodId, setPeriodId] = useState<string | null>(null);
-  const [recording, setRecording] = useState(false);
+  const [recordingFor, setRecordingFor] = useState<string | null>(null);
   const [payingOn, setPayingOn] = useState(false);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
@@ -89,20 +89,6 @@ export default function CollectView({ household }: { household: Household }) {
     for (const payment of payments) await review(payment, 'confirmed');
   };
 
-  const receiveFrom = async (roomId: string, balanceCents: number, unchecked: Payment[]) => {
-    if (unchecked.length > 0) {
-      await markReceived(unchecked);
-      return;
-    }
-    await recordFor(roomId, balanceCents, new Date().toISOString().slice(0, 10), '', '');
-  };
-
-  const unreceiveFrom = async (mine: Payment[]) => {
-    for (const payment of mine) {
-      if (payment.status === 'confirmed') await putBackToUnchecked(payment);
-    }
-  };
-
   const deletePayment = async (payment: Payment) => {
     if (!backend) return;
     await backend.deletePayment(payment.id);
@@ -147,7 +133,7 @@ export default function CollectView({ household }: { household: Household }) {
       await backend.addAttachment(active.id, named, { paymentId: payment.id });
     }
 
-    setRecording(false);
+    setRecordingFor(null);
   };
 
   const recordPaidOn = async (
@@ -244,15 +230,10 @@ export default function CollectView({ household }: { household: Household }) {
                 : undefined
             }
             actions={
-              access.runBills && (
-                <>
-                  {uncheckedHere.length > 1 && (
-                    <Button onClick={() => void markReceived(uncheckedHere)}>
-                      Mark all as received
-                    </Button>
-                  )}
-                  <Button onClick={() => setRecording(true)}>Record a payment</Button>
-                </>
+              uncheckedHere.length > 1 && (
+                <Button onClick={() => void markReceived(uncheckedHere)}>
+                  Mark all as received
+                </Button>
               )
             }
           >
@@ -265,7 +246,6 @@ export default function CollectView({ household }: { household: Household }) {
                   const mine = recorded.filter((p) => p.roomId === statement.roomId);
                   const proof = mine.map((p) => proofFor(p.id)).find(Boolean);
                   const settled = statement.balanceCents <= 0;
-                  const received = settled && theirs.length === 0;
                   return (
                     <li key={statement.roomId} className="px-4 py-3 sm:px-5">
                       <div className="flex items-center justify-between gap-2">
@@ -307,25 +287,35 @@ export default function CollectView({ household }: { household: Household }) {
                           </button>
                         )}
                         </div>
-                        <label className="flex w-10 shrink-0 cursor-pointer items-center justify-end">
-                          {(statement.totalDueCents > 0 || mine.length > 0) && (
-                            <input
-                              type="checkbox"
-                              aria-label={`${statement.roomName} received`}
-                              checked={received}
-                              onChange={() =>
-                                received
-                                  ? void unreceiveFrom(mine)
-                                  : void receiveFrom(
-                                      statement.roomId,
-                                      statement.balanceCents,
-                                      theirs,
-                                    )
-                              }
-                              className="h-7 w-7 cursor-pointer accent-emerald-600"
-                            />
+                        <div className="flex w-24 shrink-0 justify-end">
+                          {!settled ? (
+                            <Button
+                              className="w-full"
+                              onClick={() => setRecordingFor(statement.roomId)}
+                            >
+                              Mark paid
+                            </Button>
+                          ) : theirs.length > 0 ? (
+                            <Button
+                              variant="primary"
+                              className="w-full"
+                              onClick={() => void markReceived(theirs)}
+                            >
+                              Received
+                            </Button>
+                          ) : (
+                            access.unlocked &&
+                            mine.length > 0 && (
+                              <Button
+                                variant="ghost"
+                                className="w-full"
+                                onClick={() => setRemoving(mine[0]!)}
+                              >
+                                ✕
+                              </Button>
+                            )
                           )}
-                        </label>
+                        </div>
                       </div>
                     </li>
                   );
@@ -405,20 +395,17 @@ export default function CollectView({ household }: { household: Household }) {
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
       )}
 
-      {recording && active && result && (
+      {recordingFor && active && (
         <PaymentDialog
           symbol={symbol}
-          title="Record a payment"
+          title={`Record a payment from ${data.rooms.find((r) => r.id === recordingFor)?.name ?? ''}`}
           periodLabel={active.label}
-          rooms={result.statements.map((s) => ({
-            id: s.roomId,
-            name: s.roomName,
-            balanceCents: s.balanceCents,
-          }))}
-          defaultAmountCents={result.statements[0]?.balanceCents ?? 0}
-          onCancel={() => setRecording(false)}
-          onSubmit={(amount, paidOn, method, note, proof, _paidTo, roomId) =>
-            recordFor(roomId, amount, paidOn, method, note, proof)
+          defaultAmountCents={
+            result?.statements.find((s) => s.roomId === recordingFor)?.balanceCents ?? 0
+          }
+          onCancel={() => setRecordingFor(null)}
+          onSubmit={(amount, paidOn, method, note, proof) =>
+            recordFor(recordingFor, amount, paidOn, method, note, proof)
           }
         />
       )}
