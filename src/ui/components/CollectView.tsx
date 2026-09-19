@@ -77,7 +77,7 @@ export default function CollectView({ household }: { household: Household }) {
     setNotReceiving(null);
   };
 
-  const putBackToWaiting = async (payment: Payment) => {
+  const putBackToUnchecked = async (payment: Payment) => {
     if (!backend) return;
     const { reviewedBy: _by, reviewedAt: _at, reviewNote: _note, ...rest } = payment;
     await backend.savePayment({ ...rest, status: 'claimed' });
@@ -444,7 +444,7 @@ export default function CollectView({ household }: { household: Household }) {
             setRemoving(null);
             setNotReceiving(removing);
           }}
-          onPutBack={() => putBackToWaiting(removing)}
+          onPutBack={() => putBackToUnchecked(removing)}
           onDelete={() => deletePayment(removing)}
         />
       )}
@@ -507,12 +507,19 @@ function RemovePaymentDialog({
       <div className="space-y-2">
         {payment.status !== 'claimed' && (
           <button type="button" className={choiceClass} disabled={busy} onClick={run(onPutBack)}>
-            <span className="block font-medium text-ink-900">Put back to waiting</span>
+            <span className="block font-medium text-ink-900">Put back to not checked</span>
             <span className="mt-0.5 block text-xs text-ink-500">
-              It goes back to the claims waiting for you, as though you had never looked at it.{' '}
-              {payment.status === 'rejected'
-                ? `${roomName} stops being told you haven't received it.`
-                : `It stops counting against ${roomName}'s bill until you confirm it again.`}
+              {payment.status === 'rejected' ? (
+                <>
+                  It counts towards the bill again, and {roomName} stops being told you haven't
+                  received it.
+                </>
+              ) : (
+                <>
+                  It goes back to not checked, as though you had never ticked it off. Nothing
+                  changes for {roomName} — their bill counts it either way.
+                </>
+              )}
             </span>
           </button>
         )}
@@ -597,7 +604,7 @@ function NotReceivedDialog({
       <div className="space-y-3">
         <p className="text-sm text-ink-600">
           {roomName} will be told the money has not arrived, and this bill goes back to unpaid for
-          them. You can put it back to waiting later if it turns up.
+          them. You can put it back to not checked later if it turns up.
         </p>
         <Field label="Anything to tell them (optional)">
           <input
