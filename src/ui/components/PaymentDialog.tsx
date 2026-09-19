@@ -12,6 +12,7 @@ export default function PaymentDialog({
   title = "Record a payment",
   notice,
   paidTo,
+  rooms,
   onCancel,
   onSubmit,
 }: {
@@ -21,6 +22,7 @@ export default function PaymentDialog({
   title?: string;
   notice?: React.ReactNode;
   paidTo?: string;
+  rooms?: { id: string; name: string; balanceCents: number }[];
   onCancel: () => void;
   onSubmit: (
     amountCents: number,
@@ -29,9 +31,11 @@ export default function PaymentDialog({
     note: string,
     proof: File | undefined,
     paidTo: string,
+    roomId: string,
   ) => Promise<void>;
 }) {
   const asksPayee = paidTo !== undefined;
+  const [roomId, setRoomId] = useState(rooms?.[0]?.id ?? '');
   const [payee, setPayee] = useState(paidTo ?? '');
   const [amount, setAmount] = useState(toDecimal(Math.max(0, defaultAmountCents)));
   const [paidOn, setPaidOn] = useState(new Date().toISOString().slice(0, 10));
@@ -44,10 +48,10 @@ export default function PaymentDialog({
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (cents <= 0 || (asksPayee && !payee.trim())) return;
+    if (cents <= 0 || (asksPayee && !payee.trim()) || (rooms && !roomId)) return;
     setBusy(true);
     try {
-      await onSubmit(cents, paidOn, method, note, proof ?? undefined, payee.trim());
+      await onSubmit(cents, paidOn, method, note, proof ?? undefined, payee.trim(), roomId);
     } finally {
       setBusy(false);
     }
@@ -75,6 +79,25 @@ export default function PaymentDialog({
     >
       <div className="space-y-3">
         {notice && <Banner tone="warn">{notice}</Banner>}
+        {rooms && (
+          <Field label="Who paid">
+            <select
+              className={inputClass}
+              value={roomId}
+              onChange={(e) => {
+                setRoomId(e.target.value);
+                const picked = rooms.find((r) => r.id === e.target.value);
+                if (picked) setAmount(toDecimal(Math.max(0, picked.balanceCents)));
+              }}
+            >
+              {rooms.map((room) => (
+                <option key={room.id} value={room.id}>
+                  {room.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+        )}
         {asksPayee && (
           <Field label="Paid to">
             <input
