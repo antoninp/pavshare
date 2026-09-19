@@ -36,14 +36,18 @@ export default function CollectView({ household }: { household: Household }) {
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
 
-  const unchecked = useMemo(
-    () =>
-      data.payments.filter((p) => {
-        const period = periods.find((x) => x.id === p.periodId);
-        return p.status === 'claimed' && !!period && collects(period);
-      }),
-    [data.payments, periods, collects],
-  );
+  const uncheckedByPeriod = useMemo(() => {
+    const byPeriod = new Map<string, Payment[]>();
+    for (const payment of data.payments) {
+      if (payment.status !== 'claimed') continue;
+      const period = periods.find((x) => x.id === payment.periodId);
+      if (!period || !collects(period)) continue;
+      byPeriod.set(payment.periodId, [...(byPeriod.get(payment.periodId) ?? []), payment]);
+    }
+    return byPeriod;
+  }, [data.payments, periods, collects]);
+
+  const uncheckedHere = (active && uncheckedByPeriod.get(active.id)) || [];
 
   const recorded = useMemo(
     () =>
@@ -80,9 +84,9 @@ export default function CollectView({ household }: { household: Household }) {
     setRemoving(null);
   };
 
-  const markAllReceived = async () => {
+  const markReceived = async (payments: Payment[]) => {
     if (!backend) return;
-    for (const payment of unchecked) await review(payment, 'confirmed');
+    for (const payment of payments) await review(payment, 'confirmed');
   };
 
   const deletePayment = async (payment: Payment) => {
@@ -177,60 +181,6 @@ export default function CollectView({ household }: { household: Household }) {
 
   return (
     <div className="space-y-4">
-      {unchecked.length > 0 && (
-        <Card
-          title="Not checked yet"
-          subtitle="These already count towards the bill. Tick them off when you have looked at your account."
-          actions={
-            unchecked.length > 1 && (
-              <Button onClick={() => void markAllReceived()}>Mark all as received</Button>
-            )
-          }
-        >
-          <ul className="divide-y divide-ink-100">
-            {unchecked.map((payment) => {
-              const room = data.rooms.find((r) => r.id === payment.roomId);
-              const period = periods.find((p) => p.id === payment.periodId);
-              return (
-                <li
-                  key={payment.id}
-                  className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium text-ink-900">
-                      {room?.name ?? 'Unknown room'} ·{' '}
-                      <span className="tabular">{formatMoney(payment.amountCents, symbol)}</span>
-                    </div>
-                    <p className="truncate text-xs text-ink-500">
-                      {period?.label ?? 'unknown period'} · {formatDate(payment.paidOn, locale)}
-                      {payment.method && ` · ${payment.method}`}
-                      {payment.note && ` · ${payment.note}`}
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    {proofFor(payment.id) && (
-                      <Button onClick={() => setPreview(proofFor(payment.id)!)}>Proof</Button>
-                    )}
-                    <Button variant="primary" onClick={() => void review(payment, 'confirmed')}>
-                      Received
-                    </Button>
-                  </div>
-                  {access.unlocked && (
-                    <button
-                      type="button"
-                      onClick={() => setNotReceiving(payment)}
-                      className="basis-full text-left text-sm font-medium text-ink-500 underline-offset-2 hover:text-ink-900 hover:underline"
-                    >
-                      I haven't received this
-                    </button>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-        </Card>
-      )}
-
       {!active ? (
         <Banner tone="info">Publish a period first and it will show up here to collect.</Banner>
       ) : (
@@ -249,6 +199,9 @@ export default function CollectView({ household }: { household: Household }) {
                 <option key={p.id} value={p.id}>
                   {p.label}
                   {!collects(p) && collectorOf(p).name ? ` · ${collectorOf(p).name}` : ''}
+                  {(uncheckedByPeriod.get(p.id)?.length ?? 0) > 0
+                    ? ` · ${uncheckedByPeriod.get(p.id)!.length} not checked`
+                    : ''}
                   {p.settlement ? ' · landlord paid' : ''}
                 </option>
               ))}
@@ -275,8 +228,18 @@ export default function CollectView({ household }: { household: Household }) {
             title="Who owes what"
             subtitle={
               result
-                ? `${formatMoney(result.collectedCents, symbol)} of ${formatMoney(result.collectibleCents, symbol)} collected.`
+                ? `${formatMoney(result.collectedCents, symbol)} of ${formatMoney(result.collectibleCents, symbol)} collected.` +
+                  (uncheckedHere.length > 0
+                    ? ` ${formatMoney(result.uncheckedCents, symbol)} of that is not checked yet.`
+                    : '')
                 : undefined
+            }
+            actions={
+              uncheckedHere.length > 1 && (
+                <Button onClick={() => void markReceived(uncheckedHere)}>
+                  Mark all as received
+                </Button>
+              )
             }
           >
             {!result || result.statements.length === 0 ? (
@@ -285,6 +248,7 @@ export default function CollectView({ household }: { household: Household }) {
               <ul className="divide-y divide-ink-100">
                 {result.statements.map((statement) => {
                   const overall = ledgerFor(statement.roomId).balanceCents;
+                  const theirs = uncheckedHere.filter((p) => p.roomId === statement.roomId);
                   return (
                     <li
                       key={statement.roomId}
@@ -318,6 +282,11 @@ export default function CollectView({ household }: { household: Household }) {
                         </span>
                         {statement.balanceCents > 0 && (
                           <Button onClick={() => setRecordingFor(statement.roomId)}>Mark paid</Button>
+                        )}
+                        {theirs.length > 0 && (
+                          <Button variant="primary" onClick={() => void markReceived(theirs)}>
+                            Received
+                          </Button>
                         )}
                       </div>
                     </li>
@@ -431,6 +400,10 @@ export default function CollectView({ household }: { household: Household }) {
           symbol={symbol}
           locale={locale}
           onCancel={() => setRemoving(null)}
+          onNotReceived={() => {
+            setRemoving(null);
+            setNotReceiving(removing);
+          }}
           onPutBack={() => putBackToWaiting(removing)}
           onDelete={() => deletePayment(removing)}
         />
@@ -445,6 +418,7 @@ function RemovePaymentDialog({
   symbol,
   locale,
   onCancel,
+  onNotReceived,
   onPutBack,
   onDelete,
 }: {
@@ -453,6 +427,7 @@ function RemovePaymentDialog({
   symbol: string;
   locale: string;
   onCancel: () => void;
+  onNotReceived: () => void;
   onPutBack: () => Promise<void>;
   onDelete: () => Promise<void>;
 }) {
@@ -502,9 +477,13 @@ function RemovePaymentDialog({
           </button>
         )}
         {payment.status === 'claimed' && (
-          <p className="px-1 pb-1 text-xs text-ink-500">
-            This payment is already waiting for you to confirm, so there is nothing to put back.
-          </p>
+          <button type="button" className={choiceClass} disabled={busy} onClick={onNotReceived}>
+            <span className="block font-medium text-ink-900">I haven't received this</span>
+            <span className="mt-0.5 block text-xs text-ink-500">
+              It stops counting, {roomName} goes back to owing for this bill, and they are told —
+              with a note from you if you want to give one.
+            </span>
+          </button>
         )}
         <button
           type="button"
