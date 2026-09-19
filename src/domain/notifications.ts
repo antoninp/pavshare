@@ -67,15 +67,12 @@ export function buildNotifications(input: NotificationInput): Notification[] {
 
     if (roomId && payment.roomId === roomId && payment.reviewedAt && payment.reviewedBy !== uid) {
       const amount = formatMoney(payment.amountCents, symbol);
-      if (payment.status === 'confirmed') {
+      if (payment.status === 'confirmed' && payment.recordedBy === payment.reviewedBy) {
         out.push({
           id: `confirmed:${payment.id}`,
           kind: 'confirmed',
           at: payment.reviewedAt,
-          text:
-            payment.recordedBy === payment.reviewedBy
-              ? `${nameOf(payment.reviewedBy)} recorded your payment of ${amount} for ${period.label}.`
-              : `${nameOf(payment.reviewedBy)} confirmed your payment of ${amount} for ${period.label}.`,
+          text: `${nameOf(payment.reviewedBy)} recorded your payment of ${amount} for ${period.label}.`,
           periodId: period.id,
         });
       } else if (payment.status === 'rejected') {

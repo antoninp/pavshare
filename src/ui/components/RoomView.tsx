@@ -117,7 +117,6 @@ export default function RoomView({
 
   const shown = open.length > 0 ? open : bills.slice(-1);
   const owed = open.reduce((a, b) => a + b.statement.balanceCents, 0);
-  const sent = open.reduce((a, b) => a + Math.min(b.statement.pendingCents, b.statement.balanceCents), 0);
   const payingBill = bills.find((b) => b.period.id === paying);
 
   const payees = [
@@ -184,8 +183,6 @@ export default function RoomView({
                       <span className="flex items-center gap-1.5">
                         {statement.balanceCents <= 0 ? (
                           <Badge tone="green">paid</Badge>
-                        ) : statement.pendingCents > 0 ? (
-                          <Badge tone="blue">waiting to confirm</Badge>
                         ) : (
                           <Badge tone="amber">to pay</Badge>
                         )}
@@ -230,13 +227,6 @@ export default function RoomView({
               <p className="mt-1 text-3xl font-semibold tracking-tight text-ink-900">
                 {formatMoney(owed, symbol)}
               </p>
-              {sent > 0 && (
-                <p className="mt-1 text-xs font-medium text-sky-700">
-                  {sent >= owed
-                    ? 'All of it sent, waiting to be confirmed.'
-                    : `${formatMoney(sent, symbol)} of it sent, waiting to be confirmed.`}
-                </p>
-              )}
               {ledger && ledger.balanceCents !== owed && (
                 <p className="mt-1 text-xs text-ink-500">
                   {ledger.balanceCents < 0
@@ -336,18 +326,8 @@ export default function RoomView({
       {payingBill && (
         <PaymentDialog
           symbol={symbol}
-          defaultAmountCents={Math.max(
-            0,
-            payingBill.statement.balanceCents - payingBill.statement.pendingCents,
-          )}
+          defaultAmountCents={Math.max(0, payingBill.statement.balanceCents)}
           periodLabel={payingBill.period.label}
-          notice={
-            payingBill.statement.pendingCents > 0
-              ? `You've already recorded ${formatMoney(payingBill.statement.pendingCents, symbol)} for this bill, waiting for ${
-                  collectorOf(payingBill.period).name ?? 'the manager'
-                } to confirm. Only add this if you've sent more.`
-              : undefined
-          }
           title={
             collectorOf(payingBill.period).name
               ? `Record a payment to ${collectorOf(payingBill.period).name}`
@@ -427,7 +407,6 @@ function BillCard({
   onView: (file: Attachment) => void;
 }) {
   const { period, statement, result } = bill;
-  const covered = statement.pendingCents > 0 && statement.pendingCents >= statement.balanceCents;
   const settlement = period.settlement;
   const [showSplit, setShowSplit] = useState(false);
 
@@ -442,11 +421,9 @@ function BillCard({
       actions={
         statement.balanceCents <= 0 ? (
           <Badge tone="green">paid</Badge>
-        ) : covered ? (
-          <Badge tone="blue">payment sent</Badge>
         ) : (
           <Button variant="primary" onClick={onPay}>
-            {statement.pendingCents > 0 ? 'Pay the rest' : "I've paid this"}
+            {statement.paidCents > 0 ? 'Pay the rest' : "I've paid this"}
           </Button>
         )
       }
@@ -461,8 +438,6 @@ function BillCard({
             : statement.balanceCents === 0
               ? 'Nothing outstanding for this bill.'
               : `of ${formatMoney(statement.totalDueCents, symbol)} owed${collector ? ` to ${collector}` : ''}`}
-          {statement.pendingCents > 0 &&
-            ` · ${formatMoney(statement.pendingCents, symbol)} waiting to be confirmed`}
         </p>
 
         {notReceived.map((payment) => (
@@ -477,23 +452,18 @@ function BillCard({
           </div>
         ))}
 
-        {statement.pendingCents > 0 && (
+        {statement.balanceCents <= 0 && statement.paidCents > 0 && (
           <div className="mt-4">
-            <Banner tone="info">
-              You have recorded a payment of {formatMoney(statement.pendingCents, symbol)}. It
-              counts once {collector ?? 'the manager'} confirms it arrived.
-              {covered && (
-                <>
-                  {' '}
-                  <button
-                    type="button"
-                    onClick={onPay}
-                    className="font-medium underline underline-offset-2"
-                  >
-                    Record another payment
-                  </button>
-                </>
-              )}
+            <Banner tone="success">
+              Nothing more to do. {collector ?? 'Whoever collects this'} will let you know if it
+              does not turn up in their account.{' '}
+              <button
+                type="button"
+                onClick={onPay}
+                className="font-medium underline underline-offset-2"
+              >
+                Record another payment
+              </button>
             </Banner>
           </div>
         )}

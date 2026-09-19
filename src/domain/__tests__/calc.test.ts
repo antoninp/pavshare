@@ -212,7 +212,7 @@ describe('payments and balances', () => {
     };
   }
 
-  it('counts confirmed payments and holds claimed ones aside', () => {
+  it('counts a payment as soon as it is recorded, checked or not', () => {
     const result = computePeriod(period([c]), rooms, [
       payment({ id: 'a', status: 'confirmed', amountCents: 1_500 }),
       payment({ id: 'b', roomId: 'r2', status: 'claimed', amountCents: 2_000 }),
@@ -221,16 +221,31 @@ describe('payments and balances', () => {
 
     const marlo = result.statements.find((s) => s.roomId === 'r1')!;
     expect(marlo.paidCents).toBe(1_500);
+    expect(marlo.uncheckedCents).toBe(0);
     expect(marlo.balanceCents).toBe(500);
 
     const tessa = result.statements.find((s) => s.roomId === 'r2')!;
-    expect(tessa.pendingCents).toBe(2_000);
-    expect(tessa.paidCents).toBe(0);
-    expect(tessa.balanceCents).toBe(2_000);
+    expect(tessa.paidCents).toBe(2_000);
+    expect(tessa.uncheckedCents).toBe(2_000);
+    expect(tessa.balanceCents).toBe(0);
 
-    expect(result.statements.find((s) => s.roomId === 'r3')?.paidCents).toBe(0);
-    expect(result.collectedCents).toBe(1_500);
-    expect(result.outstandingCents).toBe(14_500);
+    const third = result.statements.find((s) => s.roomId === 'r3')!;
+    expect(third.paidCents).toBe(0);
+    expect(third.uncheckedCents).toBe(0);
+    expect(third.balanceCents).toBe(3_000);
+
+    expect(result.collectedCents).toBe(3_500);
+    expect(result.uncheckedCents).toBe(2_000);
+    expect(result.outstandingCents).toBe(12_500);
+  });
+
+  it('puts a room back to owing when a payment is marked not received', () => {
+    const claimed = payment({ id: 'a', status: 'claimed', amountCents: 2_000 });
+    const before = computePeriod(period([c]), rooms, [claimed]);
+    expect(before.statements.find((s) => s.roomId === 'r1')!.balanceCents).toBe(0);
+
+    const after = computePeriod(period([c]), rooms, [{ ...claimed, status: 'rejected' }]);
+    expect(after.statements.find((s) => s.roomId === 'r1')!.balanceCents).toBe(2_000);
   });
 
   it('ignores payments filed against another period', () => {

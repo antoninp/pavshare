@@ -74,11 +74,25 @@ describe('buildNotifications', () => {
     expect(buildNotifications(input([bill({ status: 'draft' })], [], 'otis'))).toEqual([]);
   });
 
-  it('tells a housemate their payment was confirmed, or not received', () => {
+  it('says nothing when a payment a room recorded itself is checked off', () => {
     const confirmed = payment({ status: 'confirmed', reviewedBy: 'ruby', reviewedAt: '2026-08-27T08:00:00Z' });
     const texts = buildNotifications(input([bill()], [confirmed], 'otis')).map((n) => n.text);
-    expect(texts[0]).toBe('Ruby confirmed your payment of $200.00 for Water August 2026.');
+    expect(texts.some((t) => t.includes('payment'))).toBe(false);
+  });
 
+  it('tells a housemate when the manager recorded a payment for them', () => {
+    const byManager = payment({
+      status: 'confirmed',
+      recordedBy: 'ruby',
+      reviewedBy: 'ruby',
+      reviewedAt: '2026-08-27T08:00:00Z',
+    });
+    expect(buildNotifications(input([bill()], [byManager], 'otis'))[0]!.text).toBe(
+      'Ruby recorded your payment of $200.00 for Water August 2026.',
+    );
+  });
+
+  it('tells a housemate their payment was not received', () => {
     const rejected = payment({ status: 'rejected', reviewedBy: 'ruby', reviewedAt: '2026-08-27T08:00:00Z' });
     expect(buildNotifications(input([bill()], [rejected], 'otis'))[0]!.text).toBe(
       'Ruby has not received your payment of $200.00 for Water August 2026 yet.',

@@ -36,7 +36,7 @@ export default function CollectView({ household }: { household: Household }) {
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
 
-  const pending = useMemo(
+  const unchecked = useMemo(
     () =>
       data.payments.filter((p) => {
         const period = periods.find((x) => x.id === p.periodId);
@@ -78,6 +78,11 @@ export default function CollectView({ household }: { household: Household }) {
     const { reviewedBy: _by, reviewedAt: _at, reviewNote: _note, ...rest } = payment;
     await backend.savePayment({ ...rest, status: 'claimed' });
     setRemoving(null);
+  };
+
+  const markAllReceived = async () => {
+    if (!backend) return;
+    for (const payment of unchecked) await review(payment, 'confirmed');
   };
 
   const deletePayment = async (payment: Payment) => {
@@ -172,13 +177,18 @@ export default function CollectView({ household }: { household: Household }) {
 
   return (
     <div className="space-y-4">
-      {pending.length > 0 && (
+      {unchecked.length > 0 && (
         <Card
-          title="Waiting for you"
-          subtitle="Payments housemates have recorded. They only count once you confirm."
+          title="Not checked yet"
+          subtitle="These already count towards the bill. Tick them off when you have looked at your account."
+          actions={
+            unchecked.length > 1 && (
+              <Button onClick={() => void markAllReceived()}>Mark all as received</Button>
+            )
+          }
         >
           <ul className="divide-y divide-ink-100">
-            {pending.map((payment) => {
+            {unchecked.map((payment) => {
               const room = data.rooms.find((r) => r.id === payment.roomId);
               const period = periods.find((p) => p.id === payment.periodId);
               return (
@@ -202,7 +212,7 @@ export default function CollectView({ household }: { household: Household }) {
                       <Button onClick={() => setPreview(proofFor(payment.id)!)}>Proof</Button>
                     )}
                     <Button variant="primary" onClick={() => void review(payment, 'confirmed')}>
-                      Confirm
+                      Received
                     </Button>
                   </div>
                   {access.unlocked && (
@@ -249,6 +259,7 @@ export default function CollectView({ household }: { household: Household }) {
             period={active}
             parts={result ? houseParts(result, data.houses) : []}
             collectedCents={result?.collectedCents ?? 0}
+            uncheckedCents={result?.uncheckedCents ?? 0}
             collectibleCents={result?.collectibleCents ?? 0}
             receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
             symbol={symbol}
@@ -282,11 +293,10 @@ export default function CollectView({ household }: { household: Household }) {
                       <div className="min-w-0">
                         <div className="flex items-center gap-2">
                           <span className="font-medium text-ink-900">{statement.roomName}</span>
-                          {statement.balanceCents <= 0 ? (
-                            <Badge tone="green">paid</Badge>
-                          ) : statement.pendingCents > 0 ? (
-                            <Badge tone="amber">claim to confirm</Badge>
-                          ) : null}
+                          {statement.balanceCents <= 0 && <Badge tone="green">paid</Badge>}
+                          {statement.uncheckedCents > 0 && (
+                            <Badge tone="neutral">not checked</Badge>
+                          )}
                         </div>
                         <p className="text-xs text-ink-500">
                           owes {formatMoney(statement.totalDueCents, symbol)}
@@ -346,7 +356,9 @@ export default function CollectView({ household }: { household: Household }) {
                           {formatMoney(payment.amountCents, symbol)}
                         </span>
                         {payment.status === 'confirmed' && <Badge tone="green">confirmed</Badge>}
-                        {payment.status === 'claimed' && <Badge tone="amber">unconfirmed</Badge>}
+                        {payment.status === 'claimed' && (
+                          <Badge tone="neutral">not checked</Badge>
+                        )}
                         {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
                         {proofFor(payment.id) && (
                           <Button variant="ghost" onClick={() => setPreview(proofFor(payment.id)!)}>
@@ -586,6 +598,7 @@ function PaidOnCard({
   period,
   parts,
   collectedCents,
+  uncheckedCents,
   collectibleCents,
   receipt,
   symbol,
@@ -599,6 +612,7 @@ function PaidOnCard({
   period: Household['periods'][number];
   parts: HousePart[];
   collectedCents: number;
+  uncheckedCents: number;
   collectibleCents: number;
   receipt?: Attachment;
   symbol: string;
@@ -649,10 +663,18 @@ function PaidOnCard({
             )}
           </div>
         ) : (
-          <p className="text-sm text-ink-600">
-            Not paid yet. {formatMoney(collectedCents, symbol)} of{' '}
-            {formatMoney(collectibleCents, symbol)} collected so far.
-          </p>
+          <div>
+            <p className="text-sm text-ink-600">
+              Not paid yet. {formatMoney(collectedCents, symbol)} of{' '}
+              {formatMoney(collectibleCents, symbol)} collected so far.
+            </p>
+            {uncheckedCents > 0 && (
+              <p className="mt-1 text-xs text-ink-500">
+                {formatMoney(uncheckedCents, symbol)} of that is housemates' word for it, not
+                checked against your account yet.
+              </p>
+            )}
+          </div>
         )}
 
         <div className="flex shrink-0 gap-2">

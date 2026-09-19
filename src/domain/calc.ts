@@ -32,7 +32,7 @@ export interface RoomStatement {
   totalDueCents: number;
   directDueCents: number;
   paidCents: number;
-  pendingCents: number;
+  uncheckedCents: number;
   balanceCents: number;
   occupancy: Occupancy;
 }
@@ -46,6 +46,7 @@ export interface PeriodResult {
   billedCents: number;
   collectibleCents: number;
   collectedCents: number;
+  uncheckedCents: number;
   outstandingCents: number;
   warnings: string[];
 }
@@ -137,8 +138,10 @@ export function computePeriod(
         else directDueCents += line.shareCents;
       }
       const mine = periodPayments.filter((p) => p.roomId === room.id);
-      const paidCents = sum(mine.filter((p) => p.status === 'confirmed').map((p) => p.amountCents));
-      const pendingCents = sum(mine.filter((p) => p.status === 'claimed').map((p) => p.amountCents));
+      const paidCents = sum(mine.filter((p) => p.status !== 'rejected').map((p) => p.amountCents));
+      const uncheckedCents = sum(
+        mine.filter((p) => p.status === 'claimed').map((p) => p.amountCents),
+      );
       return {
         roomId: room.id,
         roomName: room.name,
@@ -147,7 +150,7 @@ export function computePeriod(
         totalDueCents,
         directDueCents,
         paidCents,
-        pendingCents,
+        uncheckedCents,
         balanceCents: totalDueCents - paidCents,
         occupancy: occupancyFor(period, room),
       };
@@ -156,6 +159,7 @@ export function computePeriod(
   const billedCents = sum(period.charges.map((c) => c.amountCents));
   const collectibleCents = sum(statements.map((s) => s.totalDueCents));
   const collectedCents = sum(statements.map((s) => s.paidCents));
+  const uncheckedCents = sum(statements.map((s) => s.uncheckedCents));
 
   return {
     periodId: period.id,
@@ -166,6 +170,7 @@ export function computePeriod(
     billedCents,
     collectibleCents,
     collectedCents,
+    uncheckedCents,
     outstandingCents: collectibleCents - collectedCents,
     warnings: warningsFor(period, charges),
   };
