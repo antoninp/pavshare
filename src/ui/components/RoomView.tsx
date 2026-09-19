@@ -494,7 +494,7 @@ function BillCard({
 
         <div className="mt-3 space-y-1 border-t-2 border-ink-200 pt-3">
           <div className="flex justify-between gap-4 font-semibold text-ink-900">
-            <span>Your share of {period.label}</span>
+            <span>Your share</span>
             <span className="tabular">{formatMoney(statement.totalDueCents, symbol)}</span>
           </div>
           {statement.paidCents > 0 && (
