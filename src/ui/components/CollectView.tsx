@@ -98,11 +98,8 @@ export default function CollectView({ household }: { household: Household }) {
   };
 
   const unreceiveFrom = async (mine: Payment[]) => {
-    if (!backend) return;
     for (const payment of mine) {
-      if (payment.status !== 'confirmed') continue;
-      if (payment.recordedBy === payment.reviewedBy) await backend.deletePayment(payment.id);
-      else await putBackToUnchecked(payment);
+      if (payment.status === 'confirmed') await putBackToUnchecked(payment);
     }
   };
 
