@@ -97,6 +97,15 @@ export default function CollectView({ household }: { household: Household }) {
     await recordFor(roomId, balanceCents, new Date().toISOString().slice(0, 10), '', '');
   };
 
+  const unreceiveFrom = async (mine: Payment[]) => {
+    if (!backend) return;
+    for (const payment of mine) {
+      if (payment.status !== 'confirmed') continue;
+      if (payment.recordedBy === payment.reviewedBy) await backend.deletePayment(payment.id);
+      else await putBackToUnchecked(payment);
+    }
+  };
+
   const deletePayment = async (payment: Payment) => {
     if (!backend) return;
     await backend.deletePayment(payment.id);
@@ -259,6 +268,7 @@ export default function CollectView({ household }: { household: Household }) {
                   const mine = recorded.filter((p) => p.roomId === statement.roomId);
                   const proof = mine.map((p) => proofFor(p.id)).find(Boolean);
                   const settled = statement.balanceCents <= 0;
+                  const received = settled && theirs.length === 0;
                   return (
                     <li key={statement.roomId} className="px-4 py-3 sm:px-5">
                       <div className="flex items-center justify-between gap-2">
@@ -300,34 +310,25 @@ export default function CollectView({ household }: { household: Household }) {
                           </button>
                         )}
                         </div>
-                        <div className="flex w-24 shrink-0 justify-end">
-                          {!settled || theirs.length > 0 ? (
-                            <Button
-                              variant="primary"
-                              className="w-full"
-                              onClick={() =>
-                                void receiveFrom(
-                                  statement.roomId,
-                                  statement.balanceCents,
-                                  theirs,
-                                )
+                        <label className="flex w-10 shrink-0 cursor-pointer items-center justify-end">
+                          {(statement.totalDueCents > 0 || mine.length > 0) && (
+                            <input
+                              type="checkbox"
+                              aria-label={`${statement.roomName} received`}
+                              checked={received}
+                              onChange={() =>
+                                received
+                                  ? void unreceiveFrom(mine)
+                                  : void receiveFrom(
+                                      statement.roomId,
+                                      statement.balanceCents,
+                                      theirs,
+                                    )
                               }
-                            >
-                              Received
-                            </Button>
-                          ) : (
-                            access.unlocked &&
-                            mine.length > 0 && (
-                              <Button
-                                variant="ghost"
-                                className="w-full"
-                                onClick={() => setRemoving(mine[0]!)}
-                              >
-                                ✕
-                              </Button>
-                            )
+                              className="h-7 w-7 cursor-pointer accent-emerald-600"
+                            />
                           )}
-                        </div>
+                        </label>
                       </div>
                     </li>
                   );
