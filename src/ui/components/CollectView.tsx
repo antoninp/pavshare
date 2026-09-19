@@ -16,7 +16,7 @@ import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } fro
 const DEFAULT_PAYEE = 'Example Property';
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, ledgerFor, access, collects, collectorOf } = household;
+  const { data, periods, resultsById, backend, auth, access, collects, collectorOf } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
   const collectable = useMemo(
@@ -247,38 +247,38 @@ export default function CollectView({ household }: { household: Household }) {
             ) : (
               <ul className="divide-y divide-ink-100">
                 {result.statements.map((statement) => {
-                  const overall = ledgerFor(statement.roomId).balanceCents;
                   const theirs = uncheckedHere.filter((p) => p.roomId === statement.roomId);
                   return (
                     <li
                       key={statement.roomId}
-                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5"
+                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-[8rem] flex-1">
                         <div className="flex items-center gap-2">
-                          <span className="font-medium text-ink-900">{statement.roomName}</span>
+                          <span className="truncate font-medium text-ink-900">
+                            {statement.roomName}
+                          </span>
                           {statement.balanceCents <= 0 && <Badge tone="green">paid</Badge>}
-                          {statement.uncheckedCents > 0 && (
-                            <Badge tone="neutral">not checked</Badge>
-                          )}
                         </div>
-                        <p className="text-xs text-ink-500">
-                          owes {formatMoney(statement.totalDueCents, symbol)}
-                          {statement.paidCents > 0 &&
-                            ` · paid ${formatMoney(statement.paidCents, symbol)}`}
-                          {overall !== statement.balanceCents &&
-                            (overall < 0
-                              ? ` · ${formatMoney(-overall, symbol)} in credit across all months`
-                              : ` · ${formatMoney(overall, symbol)} across all months`)}
-                        </p>
+                        {statement.paidCents > 0 && statement.balanceCents > 0 && (
+                          <p className="mt-0.5 text-xs text-ink-500">
+                            paid {formatMoney(statement.paidCents, symbol)} of{' '}
+                            {formatMoney(statement.totalDueCents, symbol)}
+                          </p>
+                        )}
                       </div>
-                      <div className="flex items-center gap-3">
+                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
                         <span
                           className={`font-semibold tabular ${
-                            statement.balanceCents > 0 ? 'text-ink-900' : 'text-emerald-600'
+                            statement.balanceCents > 0 ? 'text-ink-900' : 'text-ink-400'
                           }`}
                         >
-                          {formatMoney(statement.balanceCents, symbol)}
+                          {formatMoney(
+                            statement.balanceCents > 0
+                              ? statement.balanceCents
+                              : statement.paidCents,
+                            symbol,
+                          )}
                         </span>
                         {statement.balanceCents > 0 && (
                           <Button onClick={() => setRecordingFor(statement.roomId)}>Mark paid</Button>
