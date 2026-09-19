@@ -16,7 +16,7 @@ import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } fro
 const DEFAULT_PAYEE = 'Example Property';
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, access, collects, collectorOf } = household;
+  const { data, periods, resultsById, backend, auth, access, collects } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
   const collectable = useMemo(
@@ -198,11 +198,6 @@ export default function CollectView({ household }: { household: Household }) {
               {collectable.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.label}
-                  {!collects(p) && collectorOf(p).name ? ` · ${collectorOf(p).name}` : ''}
-                  {(uncheckedByPeriod.get(p.id)?.length ?? 0) > 0
-                    ? ` · ${uncheckedByPeriod.get(p.id)!.length} not checked`
-                    : ''}
-                  {p.settlement ? ' · landlord paid' : ''}
                 </option>
               ))}
             </select>
@@ -248,45 +243,54 @@ export default function CollectView({ household }: { household: Household }) {
               <ul className="divide-y divide-ink-100">
                 {result.statements.map((statement) => {
                   const theirs = uncheckedHere.filter((p) => p.roomId === statement.roomId);
+                  const mine = recorded.filter((p) => p.roomId === statement.roomId);
+                  const proof = mine.map((p) => proofFor(p.id)).find(Boolean);
                   return (
                     <li
                       key={statement.roomId}
-                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5"
+                      className="flex items-center justify-between gap-2 px-4 py-3 sm:px-5"
                     >
-                      <div className="min-w-[8rem] flex-1">
-                        <div className="flex items-center gap-2">
-                          <span className="truncate font-medium text-ink-900">
-                            {statement.roomName}
-                          </span>
-                          {statement.balanceCents <= 0 && <Badge tone="green">paid</Badge>}
-                        </div>
-                        {statement.paidCents > 0 && statement.balanceCents > 0 && (
-                          <p className="mt-0.5 text-xs text-ink-500">
-                            paid {formatMoney(statement.paidCents, symbol)} of{' '}
-                            {formatMoney(statement.totalDueCents, symbol)}
-                          </p>
-                        )}
+                      <div className="min-w-0 flex-1 truncate font-medium text-ink-900">
+                        {statement.roomName}
                       </div>
-                      <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
-                        <span
-                          className={`font-semibold tabular ${
-                            statement.balanceCents > 0 ? 'text-ink-900' : 'text-ink-400'
-                          }`}
-                        >
-                          {formatMoney(
-                            statement.balanceCents > 0
-                              ? statement.balanceCents
-                              : statement.paidCents,
-                            symbol,
-                          )}
-                        </span>
-                        {statement.balanceCents > 0 && (
-                          <Button onClick={() => setRecordingFor(statement.roomId)}>Mark paid</Button>
+                      <div className="flex shrink-0 items-center gap-2">
+                        {proof && (
+                          <Button variant="ghost" className="px-2" onClick={() => setPreview(proof)}>
+                            Proof
+                          </Button>
                         )}
-                        {theirs.length > 0 && (
+                        <div className="text-right">
+                          <div
+                            className={`font-semibold tabular ${
+                              statement.balanceCents > 0 ? 'text-ink-900' : 'text-ink-400'
+                            }`}
+                          >
+                            {formatMoney(
+                              statement.balanceCents > 0
+                                ? statement.balanceCents
+                                : statement.paidCents,
+                              symbol,
+                            )}
+                          </div>
+                          {statement.paidCents > 0 && statement.balanceCents > 0 && (
+                            <div className="whitespace-nowrap text-[11px] text-ink-400">
+                              {formatMoney(statement.paidCents, symbol)} paid so far
+                            </div>
+                          )}
+                        </div>
+                        {statement.balanceCents > 0 ? (
+                          <Button onClick={() => setRecordingFor(statement.roomId)}>Mark paid</Button>
+                        ) : theirs.length > 0 ? (
                           <Button variant="primary" onClick={() => void markReceived(theirs)}>
                             Received
                           </Button>
+                        ) : (
+                          access.unlocked &&
+                          mine.length > 0 && (
+                            <Button variant="ghost" onClick={() => setRemoving(mine[0]!)}>
+                              ✕
+                            </Button>
+                          )
                         )}
                       </div>
                     </li>
