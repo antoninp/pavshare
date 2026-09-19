@@ -258,7 +258,8 @@ export default function CollectView({ household }: { household: Household }) {
                           </span>
                         )}
                       </div>
-                      <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                      <div className="mt-1.5 flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
                         <span
                           className={`font-semibold tabular ${
                             settled ? 'text-ink-400' : 'text-ink-900'
@@ -285,20 +286,36 @@ export default function CollectView({ household }: { household: Household }) {
                             Proof
                           </button>
                         )}
-                        {!settled ? (
-                          <Button onClick={() => setRecordingFor(statement.roomId)}>Mark paid</Button>
-                        ) : theirs.length > 0 ? (
-                          <Button variant="primary" onClick={() => void markReceived(theirs)}>
-                            Received
-                          </Button>
-                        ) : (
-                          access.unlocked &&
-                          mine.length > 0 && (
-                            <Button variant="ghost" onClick={() => setRemoving(mine[0]!)}>
-                              ✕
+                        </div>
+                        <div className="flex w-24 shrink-0 justify-end">
+                          {!settled ? (
+                            <Button
+                              className="w-full"
+                              onClick={() => setRecordingFor(statement.roomId)}
+                            >
+                              Mark paid
                             </Button>
-                          )
-                        )}
+                          ) : theirs.length > 0 ? (
+                            <Button
+                              variant="primary"
+                              className="w-full"
+                              onClick={() => void markReceived(theirs)}
+                            >
+                              Received
+                            </Button>
+                          ) : (
+                            access.unlocked &&
+                            mine.length > 0 && (
+                              <Button
+                                variant="ghost"
+                                className="w-full"
+                                onClick={() => setRemoving(mine[0]!)}
+                              >
+                                ✕
+                              </Button>
+                            )
+                          )}
+                        </div>
                       </div>
                     </li>
                   );
@@ -317,9 +334,9 @@ export default function CollectView({ household }: { household: Household }) {
                   return (
                     <li
                       key={payment.id}
-                      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-2.5 text-sm sm:px-5"
+                      className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm sm:px-5"
                     >
-                      <div className="min-w-0">
+                      <div className="min-w-0 flex-1">
                         <span className="font-medium text-ink-800">{room?.name ?? '—'}</span>
                         <span className="ml-2 text-xs text-ink-500">
                           {formatDate(payment.paidOn, locale)}
@@ -330,8 +347,7 @@ export default function CollectView({ household }: { household: Household }) {
                             Told them: “{payment.reviewNote}”
                           </p>
                         )}
-                      </div>
-                      <div className="flex shrink-0 items-center gap-2">
+                        <div className="mt-1 flex flex-wrap items-center gap-2">
                         <span className="tabular text-ink-700">
                           {formatMoney(payment.amountCents, symbol)}
                         </span>
@@ -351,8 +367,15 @@ export default function CollectView({ household }: { household: Household }) {
                             Proof
                           </button>
                         )}
+                        </div>
+                      </div>
+                      <div className="flex w-10 shrink-0 justify-end">
                         {access.unlocked && (
-                          <Button variant="ghost" onClick={() => setRemoving(payment)}>
+                          <Button
+                            variant="ghost"
+                            className="w-full"
+                            onClick={() => setRemoving(payment)}
+                          >
                             ✕
                           </Button>
                         )}
