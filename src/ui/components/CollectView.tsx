@@ -478,14 +478,21 @@ function RemovePaymentDialog({
       }
     >
       <div className="space-y-2">
-        {payment.status === 'rejected' && (
+        {payment.status !== 'claimed' && (
           <button type="button" className={choiceClass} disabled={busy} onClick={run(onPutBack)}>
             <span className="block font-medium text-ink-900">Put back to waiting</span>
             <span className="mt-0.5 block text-xs text-ink-500">
               It goes back to the claims waiting for you, as though you had never looked at it.{' '}
-              {roomName} stops being told you haven't received it.
+              {payment.status === 'rejected'
+                ? `${roomName} stops being told you haven't received it.`
+                : `It stops counting against ${roomName}'s bill until you confirm it again.`}
             </span>
           </button>
+        )}
+        {payment.status === 'claimed' && (
+          <p className="px-1 pb-1 text-xs text-ink-500">
+            This payment is already waiting for you to confirm, so there is nothing to put back.
+          </p>
         )}
         <button
           type="button"
