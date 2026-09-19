@@ -195,6 +195,43 @@ describe('move-in and move-out dates', () => {
   });
 });
 
+describe('the spare cent', () => {
+  const router = (id: string) =>
+    charge({ id, amountCents: 1_000, houseIds: [HOUSE_A, HOUSE_B], basis: 'perPerson' });
+
+  const roundedUpIn = (periodId: string, chargeId: string) => {
+    const bill = period([router(chargeId)], { id: periodId });
+    const result = computePeriod(bill, rooms, []);
+    const shares = result.charges[0]!.shares;
+    const most = Math.max(...shares.map((s) => s.shareCents / s.weight));
+    return shares.filter((s) => s.shareCents / s.weight === most).map((s) => s.roomId);
+  };
+
+  it('does not fall on the same room every bill', () => {
+    const landed = new Set(
+      ['p-jul', 'p-aug', 'p-sep', 'p-oct', 'p-nov', 'p-dec'].flatMap((id) =>
+        roundedUpIn(id, 'router'),
+      ),
+    );
+    expect(landed.size).toBeGreaterThan(1);
+  });
+
+  it('does not fall on the same room for every charge of one bill', () => {
+    const landed = new Set(
+      ['router', 'broadband', 'water', 'power'].flatMap((id) => roundedUpIn('p-aug', id)),
+    );
+    expect(landed.size).toBeGreaterThan(1);
+  });
+
+  it('works the same out every time the same bill is opened', () => {
+    const bill = period([router('router')], { id: 'p-aug' });
+    const once = computePeriod(bill, rooms, []).charges[0]!.shares.map((s) => s.shareCents);
+    const twice = computePeriod(bill, rooms, []).charges[0]!.shares.map((s) => s.shareCents);
+    expect(twice).toEqual(once);
+    expect(once.reduce((a, b) => a + b, 0)).toBe(1_000);
+  });
+});
+
 describe('payments and balances', () => {
   const c = charge({ amountCents: 16_000 });
 

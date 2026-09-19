@@ -21,7 +21,7 @@ export function formatMoney(cents: number, symbol = '£'): string {
   return `${sign}${symbol}${whole!.replace(/\B(?=(\d{3})+(?!\d))/g, ',')}.${fraction}`;
 }
 
-export function allocate(totalCents: number, weights: number[]): number[] {
+export function allocate(totalCents: number, weights: number[], rotation = 0): number[] {
   const safe = weights.map((w) => (Number.isFinite(w) && w > 0 ? w : 0));
   const totalWeight = safe.reduce((a, b) => a + b, 0);
   if (totalWeight <= 0 || totalCents === 0) return safe.map(() => 0);
@@ -33,13 +33,30 @@ export function allocate(totalCents: number, weights: number[]): number[] {
   const parts = exact.map((v) => Math.floor(v));
   let leftover = target - parts.reduce((a, b) => a + b, 0);
 
-  const order = exact
+  const ranked = exact
     .map((v, i) => ({ i, frac: v - Math.floor(v) }))
+    .filter((e) => safe[e.i]! > 0)
     .sort((a, b) => b.frac - a.frac || a.i - b.i);
 
-  const candidates = order.filter((o) => safe[o.i]! > 0);
+  const tiedGroups: number[][] = [];
+  let lastFrac = Number.NaN;
+  for (const entry of ranked) {
+    if (tiedGroups.length > 0 && Math.abs(entry.frac - lastFrac) <= 1e-9) {
+      tiedGroups[tiedGroups.length - 1]!.push(entry.i);
+    } else {
+      tiedGroups.push([entry.i]);
+      lastFrac = entry.frac;
+    }
+  }
+
+  const candidates: number[] = [];
+  for (const tied of tiedGroups) {
+    const start = ((Math.trunc(rotation) % tied.length) + tied.length) % tied.length;
+    for (let k = 0; k < tied.length; k++) candidates.push(tied[(start + k) % tied.length]!);
+  }
+
   for (let k = 0; leftover > 0 && candidates.length > 0; k++) {
-    const idx = candidates[k % candidates.length]!.i;
+    const idx = candidates[k % candidates.length]!;
     parts[idx] = parts[idx]! + 1;
     leftover--;
   }

@@ -91,7 +91,11 @@ export function splitCharge(
     .map((entry) => ({ ...entry, weight: weightFor(charge, entry.room, entry.occ) }))
     .filter((entry) => entry.weight > 0);
 
-  const shareCents = allocate(charge.amountCents, eligible.map((e) => e.weight));
+  const shareCents = allocate(
+    charge.amountCents,
+    eligible.map((e) => e.weight),
+    stableNumber(`${period.id}:${charge.id}`),
+  );
 
   const shares: ChargeShare[] = eligible.map((entry, i) => ({
     chargeId: charge.id,
@@ -241,6 +245,20 @@ export function buildLedger(
     });
   }
   return { roomId, entries, balanceCents: running };
+}
+
+function stableNumber(text: string): number {
+  let hash = 2_166_136_261;
+  for (let index = 0; index < text.length; index++) {
+    hash ^= text.charCodeAt(index);
+    hash = Math.imul(hash, 16_777_619);
+  }
+  hash ^= hash >>> 16;
+  hash = Math.imul(hash, 2_246_822_507);
+  hash ^= hash >>> 13;
+  hash = Math.imul(hash, 3_266_489_909);
+  hash ^= hash >>> 16;
+  return hash >>> 0;
 }
 
 export function daysBetween(startISO: string, endISO: string): number {

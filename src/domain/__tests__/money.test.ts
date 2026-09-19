@@ -50,7 +50,32 @@ describe('allocate', () => {
     for (const [total, weights] of cases) {
       const parts = allocate(total, weights);
       expect(parts.reduce((a, b) => a + b, 0)).toBe(total);
+      for (const rotation of [1, 3, 7, 12]) {
+        const rotated = allocate(total, weights, rotation);
+        expect(rotated.reduce((a, b) => a + b, 0)).toBe(total);
+        expect(rotated.every((p, i) => Math.abs(p - parts[i]!) <= 1)).toBe(true);
+      }
     }
+  });
+
+  it('moves the spare cent when the rotation moves', () => {
+    const weights = [2, 3, 2, 2, 2, 2, 1, 1];
+    const roundedUp = (rotation: number) =>
+      allocate(1000, weights, rotation)
+        .map((cents, i) => ({ cents, i }))
+        .filter(({ cents, i }) => weights[i] === 2 && cents === 134)
+        .map(({ i }) => i);
+
+    for (let rotation = 0; rotation < 8; rotation++) {
+      expect(roundedUp(rotation)).toHaveLength(1);
+    }
+    const landed = new Set([0, 1, 2, 3, 4, 5, 6, 7].map((r) => roundedUp(r)[0]));
+    expect(landed.size).toBeGreaterThan(1);
+  });
+
+  it('gives the same answer for the same rotation, every time', () => {
+    const weights = [2, 3, 2, 2, 2, 2, 1, 1];
+    expect(allocate(1000, weights, 5)).toEqual(allocate(1000, weights, 5));
   });
 
   it('splits evenly when weights are equal, spreading the odd cents', () => {
