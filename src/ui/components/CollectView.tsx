@@ -15,6 +15,10 @@ import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } fro
 
 const DEFAULT_PAYEE = 'Example Property';
 
+const CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition';
+const PROOF_CHIP = `${CHIP} bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800`;
+const ADD_PROOF_CHIP = `${CHIP} cursor-pointer bg-ink-100 text-ink-500 hover:bg-ink-200 hover:text-ink-700`;
+
 export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, access, collects } = household;
   const symbol = data.settings.currencySymbol;
@@ -296,7 +300,7 @@ export default function CollectView({ household }: { household: Household }) {
                             type="button"
                             title={proof.name}
                             onClick={() => setPreview(proof)}
-                            className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
+                            className={PROOF_CHIP}
                           >
                             <span aria-hidden>🧾</span>
                             Proof
@@ -382,7 +386,7 @@ export default function CollectView({ household }: { household: Household }) {
                             type="button"
                             title={proofFor(payment.id)!.name}
                             onClick={() => setPreview(proofFor(payment.id)!)}
-                            className="inline-flex items-center gap-1 rounded-md bg-ink-100 px-1.5 py-0.5 text-[11px] font-medium text-ink-600 transition hover:bg-ink-200 hover:text-ink-800"
+                            className={PROOF_CHIP}
                           >
                             <span aria-hidden>🧾</span>
                             Proof
@@ -391,7 +395,7 @@ export default function CollectView({ household }: { household: Household }) {
                           access.runBills && (
                             <label
                               title="Keep a screenshot of this payment"
-                              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-ink-300 px-1.5 py-0.5 text-[11px] font-medium text-ink-500 transition hover:border-ink-400 hover:text-ink-700"
+                              className={ADD_PROOF_CHIP}
                             >
                               <span aria-hidden>＋</span>
                               Add proof
