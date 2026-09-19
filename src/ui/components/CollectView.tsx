@@ -32,6 +32,7 @@ export default function CollectView({ household }: { household: Household }) {
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
   const [removing, setRemoving] = useState<Payment | null>(null);
+  const [proofError, setProofError] = useState<string | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
@@ -96,6 +97,21 @@ export default function CollectView({ household }: { household: Household }) {
   };
 
   const proofFor = (paymentId: string) => data.attachments.find((a) => a.paymentId === paymentId);
+
+  const addProof = async (payment: Payment, file: File) => {
+    if (!backend || !active) return;
+    setProofError(null);
+    try {
+      const room = data.rooms.find((r) => r.id === payment.roomId)?.name ?? 'Room';
+      const taken = data.attachments.map((a) => a.name);
+      const named = new File([file], billFileName(`${room} paid ${active.label}`, file.name, taken), {
+        type: file.type,
+      });
+      await backend.addAttachment(active.id, named, { paymentId: payment.id });
+    } catch (err) {
+      setProofError((err as Error)?.message ?? 'That file could not be kept.');
+    }
+  };
 
   const recordFor = async (
     roomId: string,
@@ -325,6 +341,11 @@ export default function CollectView({ household }: { household: Household }) {
           </Card>
 
           <Card title="Payments recorded" subtitle={`Against ${active.label}, most recent first.`}>
+            {proofError && (
+              <div className="px-4 pt-3 sm:px-5">
+                <Banner tone="error">{proofError}</Banner>
+              </div>
+            )}
             {recorded.length === 0 ? (
               <Empty>No payments against this bill yet.</Empty>
             ) : (
@@ -356,7 +377,7 @@ export default function CollectView({ household }: { household: Household }) {
                           <Badge tone="neutral">not checked</Badge>
                         )}
                         {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
-                        {proofFor(payment.id) && (
+                        {proofFor(payment.id) ? (
                           <button
                             type="button"
                             title={proofFor(payment.id)!.name}
@@ -366,6 +387,26 @@ export default function CollectView({ household }: { household: Household }) {
                             <span aria-hidden>🧾</span>
                             Proof
                           </button>
+                        ) : (
+                          access.runBills && (
+                            <label
+                              title="Keep a screenshot of this payment"
+                              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-dashed border-ink-300 px-1.5 py-0.5 text-[11px] font-medium text-ink-500 transition hover:border-ink-400 hover:text-ink-700"
+                            >
+                              <span aria-hidden>＋</span>
+                              Add proof
+                              <input
+                                type="file"
+                                accept="image/*,application/pdf"
+                                className="sr-only"
+                                onChange={(event) => {
+                                  const file = event.target.files?.[0];
+                                  event.target.value = '';
+                                  if (file) void addProof(payment, file);
+                                }}
+                              />
+                            </label>
+                          )
                         )}
                         </div>
                       </div>
