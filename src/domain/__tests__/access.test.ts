@@ -15,6 +15,7 @@ describe('accessFor', () => {
 
   it('lets a manager run the bills but keeps the riskier parts locked', () => {
     expect(accessFor('manager', false)).toEqual({
+      member: true,
       runBills: true,
       unlocked: false,
       managePeople: true,
@@ -29,7 +30,8 @@ describe('accessFor', () => {
 
   it('gives a room, or a login with no profile yet, nothing to run', () => {
     for (const role of ['room', undefined] as const) {
-      expect(accessFor(role, true)).toEqual({
+      expect(accessFor(role, true, 'r1')).toEqual({
+        member: true,
         runBills: false,
         unlocked: false,
         managePeople: false,
@@ -37,6 +39,18 @@ describe('accessFor', () => {
         hasAdminMode: false,
       });
     }
+  });
+
+  it('counts nobody as in the house until they are in a room', () => {
+    expect(accessFor('room', false).member).toBe(false);
+    expect(accessFor(undefined, false).member).toBe(false);
+    expect(accessFor('room', false, null).member).toBe(false);
+    expect(accessFor('room', false, '').member).toBe(false);
+
+    expect(accessFor('room', false, 'r1').member).toBe(true);
+
+    expect(accessFor('admin', false).member).toBe(true);
+    expect(accessFor('manager', false).member).toBe(true);
   });
 });
 

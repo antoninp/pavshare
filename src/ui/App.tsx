@@ -66,6 +66,24 @@ export default function App() {
     return <LoginScreen backend={backend} data={data} />;
   }
 
+  if (!access.member) {
+    return (
+      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-4 p-6">
+        <div>
+          <h1 className="text-base font-semibold text-ink-900">You're signed in</h1>
+          <p className="mt-0.5 text-xs text-ink-500">
+            {auth.user.displayName || auth.user.email}
+          </p>
+        </div>
+        <Banner tone="info">
+          Your login is not linked to a room yet, so there is nothing to show. Ask whoever runs the
+          bills to add you under <strong>People</strong>, then sign in again.
+        </Banner>
+        <Button onClick={() => void backend.signOut()}>Sign out</Button>
+      </div>
+    );
+  }
+
   const tabs = access.runBills
     ? [
         ...(household.myRoomId ? ROOM_TABS : []),

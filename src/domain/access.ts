@@ -3,6 +3,7 @@
 import type { BillPeriod, Role } from './types';
 
 export interface Access {
+  member: boolean;
   runBills: boolean;
   unlocked: boolean;
   managePeople: boolean;
@@ -10,14 +11,18 @@ export interface Access {
   hasAdminMode: boolean;
 }
 
-export function accessFor(role: Role | undefined, adminMode: boolean): Access {
+export function accessFor(
+  role: Role | undefined,
+  adminMode: boolean,
+  roomId?: string | null,
+): Access {
   switch (role) {
     case 'admin':
-      return { runBills: true, unlocked: true, managePeople: true, manageAdmins: true, hasAdminMode: false };
+      return { member: true, runBills: true, unlocked: true, managePeople: true, manageAdmins: true, hasAdminMode: false };
     case 'manager':
-      return { runBills: true, unlocked: adminMode, managePeople: true, manageAdmins: false, hasAdminMode: true };
+      return { member: true, runBills: true, unlocked: adminMode, managePeople: true, manageAdmins: false, hasAdminMode: true };
     default:
-      return { runBills: false, unlocked: false, managePeople: false, manageAdmins: false, hasAdminMode: false };
+      return { member: !!roomId, runBills: false, unlocked: false, managePeople: false, manageAdmins: false, hasAdminMode: false };
   }
 }
 

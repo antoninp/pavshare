@@ -101,7 +101,7 @@ export function useHousehold(): Household {
 
   const liveMe = auth.user ? data.users.find((u) => u.uid === auth.user!.uid) : undefined;
   const me = liveMe ? { ...auth, user: liveMe } : auth;
-  const access = accessFor(me.user?.role, adminMode);
+  const access = accessFor(me.user?.role, adminMode, me.user?.roomId);
   const collectorOf = (period: Pick<BillPeriod, 'collectorUid'>) => {
     const person = period.collectorUid ? data.users.find((u) => u.uid === period.collectorUid) : undefined;
     return {
