@@ -568,7 +568,9 @@ function MonthTable({
       <table className="w-full min-w-[30rem] text-sm">
         <thead>
           <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
-            <th className="sticky left-0 z-[1] bg-white py-2 pl-4 pr-3 font-medium sm:pl-5">Month</th>
+            <th className="sticky left-0 z-[1] w-0 bg-white py-2 pl-4 pr-3 font-medium sm:pl-5">
+              Month
+            </th>
             {categories.map((label) => (
               <th key={label} className="px-3 text-right font-medium">
                 {label}
@@ -580,11 +582,14 @@ function MonthTable({
         <tbody className="divide-y divide-ink-100">
           {[...rows].reverse().map((row) => (
             <tr key={row.month.key}>
-              <td className="sticky left-0 z-[1] whitespace-nowrap bg-white py-2 pl-4 pr-3 font-medium text-ink-800 sm:pl-5">
-                {monthName(row.month.key, locale)}
-                {row.waiting.length > 0 && (
-                  <span className="ml-1.5 text-xs font-normal text-ink-400">incomplete</span>
-                )}
+              <td
+                className={`sticky left-0 z-[1] w-0 whitespace-nowrap bg-white py-2 pl-4 pr-3 font-medium sm:pl-5 ${
+                  row.waiting.length > 0 ? 'text-ink-400' : 'text-ink-800'
+                }`}
+                title={row.waiting.length > 0 ? 'Still waiting on a bill' : undefined}
+              >
+                {shortMonthName(row.month.key, locale)}
+                {row.waiting.length > 0 && <span className="sr-only"> (still waiting on a bill)</span>}
               </td>
               {row.values.map((value, index) => (
                 <td key={categories[index]} className="px-3 text-right tabular text-ink-600">
@@ -929,6 +934,14 @@ function formatTick(cents: number, symbol: string, small: boolean): string {
 function formatValue(cents: number, symbol: string, measure: Measure): string {
   const money = formatMoney(Math.round(cents), symbol);
   return measure === 'person' ? `${money}/wk` : money;
+}
+
+function shortMonthName(key: string, locale: string): string {
+  return new Date(`${key}-01T00:00:00Z`).toLocaleDateString(locale, {
+    month: 'short',
+    year: 'numeric',
+    timeZone: 'UTC',
+  });
 }
 
 function monthName(key: string, locale: string): string {
