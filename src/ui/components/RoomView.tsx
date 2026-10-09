@@ -147,9 +147,11 @@ export default function RoomView({
   const opened = bills.find((b) => b.period.id === openId);
   const onPage = new Set(shown.map((b) => b.period.id));
   const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
-  const billCardFor = (bill: Bill) => (
+  const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
       key={bill.period.id}
+      detail={detail}
+      onOpen={() => setOpenId(bill.period.id)}
       bill={bill}
       symbol={symbol}
       locale={locale}
@@ -168,7 +170,23 @@ export default function RoomView({
         <ChevronLeftIcon className="size-[18px]" />
         My share
       </Button>
-      {billCardFor(opened)}
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0">
+        {billCardFor(opened, true)}
+        <AboutBill
+          period={opened.period}
+          statement={opened.statement}
+          collector={collectorOf(opened.period).name}
+          locale={locale}
+        />
+      </div>
+      <Card title="The whole house's split">
+        <SplitTable
+          period={opened.period}
+          result={opened.result}
+          symbol={symbol}
+          highlightRoomId={opened.statement.roomId}
+        />
+      </Card>
     </>
   );
 
@@ -259,7 +277,7 @@ export default function RoomView({
                 <Empty>No bills have been published for you yet.</Empty>
               </Card>
             ) : (
-              shown.map(billCardFor)
+              shown.map((bill) => billCardFor(bill))
             )}
             {earlier.length > 0 && (
             <Card title="Earlier bills">
@@ -406,6 +424,62 @@ function PayDetails({ text }: { text: string }) {
   );
 }
 
+function AboutBill({
+  period,
+  statement,
+  collector,
+  locale,
+}: {
+  period: BillPeriod;
+  statement: RoomStatement;
+  collector: string | null;
+  locale: string;
+}) {
+  const sources = [
+    ...new Map(
+      period.charges
+        .filter((charge) => charge.source)
+        .map((charge) => [charge.source, charge.reference] as const),
+    ),
+  ];
+  const { persons, occupiedDays } = statement.occupancy;
+  const rows: Array<[string, string]> = [
+    ...(sources.length > 0
+      ? [
+          [
+            'From',
+            sources
+              .map(([source, reference]) => (reference ? `${source}, invoice ${reference}` : source))
+              .join('\n'),
+          ] as [string, string],
+        ]
+      : []),
+    ['Covers', `${formatDateRange(period.startDate, period.endDate, locale)}, ${period.daysInPeriod} days`],
+    ...(period.issueDate ? [['Invoice date', formatDate(period.issueDate, locale)] as [string, string]] : []),
+    ...(period.dueDate ? [['Due', formatDate(period.dueDate, locale)] as [string, string]] : []),
+    ['Collected by', collector ?? 'Whoever runs the bills'],
+    [
+      'Your room',
+      `${persons} ${persons === 1 ? 'person' : 'people'}` +
+        (occupiedDays !== period.daysInPeriod
+          ? `, for ${occupiedDays} of ${period.daysInPeriod} days`
+          : `, all ${period.daysInPeriod} days`),
+    ],
+  ];
+  return (
+    <Card title="About this bill">
+      <dl className="divide-y divide-ink-100">
+        {rows.map(([label, value], index) => (
+          <div key={`${label}-${index}`} className="flex gap-4 px-4 py-2.5 text-sm sm:px-5">
+            <dt className="w-24 shrink-0 text-ink-500">{label}</dt>
+            <dd className="min-w-0 whitespace-pre-line text-ink-900">{value}</dd>
+          </div>
+        ))}
+      </dl>
+    </Card>
+  );
+}
+
 function BillCard({
   bill,
   symbol,
@@ -414,6 +488,8 @@ function BillCard({
   notReceived = [],
   receipt,
   files = [],
+  detail = false,
+  onOpen,
   onPay,
   onView,
 }: {
@@ -424,12 +500,13 @@ function BillCard({
   notReceived?: Payment[];
   receipt?: Attachment;
   files?: Attachment[];
+  detail?: boolean;
+  onOpen?: () => void;
   onPay: () => void;
   onView: (file: Attachment) => void;
 }) {
-  const { period, statement, result } = bill;
+  const { period, statement } = bill;
   const settlement = period.settlement;
-  const [showSplit, setShowSplit] = useState(false);
   const owing = statement.balanceCents > 0;
 
   return (
@@ -508,6 +585,18 @@ function BillCard({
                           : `house ${charge.houseIds[0]} only`}
                       {!charge.collect && ', paid direct'}
                     </div>
+                    {detail && (
+                      <div className="mt-0.5 text-xs text-ink-500">
+                        {charge.coversFrom && charge.coversTo
+                          ? `${formatDateRange(charge.coversFrom, charge.coversTo, locale)}, `
+                          : ''}
+                        {charge.basis === 'perPerson'
+                          ? 'split by people'
+                          : charge.basis === 'perRoom'
+                            ? 'split equally by room'
+                            : 'split by set shares'}
+                      </div>
+                    )}
                   </div>
                 </div>
                 <div className="shrink-0 font-medium tabular text-ink-900">
@@ -573,29 +662,19 @@ function BillCard({
           </div>
         )}
 
-        <button
-          type="button"
-          onClick={() => setShowSplit((v) => !v)}
-          className="mt-3 text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
-          aria-expanded={showSplit}
-        >
-          {showSplit ? '− Hide the whole split' : "+ See the whole house's split"}
-        </button>
+        {!detail && onOpen && (
+          <button
+            type="button"
+            onClick={onOpen}
+            className="mt-3 text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+          >
+            + See the bill in full
+          </button>
+        )}
       </div>
 
-      {showSplit && (
-        <div className={`border-t border-ink-100 ${owing ? 'border-b' : ''}`}>
-          <SplitTable
-            period={period}
-            result={result}
-            symbol={symbol}
-            highlightRoomId={statement.roomId}
-          />
-        </div>
-      )}
-
       {owing && (
-        <div className={`px-4 pb-4 sm:px-5 ${showSplit ? 'pt-4' : ''}`}>
+        <div className="px-4 pb-4 sm:px-5">
           <Button variant="primary" className="w-full" onClick={onPay}>
             {statement.paidCents > 0 ? 'Pay the rest' : "I've paid this"}
           </Button>
