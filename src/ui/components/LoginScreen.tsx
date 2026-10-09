@@ -15,7 +15,7 @@ export default function LoginScreen({
 }) {
   return (
     <main
-      className="on-night min-h-full bg-ink-900 text-wall lg:flex lg:items-center"
+      className="on-night min-h-full bg-night text-wall lg:flex lg:items-center"
       style={{ paddingTop: 'var(--sat)', paddingBottom: 'var(--sab)' }}
     >
       <div className="mx-auto grid w-full max-w-md gap-6 px-4 pb-10 pt-4 lg:max-w-5xl lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-14 lg:px-8 lg:pt-16">

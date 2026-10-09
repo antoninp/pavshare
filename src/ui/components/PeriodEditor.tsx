@@ -313,7 +313,7 @@ export default function PeriodEditor({
                         )}
                         {!charge.collect && <Badge tone="amber">paid direct</Badge>}
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-ink-500">
+                      <p className="mt-0.5 text-xs leading-snug text-ink-500">
                         {charge.source || 'no source noted'}
                         {charge.reference && ` #${charge.reference}`}
                         {', '}

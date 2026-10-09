@@ -58,7 +58,7 @@ export default function FilePreview({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex bg-ink-900/80 sm:p-6"
+      className="fixed inset-0 z-50 flex bg-scrim/80 sm:p-6"
       onClick={onClose}
       role="presentation"
     >

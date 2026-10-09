@@ -61,7 +61,7 @@ function AdminModeLock({ on, onToggle }: { on: boolean; onToggle: () => void }) 
           : 'Admin mode is off. Published bills are locked.'
       }
       className={`inline-flex size-11 items-center justify-center rounded-xl transition active:scale-95 sm:size-10 ${
-        on ? 'bg-red-500 text-white hover:bg-red-600' : 'text-wall/80 hover:bg-white/10 hover:text-wall'
+        on ? 'bg-red-500 text-snow hover:bg-red-600' : 'text-wall/80 hover:bg-snow/10 hover:text-wall'
       }`}
     >
       {on ? <LockOpenIcon /> : <LockIcon />}
@@ -101,7 +101,7 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
       }
     >
       <div className="flex items-center gap-4">
-        <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-ink-900 font-display text-xl font-semibold text-wall">
+        <span className="inline-flex size-14 shrink-0 items-center justify-center rounded-full bg-night font-display text-xl font-semibold text-wall">
           {initialsOf(name)}
         </span>
         <div className="min-w-0">
@@ -152,7 +152,7 @@ export default function App() {
 
   if (!backend || auth.status === 'loading') {
     return (
-      <div className="flex min-h-full items-center justify-center bg-ink-900">
+      <div className="flex min-h-full items-center justify-center bg-night">
         <img
           src="/icon-192.png"
           alt="Loading"
@@ -170,7 +170,10 @@ export default function App() {
 
   if (!access.member) {
     return (
-      <div className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-5 p-6">
+      <div
+        className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-5 p-6"
+        style={{ paddingTop: 'calc(var(--sat) + 1.5rem)', paddingBottom: 'calc(var(--sab) + 1.5rem)' }}
+      >
         <div className="flex items-center gap-3">
           <img src="/icon-192.png" alt="" width={48} height={48} className="size-12 rounded-xl" />
           <div className="min-w-0">
@@ -218,7 +221,7 @@ export default function App() {
 
   return (
     <div className="flex min-h-full flex-col">
-      <header className="on-night sticky top-0 z-20 bg-ink-900 text-wall no-print">
+      <header className="on-night sticky top-0 z-20 bg-night text-wall no-print">
         <div
           className="mx-auto w-full max-w-5xl px-4 sm:px-6"
           style={{ paddingTop: 'calc(var(--sat) + 0.625rem)' }}
@@ -230,7 +233,7 @@ export default function App() {
                 alt=""
                 width={36}
                 height={36}
-                className="size-9 shrink-0 rounded-[10px] ring-1 ring-white/10"
+                className="size-9 shrink-0 rounded-[10px] ring-1 ring-snow/10"
               />
               <div className="min-w-0">
                 <h1 className="truncate text-base font-semibold leading-tight text-wall sm:text-[17px]">
@@ -241,7 +244,7 @@ export default function App() {
                     {name}, {roleName(auth.user.role)}
                   </span>
                   {backend.kind === 'demo' && (
-                    <span className="shrink-0 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold leading-4 text-ink-950">
+                    <span className="shrink-0 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold leading-4 text-night">
                       Demo
                     </span>
                   )}
@@ -257,7 +260,7 @@ export default function App() {
                 onOpen={(notification) => go(notification.kind === 'claim' ? 'collect' : 'bills')}
               />
               <IconButton onNight label="Your account" onClick={() => setAccountOpen(true)}>
-                <span className="inline-flex size-8 items-center justify-center rounded-full bg-wall font-display text-[13px] font-semibold text-ink-900">
+                <span className="inline-flex size-8 items-center justify-center rounded-full bg-wall font-display text-[13px] font-semibold text-night">
                   {initialsOf(name)}
                 </span>
               </IconButton>
@@ -291,16 +294,16 @@ export default function App() {
         </div>
 
         {access.hasAdminMode && adminMode && (
-          <div className="bg-red-600 text-white">
+          <div className="bg-red-600 text-snow">
             <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
               <p className="min-w-0 text-[13px] leading-snug">
                 <strong className="font-semibold">Admin mode is on.</strong>{' '}
-                <span className="text-white/85">Published bills, deleting and settings are unlocked.</span>
+                <span className="text-snow/85">Published bills, deleting and settings are unlocked.</span>
               </p>
               <button
                 type="button"
                 onClick={exitAdminMode}
-                className="shrink-0 rounded-lg bg-white/15 px-2.5 py-1 text-[13px] font-semibold transition hover:bg-white/25"
+                className="shrink-0 rounded-lg bg-snow/15 px-2.5 py-1 text-[13px] font-semibold transition hover:bg-snow/25"
               >
                 Switch off
               </button>
@@ -358,7 +361,7 @@ export default function App() {
                 >
                   <span
                     className={`flex h-7 w-12 items-center justify-center rounded-full transition [&>svg]:size-[21px] ${
-                      on ? 'bg-ink-900 text-wall' : ''
+                      on ? 'bg-ink-900 text-white' : ''
                     }`}
                   >
                     {t.icon}

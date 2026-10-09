@@ -78,7 +78,7 @@ export function IconButton({
       {...props}
       className={`relative inline-flex size-11 shrink-0 items-center sm:size-10 justify-center rounded-xl transition active:scale-95 ${
         onNight
-          ? 'text-wall/80 hover:bg-white/10 hover:text-wall'
+          ? 'text-wall/80 hover:bg-snow/10 hover:text-wall'
           : 'text-ink-500 hover:bg-ink-100 hover:text-ink-900'
       } ${className}`}
     >
@@ -210,7 +210,7 @@ export function Segmented<T extends string | number>({
             onClick={() => onChange(option.value)}
             className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition sm:px-3 ${
               on
-                ? 'bg-white text-ink-900 shadow-[0_1px_2px_rgba(30,34,45,0.14),0_0_0_1px_rgba(30,34,45,0.05)]'
+                ? 'bg-white text-ink-900 shadow-[0_1px_2px_rgba(30,34,45,0.14),0_0_0_1px_rgba(30,34,45,0.05)] dark:bg-ink-300'
                 : 'text-ink-500 hover:text-ink-900'
             }`}
           >

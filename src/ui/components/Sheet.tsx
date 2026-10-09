@@ -76,7 +76,7 @@ export default function Sheet({
     <div
       role="dialog"
       aria-modal="true"
-      className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-ink-950/45 pt-[calc(var(--sat)+0.75rem)] sm:items-center sm:p-4"
+      className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-scrim/55 pt-[calc(var(--sat)+0.75rem)] sm:items-center sm:p-4"
     >
       {onSubmit ? (
         <form onSubmit={onSubmit} className={className}>

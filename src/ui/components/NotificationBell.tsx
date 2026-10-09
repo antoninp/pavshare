@@ -68,7 +68,7 @@ export default function NotificationBell({
       <IconButton onNight onClick={show} label={count > 0 ? `What's new, ${count} new` : "What's new"}>
         <BellIcon />
         {count > 0 && (
-          <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-ink-900">
+          <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-snow ring-2 ring-night">
             {count > 9 ? '9+' : count}
           </span>
         )}
