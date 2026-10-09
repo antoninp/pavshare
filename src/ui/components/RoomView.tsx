@@ -11,6 +11,7 @@ import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
 import { moneyFor } from '../../domain/whatFor';
+import { LandlordRow } from './proof';
 import SplitTable from './SplitTable';
 import {
   CheckIcon,
@@ -604,26 +605,23 @@ function BillCard({
         )}
 
         {(settlement || statement.paidCents > 0) && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-ink-50 px-3.5 py-2.5 text-sm">
-          <span className="flex min-w-0 items-center gap-2.5">
-            <HouseIcon
-              className={`size-[18px] ${settlement ? 'text-emerald-600' : 'text-ink-400'}`}
+          <div className="mt-4">
+            <LandlordRow
+              paid={!!settlement}
+              receipt={receipt}
+              onView={onView}
+              text={
+                settlement ? (
+                  <span className="text-ink-700">
+                    <span className="font-semibold text-ink-900">Paid to {settlement.paidTo}</span>{' '}
+                    on {formatDate(settlement.paidOn, locale)}
+                  </span>
+                ) : (
+                  <span className="text-ink-600">Not paid to the landlord yet</span>
+                )
+              }
             />
-            {settlement ? (
-              <span className="text-ink-700">
-                <span className="font-semibold text-ink-900">Paid to {settlement.paidTo}</span> on{' '}
-                {formatDate(settlement.paidOn, locale)}
-              </span>
-            ) : (
-              <span className="text-ink-600">Not paid to the landlord yet</span>
-            )}
-          </span>
-          {receipt && (
-            <Button variant="ghost" className="-my-1 -mr-1.5 shrink-0" onClick={() => onView(receipt)}>
-              Proof
-            </Button>
-          )}
-        </div>
+          </div>
         )}
 
         {statement.occupancy.occupiedDays !== period.daysInPeriod && (

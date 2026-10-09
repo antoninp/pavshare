@@ -8,6 +8,7 @@ import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
+import { LandlordRow } from './proof';
 import ShareButtons from './ShareButtons';
 import Sheet, { focusOnOpen } from './Sheet';
 import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMessage';
@@ -747,26 +748,34 @@ function PaidOnCard({
   const settlement = period.settlement;
 
   return (
-    <Card
-      title={
-        <span className="flex items-center gap-2">
-          <HouseIcon className={`size-5 ${settlement ? 'text-emerald-600' : 'text-ink-400'}`} />
-          Paid to the landlord
-        </span>
-      }
-    >
-      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
+    <Card title="Paid to the landlord">
+      <div className="space-y-3 px-4 py-4 sm:px-5">
         {settlement ? (
-          <div className="min-w-0">
-            <p className="font-medium text-ink-900">
-              {formatMoney(settlement.amountCents, symbol)} to {settlement.paidTo}
-            </p>
-            <p className="text-xs text-ink-500">
-              {formatDate(settlement.paidOn, locale)}
-              {settlement.method && `, ${settlement.method}`}
-              {settlement.note && `. ${settlement.note}`}
-            </p>
-            <div className="mt-3">
+          <>
+            <LandlordRow
+              paid
+              receipt={receipt}
+              onView={onView}
+              text={
+                <>
+                  <span className="block font-semibold text-ink-900">
+                    {formatMoney(settlement.amountCents, symbol)} to {settlement.paidTo}
+                  </span>
+                  <span className="block text-xs text-ink-500">
+                    {formatDate(settlement.paidOn, locale)}
+                    {settlement.method && `, ${settlement.method}`}
+                    {settlement.note && `. ${settlement.note}`}
+                  </span>
+                </>
+              }
+            />
+            {collectedCents < settlement.amountCents && (
+              <p className="text-xs text-ink-600">
+                {formatMoney(settlement.amountCents - collectedCents, symbol)} still to come in from
+                the house.
+              </p>
+            )}
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <ShareButtons
                 message={paidOnMessage({
                   label: period.label,
@@ -777,39 +786,34 @@ function PaidOnCard({
                   url: window.location.origin,
                 })}
               />
+              {canRemove && (
+                <Button variant="ghost" onClick={onRemove}>
+                  Remove
+                </Button>
+              )}
             </div>
-            {collectedCents < settlement.amountCents && (
-              <p className="mt-1 text-xs text-ink-600">
-                {formatMoney(settlement.amountCents - collectedCents, symbol)} still to come in from
-                the house.
-              </p>
-            )}
-          </div>
+          </>
         ) : (
-          <div>
-            <p className="text-sm text-ink-600">Not paid yet.</p>
-            {uncheckedCents > 0 && (
-              <p className="mt-1 text-xs text-ink-500">
-                {formatMoney(uncheckedCents, symbol)} of what is in is not checked against your
-                account yet.
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="min-w-0">
+              <p className="flex items-center gap-2 text-sm text-ink-600">
+                <HouseIcon className="size-[18px] text-ink-400" />
+                Not paid yet.
               </p>
+              {uncheckedCents > 0 && (
+                <p className="mt-1 text-xs text-ink-500">
+                  {formatMoney(uncheckedCents, symbol)} of what is in is not checked against your
+                  account yet.
+                </p>
+              )}
+            </div>
+            {canRecord && (
+              <Button variant="primary" onClick={onRecord}>
+                Record paying it
+              </Button>
             )}
           </div>
         )}
-
-        <div className="flex shrink-0 gap-2">
-          {receipt && <Button onClick={() => onView(receipt)}>Proof</Button>}
-          {!settlement && canRecord && (
-            <Button variant="primary" onClick={onRecord}>
-              Record paying it
-            </Button>
-          )}
-          {settlement && canRemove && (
-            <Button variant="ghost" onClick={onRemove}>
-              Remove
-            </Button>
-          )}
-        </div>
       </div>
     </Card>
   );

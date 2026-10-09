@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { closeInTab, switchTo, useRoute } from './history';
+import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
 import { useHousehold, type Household } from './useHousehold';
 import LoginScreen from './components/LoginScreen';
 import RoomView from './components/RoomView';
@@ -10,7 +11,7 @@ import SettingsView from './components/SettingsView';
 import StatsView from './components/StatsView';
 import NotificationBell from './components/NotificationBell';
 import Sheet from './components/Sheet';
-import { Banner, Button, IconButton } from './components/primitives';
+import { Banner, Button, IconButton, Segmented } from './components/primitives';
 import {
   ChartIcon,
   ChevronRightIcon,
@@ -84,6 +85,7 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
   const user = auth.user!;
   const name = user.displayName || user.email;
   const room = data.rooms.find((r) => r.id === myRoomId);
+  const [theme, setTheme] = useState<ThemeChoice>(themeChoice);
   return (
     <Sheet
       onClose={onClose}
@@ -120,6 +122,23 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
           </p>
         </div>
       </div>
+      <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
+        <span className="text-sm font-medium text-ink-700">Appearance</span>
+        <Segmented
+          label="Appearance"
+          options={[
+            { value: 'system' as const, label: 'Automatic' },
+            { value: 'light' as const, label: 'Light' },
+            { value: 'dark' as const, label: 'Dark' },
+          ]}
+          value={theme}
+          onChange={(choice) => {
+            setTheme(choice);
+            setThemeChoice(choice);
+          }}
+        />
+      </div>
+
       {backend?.kind === 'demo' && (
         <div className="mt-5">
           <Banner tone="warn">

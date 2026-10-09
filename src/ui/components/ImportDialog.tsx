@@ -39,11 +39,13 @@ export default function ImportDialog({
   period,
   onCancel,
   onDone,
+  onEnterByHand,
 }: {
   household: Household;
   period: BillPeriod | null;
   onCancel: () => void;
   onDone: (periodId: string) => void;
+  onEnterByHand?: () => void;
 }) {
   const { data, backend, auth, myRoomId } = household;
   const symbol = data.settings.currencySymbol;
@@ -267,6 +269,18 @@ export default function ImportDialog({
               Mercury, Watercare and water statements are read in full.
               For others, you pick from the amounts found.
             </p>
+
+            {onEnterByHand && !busy && (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={onEnterByHand}
+                  className="text-sm font-medium text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+                >
+                  No file? Enter it by hand
+                </button>
+              </div>
+            )}
           </>
         )}
 
