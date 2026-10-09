@@ -93,7 +93,7 @@ export default function PeriodEditor({
       <div className="flex items-center justify-between gap-3 no-print">
         <Button variant="ghost" className="-ml-2" onClick={onClose}>
           <ChevronLeftIcon className="size-[18px]" />
-          All periods
+          All bills
         </Button>
         <div className="flex gap-2">
           {period.status === 'draft' && (
@@ -107,7 +107,7 @@ export default function PeriodEditor({
                 <Button onClick={() => void save({ status: 'draft' })}>Unpublish</Button>
               )}
               <Button variant="primary" onClick={() => void save({ status: 'closed' })}>
-                Close month
+                Close bill
               </Button>
             </>
           )}
@@ -119,15 +119,13 @@ export default function PeriodEditor({
 
       {period.status === 'draft' && (
         <Banner tone="warn">
-          This period is a draft, so housemates cannot see it yet. Publish it when the numbers are
-          right.
+          A draft: housemates can't see it until you publish it.
         </Banner>
       )}
 
       {!editable && (
         <Banner tone="info">
-          This bill is {period.status === 'closed' ? 'closed' : 'published'}, so it is locked
-          against accidental changes.
+          {period.status === 'closed' ? 'Closed' : 'Published'}, so it's locked.
           {access.hasAdminMode && (
             <>
               {' '}
@@ -143,7 +141,7 @@ export default function PeriodEditor({
       {period.status !== 'draft' && result && (
         <Card
           title="Tell the house"
-          subtitle="It is already in the app. A message in the group chat makes sure nobody misses it."
+          subtitle="It's in the app already. Post it in the group chat too."
         >
           <div className="px-4 py-3 sm:px-5">
             <ShareButtons
@@ -166,7 +164,7 @@ export default function PeriodEditor({
         </Banner>
       ))}
 
-      <Card title="Period">
+      <Card title="Details">
         {!editable ? (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-4 py-4 text-sm sm:grid-cols-4 sm:px-5">
             <div className="col-span-2 sm:col-span-1">
@@ -287,7 +285,6 @@ export default function PeriodEditor({
 
       <Card
         title="Charges"
-        subtitle="One line per charge on the bill. Each has its own scope and split."
         actions={
           editable && (
             <>
@@ -314,7 +311,7 @@ export default function PeriodEditor({
       >
         {period.charges.length === 0 ? (
           <Empty>
-            Nothing here yet. Import the PDF of a bill, or add the charges by hand.
+            No charges yet. Import the bill, or add them by hand.
           </Empty>
         ) : (
           <ul className="divide-y divide-ink-100">
@@ -374,18 +371,19 @@ export default function PeriodEditor({
 
         {result && (
           <div className="flex flex-wrap justify-between gap-x-6 gap-y-1 border-t border-ink-100 px-4 py-3 text-sm sm:px-5">
-            <span className="font-medium text-ink-900">
-              Billed {formatMoney(result.billedCents, symbol)}
+            <span className="font-semibold text-ink-900">
+              {result.billedCents === result.collectibleCents ? 'Total' : 'Billed'}{' '}
+              <span className="tabular">{formatMoney(result.billedCents, symbol)}</span>
             </span>
+            {result.billedCents !== result.collectibleCents && (
             <span className="text-ink-600">
               To collect{' '}
               <span className="font-medium tabular text-ink-900">
                 {formatMoney(result.collectibleCents, symbol)}
               </span>
-              {result.billedCents !== result.collectibleCents && (
-                <span className="text-ink-400"> (the rest is paid direct)</span>
-              )}
+              <span className="text-ink-500"> (the rest is paid direct)</span>
             </span>
+            )}
           </div>
         )}
       </Card>
@@ -397,7 +395,7 @@ export default function PeriodEditor({
       {access.unlocked && (
         <div className="pt-2 no-print">
           <Button variant="danger" onClick={() => void removePeriod()}>
-            Delete this period
+            Delete this bill
           </Button>
         </div>
       )}
@@ -543,7 +541,7 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
   return (
     <Card
       title="Bill files"
-      subtitle="The PDFs and screenshots these charges came from. Everyone in the house can download them."
+      subtitle="Everyone in the house can see these."
       actions={
         access.runBills && (
           <>
@@ -585,7 +583,7 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
       )}
       {files.length === 0 ? (
-        <Empty>No files kept for this period yet.</Empty>
+        <Empty>No files yet.</Empty>
       ) : (
         <ul className="divide-y divide-ink-100">
           {files.map((file) => (
@@ -626,7 +624,7 @@ function ResultsCard({ household, period }: { household: Household; period: Bill
   return (
     <Card
       title="The split"
-      subtitle="What each room owes, and the people it was counted with. Housemates see this too."
+      subtitle="Housemates see this too."
     >
       <SplitTable period={period} result={result} symbol={data.settings.currencySymbol} />
     </Card>

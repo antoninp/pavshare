@@ -190,7 +190,6 @@ function Headline({
 }) {
   const delta = before ? summary.perPersonPerWeekCents - before.perPersonPerWeekCents : null;
   const steady = delta !== null && Math.abs(delta) < Math.max(50, before!.perPersonPerWeekCents * 0.02);
-  const kinds = summary.categories.filter((c) => c.cents > 0).map((c) => c.label.toLowerCase());
 
   return (
     <Card>
@@ -220,8 +219,7 @@ function Headline({
         )}
 
         <p className="mt-2 text-sm text-ink-500">
-          {kinds.length > 0 && `${capitalise(listOf(kinds))} added up, `}
-          {rangeName}, {houseName ? `for someone in ${houseName}` : 'for someone who shares in every bill'}.
+          {capitalise(rangeName)}.
         </p>
 
         <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-ink-100 pt-4 sm:grid-cols-3">
@@ -264,11 +262,11 @@ const MEASURE_TEXT: Record<Measure, { label: string; subtitle: string }> = {
   },
   person: {
     label: 'Per person',
-    subtitle: 'What each month came to for one person, a week.',
+    subtitle: 'One person, a week.',
   },
   room: {
     label: 'Your room',
-    subtitle: "Your room's share of each month.",
+    subtitle: "Your room's share.",
   },
 };
 
@@ -329,7 +327,7 @@ function MonthByMonth({
     m === 'house'
       ? {
           label: houseName ? capitalise(houseName) : 'Everyone',
-          subtitle: `What each month cost ${houseName ?? 'everyone'}, bills spread over the days they cover.`,
+          subtitle: 'Bills spread over the days they cover.',
         }
       : MEASURE_TEXT[m];
 
@@ -504,7 +502,7 @@ function MonthByMonth({
                 <span className="font-semibold tabular text-ink-900">{formatValue(average, symbol, active)}</span>
               </p>
             )}
-            {anyWaiting && <p>Faded months are still waiting on a bill, so they will go up once it arrives.</p>}
+            {anyWaiting && <p>Faded months are still waiting on a bill.</p>}
           </div>
         )}
 
@@ -638,7 +636,7 @@ function BillByBill({
   return (
     <Card
       title="Bill by bill"
-      subtitle="Each invoice as it arrived, newest first, rather than spread over the months it covers."
+      subtitle="Each bill as it came, newest first."
     >
       <div className="space-y-4 px-4 py-4 sm:px-5">
         {kinds.length > 1 && (
@@ -742,7 +740,7 @@ function WhereItGoes({
   const biggest = items[0]?.cents ?? 1;
 
   return (
-    <Card title="Where the money goes" subtitle={`Everything billed ${rangeName}, by what it was for.`}>
+    <Card title="Where the money goes" subtitle={`${capitalise(rangeName)}.`}>
       <ul className="space-y-4 px-4 py-4 sm:px-5">
         {items.map((item) => (
           <li key={item.label}>
@@ -792,8 +790,8 @@ function RoomByRoom({
       title="Room by room"
       subtitle={
         measure === 'person'
-          ? 'Per person, a week: the fair comparison, since rooms hold different numbers of people.'
-          : 'What each room pays a week, all its people together.'
+          ? 'A week, per person, so rooms of any size compare.'
+          : 'A week, everyone in the room together.'
       }
     >
       <div className="space-y-4 px-4 py-4 sm:px-5">

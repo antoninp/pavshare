@@ -76,8 +76,7 @@ export default function PeriodsView({ household }: { household: Household }) {
 
   return (
     <Card
-      title="Billing periods"
-      subtitle="One per bill, named for the supplier and the month. Adding a bill fills in the rest."
+      title="Bills"
       actions={
         <>
           <Button onClick={() => void createPeriod()}>New period</Button>
@@ -103,7 +102,7 @@ export default function PeriodsView({ household }: { household: Household }) {
         </div>
       )}
       {periods.length === 0 ? (
-        <Empty>Nothing yet. Add a bill and its name and dates come from the invoice.</Empty>
+        <Empty>No bills yet. Add one and its name and dates come from the invoice.</Empty>
       ) : (
         <ul className="divide-y divide-ink-100">
           {periods.map((period) => {
