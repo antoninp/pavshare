@@ -199,6 +199,7 @@ export default function ChargeEditor({
                   <input
                     className={`${inputClass} w-24`}
                     type="number"
+                    inputMode="decimal"
                     min={0}
                     step="any"
                     value={charge.customWeights?.[room.id] ?? 0}

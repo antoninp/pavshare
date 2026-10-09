@@ -230,7 +230,7 @@ export default function ImportDialog({
         {!bill && (
           <>
             <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-ink-200 px-6 py-10 text-center transition focus-within:border-ink-900 focus-within:ring-4 focus-within:ring-ink-900/10 hover:border-ink-400 hover:bg-ink-50">
-              <span className="mb-1 inline-flex size-14 items-center justify-center rounded-2xl bg-ink-900 text-wall">
+              <span className="mb-1 inline-flex size-14 items-center justify-center rounded-2xl bg-night text-wall">
                 <DocumentIcon className="size-7" />
               </span>
               <span className="text-balance font-display text-base font-semibold text-ink-900">

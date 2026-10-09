@@ -5,6 +5,7 @@ import { formatMoney } from '../../domain/money';
 import type { Room, UserProfile } from '../../domain/types';
 import { newId } from '../../storage';
 import type { Household } from '../useHousehold';
+import { ChevronRightIcon } from './icons';
 import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
 import Sheet, { focusOnOpen } from './Sheet';
 
@@ -68,11 +69,19 @@ export default function PeopleView({ household }: { household: Household }) {
                   <button
                     type="button"
                     onClick={() => setEditing(room)}
-                    className="block w-full px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
+                    className="group flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
                   >
-                    <div className="min-w-0">
+                    <span
+                      aria-hidden
+                      className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold ${
+                        room.active ? 'bg-ink-100 text-ink-700' : 'bg-ink-50 text-ink-400'
+                      }`}
+                    >
+                      {monogram(room.name)}
+                    </span>
+                    <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-medium text-ink-900">{room.name}</span>
+                        <span className="font-semibold text-ink-900">{room.name}</span>
                         <Badge>house {room.houseId}</Badge>
                         {!room.active && <Badge tone="amber">inactive</Badge>}
                         {room.from && <Badge>from {formatDate(room.from, data.settings.locale)}</Badge>}
@@ -80,12 +89,13 @@ export default function PeopleView({ household }: { household: Household }) {
                       </div>
                       <p className="mt-0.5 truncate text-xs text-ink-500">
                         {room.persons} {room.persons === 1 ? 'person' : 'people'}
-                        {' · '}
+                        {', '}
                         {logins.length === 0
                           ? 'no login linked'
                           : logins.map((l) => l.email).join(', ')}
                       </p>
                     </div>
+                    <ChevronRightIcon className="size-[18px] shrink-0 text-ink-300 transition group-hover:text-ink-500" />
                   </button>
                 </li>
               );
@@ -188,6 +198,13 @@ export default function PeopleView({ household }: { household: Household }) {
   );
 }
 
+function monogram(name: string): string {
+  const house = /\bhouse\s+(\w+)/i.exec(name);
+  if (house) return house[1]!.toUpperCase().slice(0, 3);
+  const words = name.trim().split(/\s+/).filter(Boolean);
+  return ((words[0]?.[0] ?? '?') + (words[1]?.[0] ?? '')).toUpperCase();
+}
+
 function RoomDialog({
   room: initial,
   houses,
@@ -272,6 +289,7 @@ function RoomDialog({
           <input
             className={inputClass}
             type="number"
+            inputMode="numeric"
             min={0}
             value={room.persons}
             onChange={(e) => patch({ persons: Number(e.target.value) })}

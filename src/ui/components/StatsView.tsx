@@ -20,12 +20,12 @@ import type { Household } from '../useHousehold';
 import { Card, Empty, formatDateRange, Segmented } from './primitives';
 import { CATEGORY_COLORS, OTHER_COLOR, SPARE_COLORS } from './utilityColors';
 
-const ACCENT = '#1e222d';
-const DE_EMPHASIS = '#cfcec6';
-const GRID = '#e1e0d9';
-const AXIS = '#c3c2b7';
-const MUTED = '#898781';
-const INK = '#1e222d';
+const ACCENT = 'var(--chart-ink)';
+const DE_EMPHASIS = 'var(--chart-deemph)';
+const GRID = 'var(--chart-grid)';
+const AXIS = 'var(--chart-axis)';
+const MUTED = 'var(--chart-muted)';
+const INK = 'var(--chart-ink)';
 
 const ALL_HOUSES = 'all';
 const ALL_KINDS = 'all';

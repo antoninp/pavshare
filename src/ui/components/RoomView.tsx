@@ -6,6 +6,7 @@ import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName } from '../../storage/fileChunks';
+import { closeInTab, openInTab, useRoute } from '../history';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
@@ -39,7 +40,10 @@ export default function RoomView({
   const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf } = household;
   const [paying, setPaying] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const route = useRoute();
+  const openId = view === 'bills' && route.tab === 'bills' ? route.id : null;
+  const setOpenId = (id: string | null) =>
+    id ? openInTab({ tab: 'bills', id }) : closeInTab({ tab: 'bills', id: null });
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
 
@@ -183,10 +187,7 @@ export default function RoomView({
               <li key={period.id}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setOpenId(period.id);
-                    window.scrollTo(0, 0);
-                  }}
+                  onClick={() => setOpenId(period.id)}
                   className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
                 >
                   <div className="min-w-0">
@@ -242,7 +243,7 @@ export default function RoomView({
         <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
           <section
             aria-label="What you owe"
-            className="on-night rounded-3xl bg-ink-900 px-5 pb-5 pt-5 text-wall lg:sticky lg:top-28"
+            className="on-night rounded-3xl bg-night px-5 pb-5 pt-5 text-wall lg:sticky lg:top-28"
           >
             <p className="text-[13px] text-glass">{roomTitle(room.name, room.houseId)}</p>
             <p className="mt-2 font-display text-5xl font-bold leading-none tracking-tight tabular">
@@ -291,7 +292,7 @@ export default function RoomView({
             {payees.length > 1 || payees[0]?.name ? (
               <ul className="mt-5 space-y-2">
                 {payees.map((payee) => (
-                  <li key={payee.key} className="rounded-2xl bg-white/[0.06] px-4 py-3 ring-1 ring-inset ring-white/10">
+                  <li key={payee.key} className="rounded-2xl bg-snow/[0.06] px-4 py-3 ring-1 ring-inset ring-snow/10">
                     <div className="flex items-baseline justify-between gap-3">
                       <span className="font-semibold">Pay {payee.name ?? 'the house'}</span>
                       <span className="font-semibold tabular">{formatMoney(payee.cents, symbol)}</span>
@@ -302,7 +303,7 @@ export default function RoomView({
               </ul>
             ) : (
               data.settings.payTo && (
-                <div className="mt-5 rounded-2xl bg-white/[0.06] px-4 py-3 ring-1 ring-inset ring-white/10">
+                <div className="mt-5 rounded-2xl bg-snow/[0.06] px-4 py-3 ring-1 ring-inset ring-snow/10">
                   <span className="font-semibold">How to pay</span>
                   <PayDetails text={data.settings.payTo} />
                 </div>
@@ -464,7 +465,7 @@ function PayDetails({ text }: { text: string }) {
       <button
         type="button"
         onClick={() => void copy()}
-        className="-mr-1.5 -mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-wall transition hover:bg-white/10 active:scale-95"
+        className="-mr-1.5 -mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-wall transition hover:bg-snow/10 active:scale-95"
       >
         {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
         <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>

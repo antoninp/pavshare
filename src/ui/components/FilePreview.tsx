@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
 import { humanSize } from '../../storage/fileChunks';
+import { useBackToClose } from '../history';
 import PdfPages from './PdfPages';
 import { Banner, Button, DownloadIcon } from './primitives';
 
@@ -42,6 +43,8 @@ export default function FilePreview({
     };
   }, [backend, file.id]);
 
+  useBackToClose(onClose);
+
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose();
@@ -55,7 +58,7 @@ export default function FilePreview({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex bg-ink-900/80 sm:p-6"
+      className="fixed inset-0 z-50 flex bg-scrim/80 sm:p-6"
       onClick={onClose}
       role="presentation"
     >
