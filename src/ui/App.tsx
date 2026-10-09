@@ -34,14 +34,12 @@ interface TabDef {
   icon: ReactNode;
 }
 
-const ROOM_TABS: TabDef[] = [{ id: 'mine', label: 'My bill', icon: <ReceiptIcon /> }];
+const ROOM_TABS: TabDef[] = [{ id: 'mine', label: 'My share', icon: <ReceiptIcon /> }];
 
 const BILL_TABS: TabDef[] = [
   { id: 'bills', label: 'Bills', icon: <DocumentIcon /> },
   { id: 'collect', label: 'Collect', icon: <WalletIcon /> },
 ];
-
-const HOUSEMATE_BILLS_TAB: TabDef = { id: 'bills', label: 'Bills', icon: <DocumentIcon /> };
 
 const STATS_TAB: TabDef = { id: 'stats', label: 'Stats', icon: <ChartIcon /> };
 const PEOPLE_TAB: TabDef = { id: 'people', label: 'People', icon: <PeopleIcon /> };
@@ -217,7 +215,8 @@ export default function App() {
         ...(access.managePeople && (access.manageAdmins || access.unlocked) ? [PEOPLE_TAB] : []),
         ...(access.unlocked ? [SETTINGS_TAB] : []),
       ]
-    : [...ROOM_TABS, HOUSEMATE_BILLS_TAB, STATS_TAB];
+    :
+      [...ROOM_TABS, STATS_TAB];
   const activeTab = tabs.some((t) => t.id === tab) ? tab : tabs[0]!.id;
 
   const overflow = tabs.length > 5 ? tabs.slice(4) : [];
@@ -276,7 +275,9 @@ export default function App() {
               )}
               <NotificationBell
                 household={household}
-                onOpen={(notification) => go(notification.kind === 'claim' ? 'collect' : 'bills')}
+                onOpen={(notification) =>
+                  go(notification.kind === 'claim' ? 'collect' : access.runBills ? 'bills' : 'mine')
+                }
               />
               <IconButton onNight label="Your account" onClick={() => setAccountOpen(true)}>
                 <span className="inline-flex size-8 items-center justify-center rounded-full bg-wall font-display text-[13px] font-semibold text-night">
@@ -343,12 +344,7 @@ export default function App() {
         )}
 
         {activeTab === 'mine' && <RoomView household={household} />}
-        {activeTab === 'bills' &&
-          (access.runBills ? (
-            <PeriodsView household={household} />
-          ) : (
-            <RoomView household={household} view="bills" />
-          ))}
+        {activeTab === 'bills' && access.runBills && <PeriodsView household={household} />}
         {activeTab === 'collect' && <CollectView household={household} />}
         {activeTab === 'stats' && <StatsView household={household} />}
         {activeTab === 'people' && <PeopleView household={household} />}

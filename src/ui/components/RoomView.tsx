@@ -23,7 +23,7 @@ import {
   ReceiptIcon,
 } from './icons';
 import { Badge, Banner, Button, Card, Empty, formatDate, formatDateRange } from './primitives';
-import { ChargeSwatches, Swatch, utilityColor } from './utilityColors';
+import { Swatch, utilityColor } from './utilityColors';
 
 interface Bill {
   period: BillPeriod;
@@ -33,18 +33,16 @@ interface Bill {
 
 export default function RoomView({
   household,
-  view = 'current',
 }: {
   household: Household;
-  view?: 'current' | 'bills';
 }) {
   const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf } = household;
   const [paying, setPaying] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const route = useRoute();
-  const openId = view === 'bills' && route.tab === 'bills' ? route.id : null;
+  const openId = route.tab === 'mine' ? route.id : null;
   const setOpenId = (id: string | null) =>
-    id ? openInTab({ tab: 'bills', id }) : closeInTab({ tab: 'bills', id: null });
+    id ? openInTab({ tab: 'mine', id }) : closeInTab({ tab: 'mine', id: null });
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
 
@@ -158,79 +156,20 @@ export default function RoomView({
       collector={collectorOf(bill.period).name}
       notReceived={notReceivedFor(bill.period.id)}
       receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
+      files={filesFor(bill.period.id).filter((file) => !file.receipt)}
       onPay={() => setPaying(bill.period.id)}
       onView={setPreview}
     />
   );
 
-  const allBills = opened ? (
+  const openedView = opened && (
     <>
       <Button variant="ghost" className="-ml-2" onClick={() => setOpenId(null)}>
         <ChevronLeftIcon className="size-[18px]" />
-        All bills
+        My share
       </Button>
       {billCardFor(opened)}
-      {filesFor(opened.period.id).length > 0 && (
-        <Card title="Files" subtitle="The invoice, your own payment screenshots, and proof it was paid on.">
-          <div className="px-4 py-3.5 sm:px-5">
-            <FileChips files={filesFor(opened.period.id)} onOpen={setPreview} />
-          </div>
-        </Card>
-      )}
     </>
-  ) : (
-    <Card title="Your bills">
-      {bills.length === 0 ? (
-        <Empty>No bills have been published for you yet.</Empty>
-      ) : (
-        <ul className="divide-y divide-ink-100">
-          {[...bills].reverse().map(({ period, statement, result }) => {
-            const collector = collectorOf(period).name;
-            return (
-              <li key={period.id}>
-                <button
-                  type="button"
-                  onClick={() => setOpenId(period.id)}
-                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
-                >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-semibold text-ink-900">{period.label}</span>
-                      <span className="flex items-center gap-1.5">
-                        {statement.balanceCents <= 0 ? (
-                          <Badge tone="green">paid</Badge>
-                        ) : (
-                          <Badge tone="amber">to pay</Badge>
-                        )}
-                        {period.settlement && <Badge tone="green">landlord paid</Badge>}
-                      </span>
-                    </div>
-                    <p className="mt-1 flex items-center gap-2 text-xs text-ink-500">
-                      <ChargeSwatches charges={period.charges} />
-                      <span className="truncate">
-                        {formatDateRange(period.startDate, period.endDate, locale)}
-                        {collector && `, owed to ${collector}`}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <div className="text-right">
-                      <div className="font-semibold tabular text-ink-900">
-                        {formatMoney(statement.totalDueCents, symbol)}
-                      </div>
-                      <div className="text-xs text-ink-500">
-                        of <span className="tabular">{formatMoney(result.billedCents, symbol)}</span>
-                      </div>
-                    </div>
-                    <ChevronRightIcon className="size-[18px] text-ink-300 transition group-hover:text-ink-500" />
-                  </div>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Card>
   );
 
   const parts = moneyFor(
@@ -240,8 +179,8 @@ export default function RoomView({
 
   return (
     <div className="space-y-4">
-      {view === 'bills' ? (
-        allBills
+      {openedView ? (
+        openedView
       ) : (
         <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,23rem)_minmax(0,1fr)] lg:items-start lg:gap-6 lg:space-y-0">
           <section
@@ -326,39 +265,35 @@ export default function RoomView({
             <Card title="Earlier bills">
                 <ul className="divide-y divide-ink-100">
                   {earlier.map((entry) => {
-                    const files = filesFor(entry.periodId);
                     const settlement = data.periods.find((p) => p.id === entry.periodId)?.settlement;
                     return (
-                      <li
-                        key={entry.periodId}
-                        className="flex items-start justify-between gap-3 px-4 py-3.5 sm:px-5"
-                      >
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
-                            <span className="font-semibold text-ink-900">{entry.label}</span>
-                            {files.length > 0 && (
-                              <div className="basis-full sm:basis-auto">
-                                <FileChips files={files} onOpen={setPreview} />
-                              </div>
+                      <li key={entry.periodId}>
+                        <button
+                          type="button"
+                          onClick={() => setOpenId(entry.periodId)}
+                          className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="font-semibold text-ink-900">{entry.label}</div>
+                            <div className="mt-1 text-xs text-ink-500">
+                              <span className="tabular">{formatMoney(entry.paidCents, symbol)}</span> paid
+                              {settlement && `, landlord paid`}
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2">
+                            {entry.balanceCents <= 0 ? (
+                              <Badge tone="green">settled</Badge>
+                            ) : (
+                              <span className="text-right">
+                                <span className="block font-semibold tabular text-ink-900">
+                                  {formatMoney(entry.balanceCents, symbol)}
+                                </span>
+                                <span className="block text-[11px] text-ink-500">still to pay</span>
+                              </span>
                             )}
+                            <ChevronRightIcon className="size-[18px] text-ink-300 transition group-hover:text-ink-500" />
                           </div>
-                          <div className="mt-1 text-xs text-ink-500">
-                            <span className="tabular">{formatMoney(entry.paidCents, symbol)}</span> paid
-                            {settlement && `, landlord paid`}
-                          </div>
-                        </div>
-                        <div className="shrink-0 text-right">
-                          {entry.balanceCents <= 0 ? (
-                            <Badge tone="green">settled</Badge>
-                          ) : (
-                            <>
-                              <div className="font-semibold tabular text-ink-900">
-                                {formatMoney(entry.balanceCents, symbol)}
-                              </div>
-                              <div className="text-[11px] text-ink-500">still to pay</div>
-                            </>
-                          )}
-                        </div>
+                        </button>
                       </li>
                     );
                   })}
@@ -478,6 +413,7 @@ function BillCard({
   collector,
   notReceived = [],
   receipt,
+  files = [],
   onPay,
   onView,
 }: {
@@ -487,6 +423,7 @@ function BillCard({
   collector: string | null;
   notReceived?: Payment[];
   receipt?: Attachment;
+  files?: Attachment[];
   onPay: () => void;
   onView: (file: Attachment) => void;
 }) {
@@ -628,6 +565,12 @@ function BillCard({
           <p className="mt-3 text-xs text-ink-500">
             Counted for {statement.occupancy.occupiedDays} of {period.daysInPeriod} days.
           </p>
+        )}
+
+        {files.length > 0 && (
+          <div className="mt-4">
+            <FileChips files={files} onOpen={onView} />
+          </div>
         )}
 
         <button
