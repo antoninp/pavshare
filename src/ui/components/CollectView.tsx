@@ -66,10 +66,12 @@ export default function CollectView({ household }: { household: Household }) {
 
   const lastPayee = useMemo(
     () =>
-      periods
+      data.settings.landlord?.trim() ||
+      (periods
         .flatMap((p) => (p.settlement ? [p.settlement] : []))
-        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]?.paidTo ?? DEFAULT_PAYEE,
-    [periods],
+        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]?.paidTo ??
+        DEFAULT_PAYEE),
+    [periods, data.settings.landlord],
   );
 
   const review = async (payment: Payment, status: Payment['status'], reviewNote?: string) => {

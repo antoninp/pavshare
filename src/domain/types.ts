@@ -135,4 +135,5 @@ export interface Settings {
   locale: string;
   payTo: string;
   householdName: string;
+  landlord?: string;
 }
