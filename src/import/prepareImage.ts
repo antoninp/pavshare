@@ -9,9 +9,9 @@ const MAX_PIXELS = 16_000_000;
 export const BLACK_POINT = 30;
 export const WHITE_POINT = 215;
 
-export function ocrScale(width: number, height: number): number {
+export function ocrScale(width: number, height: number, targetWidth = TARGET_WIDTH): number {
   if (width <= 0 || height <= 0) return 1;
-  const wanted = Math.min(MAX_SCALE, Math.max(1, TARGET_WIDTH / width));
+  const wanted = Math.min(MAX_SCALE, Math.max(1, targetWidth / width));
   const fits = Math.sqrt(MAX_PIXELS / (width * height));
   return Math.min(wanted, fits);
 }
@@ -31,10 +31,13 @@ export function stretchLevels(
   }
 }
 
-export async function prepareForOcr(file: File): Promise<HTMLCanvasElement | File> {
+export async function prepareForOcr(
+  file: File,
+  targetWidth = TARGET_WIDTH,
+): Promise<HTMLCanvasElement | File> {
   try {
     const bitmap = await createImageBitmap(file);
-    const scale = ocrScale(bitmap.width, bitmap.height);
+    const scale = ocrScale(bitmap.width, bitmap.height, targetWidth);
     if (scale < 1) {
       bitmap.close();
       return file;

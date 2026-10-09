@@ -10,6 +10,12 @@ export interface ExtractedText {
   pages: number;
 }
 
+export interface ExtractOptions {
+  kind?: 'bill' | 'receipt';
+}
+
+const RECEIPT_WIDTH = 900;
+
 export function isPdf(file: File): boolean {
   return file.type === 'application/pdf' || /\.pdf$/i.test(file.name);
 }
@@ -21,9 +27,10 @@ export function isImage(file: File): boolean {
 export async function extractText(
   file: File,
   onProgress?: (message: string, ratio?: number) => void,
+  options: ExtractOptions = {},
 ): Promise<ExtractedText> {
   if (isPdf(file)) return extractFromPdf(file, onProgress);
-  if (isImage(file)) return extractFromImage(file, onProgress);
+  if (isImage(file)) return extractFromImage(file, onProgress, options);
   throw new Error(`${file.name} is not a PDF or an image.`);
 }
 
@@ -85,6 +92,7 @@ function itemsToLines(items: TextItemLike[]): string {
 async function extractFromImage(
   file: File,
   onProgress?: (message: string, ratio?: number) => void,
+  options: ExtractOptions = {},
 ): Promise<ExtractedText> {
   onProgress?.('Starting text recognition…');
   let Tesseract: typeof import('tesseract.js');
@@ -97,15 +105,25 @@ async function extractFromImage(
   }
 
   onProgress?.('Preparing the screenshot…');
-  const prepared = await prepareForOcr(file);
+  const receipt = options.kind === 'receipt';
+  const prepared = await prepareForOcr(file, receipt ? RECEIPT_WIDTH : undefined);
 
-  const result = await Tesseract.recognize(prepared, 'eng', {
+  const worker = await Tesseract.createWorker('eng', 1, {
     logger: (m: { status?: string; progress?: number }) => {
       if (m.status === 'recognizing text') {
         onProgress?.('Reading the screenshot…', m.progress ?? 0);
+      } else if (m.status === 'loading language traineddata') {
+        onProgress?.('Getting the text reader ready — only slow the first time…', m.progress ?? 0);
       }
     },
   });
-
-  return { text: result.data.text ?? '', source: 'image', pages: 1 };
+  try {
+    if (receipt) {
+      await worker.setParameters({ tessedit_pageseg_mode: Tesseract.PSM.AUTO });
+    }
+    const result = await worker.recognize(prepared);
+    return { text: result.data.text ?? '', source: 'image', pages: 1 };
+  } finally {
+    await worker.terminate();
+  }
 }

@@ -326,8 +326,17 @@ export default function RoomView({
       {payingBill && (
         <PaymentDialog
           symbol={symbol}
+          locale={locale}
           defaultAmountCents={Math.max(0, payingBill.statement.balanceCents)}
           periodLabel={payingBill.period.label}
+          collector={collectorOf(payingBill.period).name}
+          recorded={data.payments
+            .filter((p) => p.roomId === myRoomId && p.status !== 'rejected')
+            .map((p) => ({
+              amountCents: p.amountCents,
+              paidOn: p.paidOn,
+              periodLabel: periods.find((x) => x.id === p.periodId)?.label ?? 'another bill',
+            }))}
           title={
             collectorOf(payingBill.period).name
               ? `Record a payment to ${collectorOf(payingBill.period).name}`

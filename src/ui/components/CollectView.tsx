@@ -367,6 +367,9 @@ export default function CollectView({ household }: { household: Household }) {
                           {formatDate(payment.paidOn, locale)}
                           {payment.method && ` · ${payment.method}`}
                         </span>
+                        {payment.note && (
+                          <p className="truncate text-xs text-ink-500">{payment.note}</p>
+                        )}
                         {payment.reviewNote && (
                           <p className="truncate text-xs text-ink-500">
                             Told them: “{payment.reviewNote}”
@@ -443,6 +446,15 @@ export default function CollectView({ household }: { household: Household }) {
       {recordingFor && active && (
         <PaymentDialog
           symbol={symbol}
+          locale={locale}
+          forSomeoneElse
+          recorded={data.payments
+            .filter((p) => p.roomId === recordingFor && p.status !== 'rejected')
+            .map((p) => ({
+              amountCents: p.amountCents,
+              paidOn: p.paidOn,
+              periodLabel: periods.find((x) => x.id === p.periodId)?.label ?? 'another bill',
+            }))}
           title={`Record a payment from ${data.rooms.find((r) => r.id === recordingFor)?.name ?? ''}`}
           periodLabel={active.label}
           defaultAmountCents={
@@ -458,6 +470,7 @@ export default function CollectView({ household }: { household: Household }) {
       {payingOn && active && (
         <PaymentDialog
           symbol={symbol}
+          locale={locale}
           title="Record paying the bill"
           periodLabel={active.label}
           paidTo={lastPayee}
