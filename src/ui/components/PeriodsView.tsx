@@ -79,7 +79,6 @@ export default function PeriodsView({ household }: { household: Household }) {
       title="Bills"
       actions={
         <>
-          <Button onClick={() => void createPeriod()}>New period</Button>
           <Button variant="primary" onClick={() => setAdding(true)}>
             <PlusIcon className="size-[18px]" />
             Add a bill
@@ -128,11 +127,17 @@ export default function PeriodsView({ household }: { household: Household }) {
                         <ChargeSwatches charges={period.charges} />
                       </span>
                       <span>
-                        {formatDateRange(period.startDate, period.endDate, data.settings.locale)},{' '}
-                        {period.charges.length === 0
-                          ? 'no charges yet'
-                          : `${period.charges.length} ${period.charges.length === 1 ? 'charge' : 'charges'}`}
-                        {houses.size > 1 ? ', A & B' : houses.has(HOUSE_A) ? ', A only' : ''}
+                        {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
+                        {period.charges.length === 0 && ', no charges yet'}
+                        {houses.size > 1 ? (
+                          <>
+                            , <span className="whitespace-nowrap">A &amp; B</span>
+                          </>
+                        ) : houses.has(HOUSE_A) ? (
+                          ', A only'
+                        ) : (
+                          ''
+                        )}
                         {period.collectorUid && period.collectorUid !== auth.user?.uid && collectorOf(period).name
                           ? `, ${collectorOf(period).name} collects`
                           : ''}
@@ -171,6 +176,10 @@ export default function PeriodsView({ household }: { household: Household }) {
           household={household}
           period={null}
           onCancel={() => setAdding(false)}
+          onEnterByHand={() => {
+            setAdding(false);
+            void createPeriod();
+          }}
           onDone={(id) => {
             setAdding(false);
             setEditing(id);

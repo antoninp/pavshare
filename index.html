@@ -15,6 +15,20 @@
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/site.webmanifest" />
+    <script>
+      // Light or dark before the page first draws, so it never flashes the
+      // wrong one. The same rule as src/ui/theme.ts, which takes over after.
+      (function () {
+        var choice = null;
+        try {
+          choice = localStorage.getItem('billsplit.theme');
+        } catch (e) {}
+        var dark =
+          choice === 'dark' ||
+          (choice !== 'light' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        if (dark) document.documentElement.classList.add('theme-dark');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
+  billName,
+  supplierName,
   buildBills,
   buildStats,
   categoryOf,
@@ -322,7 +324,7 @@ describe('bill by bill', () => {
 });
 
 describe('filtering bills', () => {
-  it('calls a bill by what it is mostly for, however many charges it carries', () => {
+  it('calls a bill by the name the house gives it, however many charges it carries', () => {
     const power = period({
       id: 'm',
       label: 'Power March 2026',
@@ -338,11 +340,45 @@ describe('filtering bills', () => {
     });
     const stats = buildStats([power, water], rooms, []);
     const bills = buildBills([power, water], rooms, [], stats.categories);
-    expect(bills.find((b) => b.periodId === 'm')!.kind).toBe('Electricity');
+    expect(bills.find((b) => b.periodId === 'm')!.kind).toBe('Power');
     expect(bills.find((b) => b.periodId === 'w')!.kind).toBe('Water');
 
     const onlyB = new Set(rooms.filter((r) => r.houseId === 'B').map((r) => r.id));
     const scoped = buildBills([power, water], rooms, [], stats.categories, onlyB);
-    expect(scoped.find((b) => b.periodId === 'm')!.kind).toBe('Electricity');
+    expect(scoped.find((b) => b.periodId === 'm')!.kind).toBe('Power');
+  });
+
+  it('falls back to the supplier, then to what the bill is mostly for', () => {
+    const byMonth = period({
+      id: 'm',
+      label: 'March 2026',
+      charges: [
+        charge('Electricity', 21_000, { source: 'Power Ltd' }),
+        charge('Broadband', 11_100, { source: 'Power Ltd', houseIds: ['A', 'B'] }),
+      ],
+    });
+    const noSource = period({ id: 'n', label: 'April 2026', charges: [charge('Water', 40_000, { source: '' })] });
+    const stats = buildStats([byMonth, noSource], rooms, []);
+    const bills = buildBills([byMonth, noSource], rooms, [], stats.categories);
+    expect(bills.find((b) => b.periodId === 'm')!.kind).toBe('Power');
+    expect(bills.find((b) => b.periodId === 'n')!.kind).toBe('Water');
+  });
+});
+
+describe('billName and supplierName', () => {
+  it('takes the name ahead of the month', () => {
+    expect(billName('Power September 2026')).toBe('Power');
+    expect(billName('Water Aug 2026')).toBe('Water');
+    expect(billName('B power July 2026')).toBe('B power');
+    expect(billName('August 2026')).toBeNull();
+    expect(billName('Power')).toBeNull();
+  });
+
+  it('drops the company endings people do not say', () => {
+    expect(supplierName('Power Ltd')).toBe('Power');
+    expect(supplierName('Example Water Services Limited')).toBe('Example Water Services');
+    expect(supplierName('Acme Ltd, NZ')).toBe('Acme');
+    expect(supplierName('Example Property Services')).toBe('Example Property Services');
+    expect(supplierName('  ')).toBeNull();
   });
 });

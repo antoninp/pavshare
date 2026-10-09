@@ -10,6 +10,7 @@ export const DEFAULT_SETTINGS: Settings = {
   locale: 'en-NZ',
   payTo: 'Bank transfer to the house account. Ask the admin for the details.',
   householdName: 'A & B Example Way',
+  landlord: 'Example Property',
 };
 
 export function buildSeedData(): HouseholdData {
