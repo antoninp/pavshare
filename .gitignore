@@ -6,3 +6,11 @@ dist
 .DS_Store
 coverage
 .firebase
+
+/screenshots/
+/*.png
+/*.jpg
+/*.jpeg
+/*.webp
+/*.heic
+/*.pdf
