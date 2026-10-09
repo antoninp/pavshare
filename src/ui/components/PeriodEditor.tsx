@@ -167,58 +167,85 @@ export default function PeriodEditor({
       ))}
 
       <Card title="Period">
-        <div className="grid gap-3 px-4 py-4 sm:grid-cols-2 sm:px-5 lg:grid-cols-5">
-          <Field label="Name" className="sm:col-span-2 lg:col-span-1">
-            <input
-              className={inputClass}
-              value={period.label}
-              disabled={!editable}
-              onChange={(e) => void save({ label: e.target.value })}
-            />
-          </Field>
-          <Field label="From">
-            <input
-              className={inputClass}
-              type="date"
-              value={period.startDate}
-              disabled={!editable}
-              onChange={(e) => {
-                const startDate = e.target.value;
-                void save({ startDate, daysInPeriod: daysBetween(startDate, period.endDate) });
-              }}
-            />
-          </Field>
-          <Field label="To">
-            <input
-              className={inputClass}
-              type="date"
-              value={period.endDate}
-              disabled={!editable}
-              onChange={(e) => {
-                const endDate = e.target.value;
-                void save({ endDate, daysInPeriod: daysBetween(period.startDate, endDate) });
-              }}
-            />
-          </Field>
-          <Field label="Invoice date">
-            <input
-              className={inputClass}
-              type="date"
-              value={period.issueDate ?? ''}
-              disabled={!editable}
-              onChange={(e) => void save({ issueDate: e.target.value || undefined })}
-            />
-          </Field>
-          <Field label="Payment due">
-            <input
-              className={inputClass}
-              type="date"
-              value={period.dueDate ?? ''}
-              disabled={!editable}
-              onChange={(e) => void save({ dueDate: e.target.value || undefined })}
-            />
-          </Field>
-        </div>
+        {!editable ? (
+          <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-4 py-4 text-sm sm:grid-cols-4 sm:px-5">
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="text-xs text-ink-500">Name</dt>
+              <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-semibold text-ink-900">
+                {period.label}
+                <StatusBadge status={period.status} />
+              </dd>
+            </div>
+            <div className="col-span-2 sm:col-span-1">
+              <dt className="text-xs text-ink-500">Covers</dt>
+              <dd className="mt-0.5 text-ink-900">
+                {formatDateRange(period.startDate, period.endDate, data.settings.locale)},{' '}
+                {period.daysInPeriod} days
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-500">Invoice date</dt>
+              <dd className="mt-0.5 text-ink-900">{formatDate(period.issueDate, data.settings.locale)}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-ink-500">Payment due</dt>
+              <dd className="mt-0.5 text-ink-900">{formatDate(period.dueDate, data.settings.locale)}</dd>
+            </div>
+          </dl>
+        ) : (
+          <div className="grid gap-3 px-4 py-4 min-[380px]:grid-cols-2 sm:px-5 lg:grid-cols-5">
+            <Field label="Name" className="min-[380px]:col-span-2 lg:col-span-1">
+              <input
+                className={inputClass}
+                value={period.label}
+                disabled={!editable}
+                onChange={(e) => void save({ label: e.target.value })}
+              />
+            </Field>
+            <Field label="From">
+              <input
+                className={inputClass}
+                type="date"
+                value={period.startDate}
+                disabled={!editable}
+                onChange={(e) => {
+                  const startDate = e.target.value;
+                  void save({ startDate, daysInPeriod: daysBetween(startDate, period.endDate) });
+                }}
+              />
+            </Field>
+            <Field label="To">
+              <input
+                className={inputClass}
+                type="date"
+                value={period.endDate}
+                disabled={!editable}
+                onChange={(e) => {
+                  const endDate = e.target.value;
+                  void save({ endDate, daysInPeriod: daysBetween(period.startDate, endDate) });
+                }}
+              />
+            </Field>
+            <Field label="Invoice date">
+              <input
+                className={inputClass}
+                type="date"
+                value={period.issueDate ?? ''}
+                disabled={!editable}
+                onChange={(e) => void save({ issueDate: e.target.value || undefined })}
+              />
+            </Field>
+            <Field label="Payment due">
+              <input
+                className={inputClass}
+                type="date"
+                value={period.dueDate ?? ''}
+                disabled={!editable}
+                onChange={(e) => void save({ dueDate: e.target.value || undefined })}
+              />
+            </Field>
+          </div>
+        )}
         {dateWarning && (
           <div className="px-4 pb-4 sm:px-5">
             <Banner tone="warn">{dateWarning}</Banner>
@@ -248,12 +275,14 @@ export default function PeriodEditor({
             <span className="text-ink-800">{collectorOf(period).name ?? 'Any manager'}</span>
           )}
         </div>
-        <div className="flex items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
-          <StatusBadge status={period.status} />
-          <span>
-            {period.daysInPeriod} days, {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
-          </span>
-        </div>
+        {editable && (
+          <div className="flex items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
+            <StatusBadge status={period.status} />
+            <span>
+              {period.daysInPeriod} days, {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
+            </span>
+          </div>
+        )}
       </Card>
 
       <Card
