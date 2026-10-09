@@ -126,7 +126,7 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
         <Segmented
           label="Appearance"
           options={[
-            { value: 'system' as const, label: 'Automatic' },
+            { value: 'system' as const, label: 'Auto' },
             { value: 'light' as const, label: 'Light' },
             { value: 'dark' as const, label: 'Dark' },
           ]}

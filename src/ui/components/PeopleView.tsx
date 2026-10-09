@@ -23,7 +23,7 @@ export default function PeopleView({ household }: { household: Household }) {
     const balance = ledgerFor(room.id).balanceCents;
     const warning =
       balance !== 0
-        ? `\n\n${room.name} still has a balance of ${formatMoney(balance, symbol)}. Consider marking the room inactive instead, so the history stays readable.`
+        ? `\n\n${room.name} still has a balance of ${formatMoney(balance, symbol)}. Give the room a moved-out date instead, so the history stays readable.`
         : '';
     if (!confirm(`Delete ${room.name}? Past splits will no longer show their share.${warning}`)) {
       return;
@@ -31,6 +31,8 @@ export default function PeopleView({ household }: { household: Household }) {
     await backend?.deleteRoom(room.id);
     setEditing(null);
   };
+
+  const today = new Date().toISOString().slice(0, 10);
 
   const assign = async (user: UserProfile, patch: Partial<UserProfile>) => {
     await backend?.saveUser({ ...user, ...patch });
@@ -87,7 +89,7 @@ export default function PeopleView({ household }: { household: Household }) {
                       <span
                         aria-hidden
                         className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold ${
-                          room.active ? 'bg-ink-100 text-ink-700' : 'bg-ink-50 text-ink-400'
+                          room.until && room.until < today ? 'bg-ink-50 text-ink-400' : 'bg-ink-100 text-ink-700'
                         }`}
                       >
                         {monogram(room.name)}
@@ -95,9 +97,15 @@ export default function PeopleView({ household }: { household: Household }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="font-semibold text-ink-900">{room.name}</span>
-                          {!room.active && <Badge tone="amber">inactive</Badge>}
-                          {room.from && <Badge>from {formatDate(room.from, data.settings.locale)}</Badge>}
-                          {room.until && <Badge>until {formatDate(room.until, data.settings.locale)}</Badge>}
+                          {room.from && room.from > today && (
+                            <Badge>moves in {formatDate(room.from, data.settings.locale)}</Badge>
+                          )}
+                          {room.until && (
+                            <Badge tone={room.until < today ? 'neutral' : 'amber'}>
+                              {room.until < today ? 'moved out' : 'moves out'}{' '}
+                              {formatDate(room.until, data.settings.locale)}
+                            </Badge>
+                          )}
                         </div>
                         <p className="mt-0.5 truncate text-xs text-ink-500">
                           {room.persons} {room.persons === 1 ? 'person' : 'people'}
@@ -240,7 +248,7 @@ function RoomDialog({
     event.preventDefault();
     setBusy(true);
     try {
-      await onSave(room);
+      await onSave({ ...room, active: !room.until || room.until >= new Date().toISOString().slice(0, 10) });
     } finally {
       setBusy(false);
     }
@@ -328,9 +336,9 @@ function RoomDialog({
               />
             </Field>
           </div>
-          <p className="mt-1 text-xs text-ink-400">
-            Optional. The room is only charged for the days of a bill between these dates, so
-            adding someone new never changes bills from before they came.
+          <p className="mt-1.5 text-xs leading-snug text-ink-500">
+            Optional. A room only pays for the days of a bill between these dates. When someone
+            leaves, give the room a moved-out date rather than deleting it.
           </p>
         </div>
         <Field label="Note (optional)">
@@ -340,15 +348,6 @@ function RoomDialog({
             onChange={(e) => patch({ note: e.target.value || undefined })}
           />
         </Field>
-        <label className="flex items-center gap-2.5 text-sm text-ink-700">
-          <input
-            type="checkbox"
-            className="size-4 accent-ink-900"
-            checked={room.active}
-            onChange={(e) => patch({ active: e.target.checked })}
-          />
-          Still living here
-        </label>
       </div>
     </Sheet>
   );

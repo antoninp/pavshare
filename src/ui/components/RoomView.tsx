@@ -549,10 +549,10 @@ function BillCard({
               onView={onView}
               text={
                 settlement ? (
-                  <span className="text-ink-700">
-                    <span className="font-semibold text-ink-900">Paid to {settlement.paidTo}</span>{' '}
-                    on {formatDate(settlement.paidOn, locale)}
-                  </span>
+                  <>
+                    <span className="block font-semibold text-ink-900">Paid to {settlement.paidTo}</span>
+                    <span className="block text-xs text-ink-500">{formatDate(settlement.paidOn, locale)}</span>
+                  </>
                 ) : (
                   <span className="text-ink-600">Not paid to the landlord yet</span>
                 )
