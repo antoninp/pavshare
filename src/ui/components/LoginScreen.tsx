@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import type { Backend } from '../../storage/backend';
 import type { HouseholdData } from '../../domain/types';
+import { ChevronLeftIcon } from './icons';
 import { Banner, Button, Field, inputClass } from './primitives';
 
 export default function LoginScreen({
@@ -13,26 +14,31 @@ export default function LoginScreen({
   data: HouseholdData;
 }) {
   return (
-    <main className="mx-auto flex min-h-full w-full max-w-md flex-col justify-center gap-6 px-4 py-10">
-      <header className="text-center">
-        <img
-          src="/login-house.jpg"
-          alt=""
-          width={1200}
-          height={800}
-          className="mx-auto w-full max-w-sm rounded-2xl border border-ink-200 shadow-sm"
-        />
-        <h1 className="mt-4 text-2xl font-semibold tracking-tight text-ink-900">
-          {data.settings.householdName || 'Bill Split'}
-        </h1>
-        <p className="mt-1 text-sm text-ink-500">Utility bills, split and settled.</p>
-      </header>
+    <main
+      className="on-night min-h-full bg-ink-900 text-wall lg:flex lg:items-center"
+      style={{ paddingTop: 'var(--sat)', paddingBottom: 'var(--sab)' }}
+    >
+      <div className="mx-auto grid w-full max-w-md gap-6 px-4 pb-10 pt-4 lg:max-w-5xl lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-14 lg:px-8 lg:pt-16">
+        <header>
+          <img
+            src="/login-house.jpg"
+            alt=""
+            width={1200}
+            height={800}
+            className="-mx-4 block w-[calc(100%+2rem)] max-w-none lg:mx-0 lg:w-full"
+          />
+          <h1 className="mt-2 text-[32px] font-bold leading-[1.1] tracking-tight text-wall lg:text-5xl">
+            {data.settings.householdName || 'Bill Split'}
+          </h1>
+          <p className="mt-2 text-base text-glass">Utility bills, split and settled.</p>
+        </header>
 
-      {backend.kind === 'demo' ? (
-        <DemoLogin backend={backend} data={data} />
-      ) : (
-        <AccountLogin backend={backend} />
-      )}
+        {backend.kind === 'demo' ? (
+          <DemoLogin backend={backend} data={data} />
+        ) : (
+          <AccountLogin backend={backend} />
+        )}
+      </div>
     </main>
   );
 }
@@ -50,16 +56,16 @@ function DemoLogin({ backend, data }: { backend: Backend; data: HouseholdData })
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 rounded-3xl bg-white p-5 text-ink-900 sm:p-6">
       <Banner tone="warn">
         <strong className="font-semibold">Demo mode.</strong> Everything is saved in this browser
-        only — housemates cannot see it and it disappears if you clear your site data. Follow
+        only. Housemates cannot see it, and it disappears if you clear your site data. Follow
         “Set up the free database” in the README to turn on real logins.
       </Banner>
 
-      <div className="rounded-2xl border border-ink-200 bg-white p-4 shadow-sm">
-        <p className="mb-3 text-xs font-medium text-ink-600">Sign in as…</p>
-        <div className="space-y-2">
+      <div>
+        <h2 className="text-lg font-semibold">Sign in as</h2>
+        <div className="mt-3 space-y-2">
           <Button
             variant="primary"
             className="w-full"
@@ -74,6 +80,9 @@ function DemoLogin({ backend, data }: { backend: Backend; data: HouseholdData })
           <Button className="w-full" disabled={busy} onClick={() => void choose('wren')}>
             Wren, manager in B
           </Button>
+        </div>
+        <p className="mb-2 mt-5 text-[13px] font-medium text-ink-500">A housemate</p>
+        <div className="grid grid-cols-2 gap-2">
           {data.rooms.map((room) => (
             <Button
               key={room.id}
@@ -121,7 +130,10 @@ function AccountLogin({ backend }: { backend: Backend }) {
   };
 
   return (
-    <form onSubmit={submit} className="space-y-4 rounded-2xl border border-ink-200 bg-white p-5 shadow-sm">
+    <form onSubmit={submit} className="space-y-4 rounded-3xl bg-white p-5 text-ink-900 sm:p-6">
+      <h2 className="text-xl font-semibold">
+        {mode === 'signIn' ? 'Sign in' : mode === 'register' ? 'Create an account' : 'Reset your password'}
+      </h2>
       {error && <Banner tone="error">{error}</Banner>}
       {notice && <Banner tone="success">{notice}</Banner>}
 
@@ -175,19 +187,24 @@ function AccountLogin({ backend }: { backend: Backend }) {
               : 'Send reset link'}
       </Button>
 
-      <div className="flex justify-between text-xs">
+      <div className="flex justify-between text-sm">
         {mode === 'signIn' ? (
           <>
-            <button type="button" className="text-ink-500 hover:text-ink-800" onClick={() => setMode('register')}>
+            <button type="button" className="py-1 font-medium text-ink-600 hover:text-ink-900" onClick={() => setMode('register')}>
               Create an account
             </button>
-            <button type="button" className="text-ink-500 hover:text-ink-800" onClick={() => setMode('reset')}>
+            <button type="button" className="py-1 font-medium text-ink-600 hover:text-ink-900" onClick={() => setMode('reset')}>
               Forgot password
             </button>
           </>
         ) : (
-          <button type="button" className="text-ink-500 hover:text-ink-800" onClick={() => setMode('signIn')}>
-            ← Back to sign in
+          <button
+            type="button"
+            className="inline-flex items-center gap-1 py-1 font-medium text-ink-600 hover:text-ink-900"
+            onClick={() => setMode('signIn')}
+          >
+            <ChevronLeftIcon className="size-4" />
+            Back to sign in
           </button>
         )}
       </div>

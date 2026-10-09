@@ -9,7 +9,9 @@ import { newId } from '../../storage';
 import type { Household } from '../useHousehold';
 import ImportDialog from './ImportDialog';
 import PeriodEditor from './PeriodEditor';
-import { Badge, Button, Card, Empty, formatDate, Segmented } from './primitives';
+import { ChevronRightIcon, PlusIcon } from './icons';
+import { Badge, Button, Card, Empty, formatDateRange, Segmented } from './primitives';
+import { ChargeSwatches } from './utilityColors';
 
 export default function PeriodsView({ household }: { household: Household }) {
   const { data, resultsById, backend, auth, collectorOf } = household;
@@ -76,6 +78,7 @@ export default function PeriodsView({ household }: { household: Household }) {
         <>
           <Button onClick={() => void createPeriod()}>New period</Button>
           <Button variant="primary" onClick={() => setAdding(true)}>
+            <PlusIcon className="size-[18px]" />
             Add a bill
           </Button>
         </>
@@ -107,38 +110,51 @@ export default function PeriodsView({ household }: { household: Household }) {
                 <button
                   type="button"
                   onClick={() => setEditing(period.id)}
-                  className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
+                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-medium text-ink-900">{period.label}</span>
+                      <span className="font-semibold text-ink-900">{period.label}</span>
                       <span className="flex items-center gap-1.5">
                         <StatusBadge status={period.status} />
                         {period.settlement && <Badge tone="green">landlord paid</Badge>}
                       </span>
                     </div>
-                    <p className="mt-0.5 truncate text-xs text-ink-500">
-                      {formatDate(period.startDate, data.settings.locale)} –{' '}
-                      {formatDate(period.endDate, data.settings.locale)} ·{' '}
-                      {period.charges.length}{' '}
-                      {period.charges.length === 1 ? 'charge' : 'charges'}
-                      {houses.size > 1 ? ' · A & B' : houses.has(HOUSE_A) ? ' · A only' : ''}
-                      {period.collectorUid && period.collectorUid !== auth.user?.uid && collectorOf(period).name
-                        ? ` · ${collectorOf(period).name} collects`
-                        : ''}
+                    <p className="mt-1 flex items-start gap-2 text-xs leading-snug text-ink-500">
+                      <span className="mt-[3px]">
+                        <ChargeSwatches charges={period.charges} />
+                      </span>
+                      <span>
+                        {formatDateRange(period.startDate, period.endDate, data.settings.locale)},{' '}
+                        {period.charges.length === 0
+                          ? 'no charges yet'
+                          : `${period.charges.length} ${period.charges.length === 1 ? 'charge' : 'charges'}`}
+                        {houses.size > 1 ? ', A & B' : houses.has(HOUSE_A) ? ', A only' : ''}
+                        {period.collectorUid && period.collectorUid !== auth.user?.uid && collectorOf(period).name
+                          ? `, ${collectorOf(period).name} collects`
+                          : ''}
+                      </span>
                     </p>
                   </div>
-                  <div className="shrink-0 text-right">
-                    <div className="font-medium tabular text-ink-900">
-                      {formatMoney(result?.billedCents ?? 0, symbol)}
-                    </div>
-                    {result && result.collectibleCents > 0 && (
-                      <div className="text-xs tabular text-ink-500">
-                        {result.outstandingCents > 0
-                          ? `${formatMoney(result.outstandingCents, symbol)} to collect`
-                          : 'all collected'}
+                  <div className="flex shrink-0 items-center gap-2">
+                    <div className="text-right">
+                      <div className="font-semibold tabular text-ink-900">
+                        {formatMoney(result?.billedCents ?? 0, symbol)}
                       </div>
-                    )}
+                      {result && result.collectibleCents > 0 && (
+                        <div className="text-xs text-ink-500">
+                          {result.outstandingCents > 0 ? (
+                            <>
+                              <span className="tabular">{formatMoney(result.outstandingCents, symbol)}</span> to
+                              collect
+                            </>
+                          ) : (
+                            <span className="font-medium text-emerald-700">all collected</span>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                    <ChevronRightIcon className="size-[18px] text-ink-300 transition group-hover:text-ink-500" />
                   </div>
                 </button>
               </li>
@@ -164,6 +180,6 @@ export default function PeriodsView({ household }: { household: Household }) {
 
 export function StatusBadge({ status }: { status: BillPeriod['status'] }) {
   if (status === 'draft') return <Badge tone="amber">draft</Badge>;
-  if (status === 'published') return <Badge tone="blue">published</Badge>;
+  if (status === 'published') return <Badge tone="night">published</Badge>;
   return <Badge tone="green">closed</Badge>;
 }

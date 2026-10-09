@@ -96,12 +96,12 @@ export default function PeopleView({ household }: { household: Household }) {
 
       <Card
         title="Logins"
-        subtitle="Link each account to a room and choose its role. A manager runs the bills and collects payments — there can be more than one, each collecting the bills that name them — and can put people in rooms. Only an admin hands out the admin role or deletes anyone."
+        subtitle="Link each account to a room and choose its role. A manager runs the bills, collects payments and can put people in rooms. There can be more than one, each collecting the bills that name them. Only an admin hands out the admin role or deletes anyone."
       >
         {backend?.kind === 'demo' ? (
           <div className="px-4 py-4 sm:px-5">
             <Banner tone="info">
-              Demo mode has no real accounts — you just pick a name to sign in as. Set up Firebase
+              Demo mode has no real accounts: you just pick a name to sign in as. Set up Firebase
               (see the README) to give each room its own email and password.
             </Banner>
           </div>
@@ -125,7 +125,7 @@ export default function PeopleView({ household }: { household: Household }) {
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <select
-                    className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-sm"
+                    className="rounded-xl border border-ink-200 bg-white px-2.5 py-1.5 text-base sm:text-sm"
                     value={user.roomId ?? ''}
                     onChange={(e) => void assign(user, { roomId: e.target.value || undefined })}
                   >
@@ -137,14 +137,14 @@ export default function PeopleView({ household }: { household: Household }) {
                     ))}
                   </select>
                   <select
-                    className="rounded-lg border border-ink-200 bg-white px-2.5 py-1.5 text-sm"
+                    className="rounded-xl border border-ink-200 bg-white px-2.5 py-1.5 text-base sm:text-sm"
                     value={user.role}
                     disabled={
                       user.uid === auth.user?.uid || (user.role === 'admin' && !access.manageAdmins)
                     }
                     title={
                       user.uid === auth.user?.uid
-                        ? 'You cannot change your own role — that could lock everyone out.'
+                        ? 'You cannot change your own role. That could lock everyone out.'
                         : user.role === 'admin' && !access.manageAdmins
                           ? 'Only an admin can change an admin.'
                           : undefined
@@ -217,10 +217,11 @@ function RoomDialog({
 
   return (
     <Sheet
+      onClose={busy ? undefined : onCancel}
       onSubmit={submit}
       header={
         <div>
-          <h2 className="text-base font-semibold text-ink-900">
+          <h2 className="text-lg font-semibold leading-snug text-ink-900">
             {onDelete ? 'Edit room' : 'Add room'}
           </h2>
         </div>

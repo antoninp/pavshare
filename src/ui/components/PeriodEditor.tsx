@@ -14,7 +14,9 @@ import ShareButtons from './ShareButtons';
 import { billMessage, houseParts } from '../../domain/shareMessage';
 import { StatusBadge } from './PeriodsView';
 import SplitTable from './SplitTable';
-import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
+import { ChevronLeftIcon } from './icons';
+import { Swatch, utilityColor } from './utilityColors';
+import { Badge, Banner, Button, Card, Empty, Field, formatDate, formatDateRange, inputClass } from './primitives';
 
 export default function PeriodEditor({
   household,
@@ -81,7 +83,7 @@ export default function PeriodEditor({
     const derived = daysBetween(period.startDate, period.endDate);
     if (derived === 0) return 'The end date is before the start date.';
     if (derived !== period.daysInPeriod) {
-      return `The dates cover ${derived} days but the period length is set to ${period.daysInPeriod}. That is fine if a supplier bills on a different basis — just make sure it is deliberate.`;
+      return `The dates cover ${derived} days but the period length is set to ${period.daysInPeriod}. That is fine if a supplier bills on a different basis. Just make sure it is deliberate.`;
     }
     return null;
   }, [period.startDate, period.endDate, period.daysInPeriod]);
@@ -89,8 +91,9 @@ export default function PeriodEditor({
   return (
     <div className="space-y-4">
       <div className="flex items-center justify-between gap-3 no-print">
-        <Button variant="ghost" onClick={onClose}>
-          ← All periods
+        <Button variant="ghost" className="-ml-2" onClick={onClose}>
+          <ChevronLeftIcon className="size-[18px]" />
+          All periods
         </Button>
         <div className="flex gap-2">
           {period.status === 'draft' && (
@@ -116,7 +119,7 @@ export default function PeriodEditor({
 
       {period.status === 'draft' && (
         <Banner tone="warn">
-          This period is a draft — housemates cannot see it yet. Publish it when the numbers are
+          This period is a draft, so housemates cannot see it yet. Publish it when the numbers are
           right.
         </Banner>
       )}
@@ -248,8 +251,7 @@ export default function PeriodEditor({
         <div className="flex items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
           <StatusBadge status={period.status} />
           <span>
-            {period.daysInPeriod} days · {formatDate(period.startDate, data.settings.locale)} –{' '}
-            {formatDate(period.endDate, data.settings.locale)}
+            {period.daysInPeriod} days, {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
           </span>
         </div>
       </Card>
@@ -297,13 +299,15 @@ export default function PeriodEditor({
                     disabled={!editable}
                     className="flex w-full items-center justify-between gap-3 px-4 py-3 text-left transition hover:bg-ink-50 disabled:cursor-default disabled:hover:bg-transparent sm:px-5"
                   >
-                    <div className="min-w-0">
+                    <div className="flex min-w-0 gap-2.5">
+                      <Swatch color={utilityColor(charge.label)} className="mt-[7px]" />
+                      <div className="min-w-0">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-medium text-ink-900">
                           {charge.label || 'Untitled charge'}
                         </span>
                         {charge.houseIds.length > 1 ? (
-                          <Badge tone="blue">A &amp; B</Badge>
+                          <Badge tone="night">A &amp; B</Badge>
                         ) : (
                           <Badge>{charge.houseIds[0] ?? 'nobody'} only</Badge>
                         )}
@@ -311,8 +315,8 @@ export default function PeriodEditor({
                       </div>
                       <p className="mt-0.5 truncate text-xs text-ink-500">
                         {charge.source || 'no source noted'}
-                        {charge.reference && ` · #${charge.reference}`}
-                        {' · '}
+                        {charge.reference && ` #${charge.reference}`}
+                        {', '}
                         {charge.basis === 'perPerson'
                           ? 'per person'
                           : charge.basis === 'perRoom'
@@ -320,8 +324,9 @@ export default function PeriodEditor({
                             : 'custom split'}
                         {charge.coversFrom &&
                           charge.coversTo &&
-                          ` · covers ${formatDate(charge.coversFrom, data.settings.locale)} – ${formatDate(charge.coversTo, data.settings.locale)}`}
+                          `, covers ${formatDateRange(charge.coversFrom, charge.coversTo, data.settings.locale)}`}
                       </p>
+                      </div>
                     </div>
                     <div className="shrink-0 text-right">
                       <div className="font-medium tabular text-ink-900">
@@ -430,7 +435,7 @@ function OccupancyCard({
         <div className="overflow-x-auto">
           <table className="w-full min-w-[26rem] text-sm">
             <thead>
-              <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
+              <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
                 <th className="py-2 pl-4 pr-3 font-medium sm:pl-5">Room</th>
                 <th className="px-3 font-medium">People</th>
                 <th className="py-2 pl-3 pr-4 font-medium sm:pr-5">

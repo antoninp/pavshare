@@ -11,13 +11,14 @@ import PaymentDialog from './PaymentDialog';
 import ShareButtons from './ShareButtons';
 import Sheet, { focusOnOpen } from './Sheet';
 import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMessage';
-import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
+import { CheckIcon, ChevronDownIcon, HouseIcon, ImageIcon, MoreIcon, PlusIcon } from './icons';
+import { Badge, Banner, Button, Card, Empty, Field, formatDate, IconButton, inputClass } from './primitives';
 
 const DEFAULT_PAYEE = 'Example Property';
 
-const CHIP = 'inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium transition';
-const PROOF_CHIP = `${CHIP} bg-emerald-50 text-emerald-700 hover:bg-emerald-100 hover:text-emerald-800`;
-const ADD_PROOF_CHIP = `${CHIP} cursor-pointer bg-ink-100 text-ink-500 hover:bg-ink-200 hover:text-ink-700`;
+const CHIP = 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition';
+const PROOF_CHIP = `${CHIP} bg-emerald-50 text-emerald-800 hover:bg-emerald-100`;
+const ADD_PROOF_CHIP = `${CHIP} cursor-pointer bg-ink-100 text-ink-600 hover:bg-ink-200 hover:text-ink-900`;
 
 export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, access, collects } = household;
@@ -205,239 +206,276 @@ export default function CollectView({ household }: { household: Household }) {
         <Banner tone="info">Publish a period first and it will show up here to collect.</Banner>
       ) : (
         <>
-          <div className="flex flex-wrap items-center gap-2">
-            <label htmlFor="collect-bill" className="text-xs font-medium text-ink-500">
-              Bill
+          <div className="px-1">
+            <label htmlFor="collect-bill" className="text-[13px] font-medium text-ink-500">
+              Collecting for
             </label>
-            <select
-              id="collect-bill"
-              className={`${inputClass} w-auto min-w-0 max-w-full py-1.5`}
-              value={active.id}
-              onChange={(e) => setPeriodId(e.target.value)}
-            >
-              {collectable.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.label}
-                </option>
-              ))}
-            </select>
+            <div className="relative mt-0.5 flex max-w-full items-center">
+              <select
+                id="collect-bill"
+                className="min-w-0 max-w-full appearance-none truncate rounded-lg bg-transparent py-0.5 pr-8 font-display text-[26px] font-semibold leading-tight tracking-tight text-ink-900 outline-none focus-visible:ring-4 focus-visible:ring-ink-900/10"
+                value={active.id}
+                onChange={(e) => setPeriodId(e.target.value)}
+              >
+                {collectable.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.label}
+                  </option>
+                ))}
+              </select>
+              <ChevronDownIcon className="pointer-events-none -ml-7 size-5 text-ink-500" />
+            </div>
           </div>
 
-          <PaidOnCard
-            period={active}
-            parts={result ? houseParts(result, data.houses) : []}
-            collectedCents={result?.collectedCents ?? 0}
-            uncheckedCents={result?.uncheckedCents ?? 0}
-            collectibleCents={result?.collectibleCents ?? 0}
-            receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
-            symbol={symbol}
-            locale={locale}
-            canRecord={access.runBills}
-            canRemove={access.unlocked}
-            onRecord={() => setPayingOn(true)}
-            onRemove={() => void removePaidOn()}
-            onView={setPreview}
-          />
+          <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0">
+            <div className="space-y-4">
+              <section className="overflow-hidden rounded-2xl border border-ink-200/80 bg-white">
+                <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5 px-4 pb-4 pt-4 sm:px-5">
+                  <div className="min-w-0">
+                    <h2 className="text-[17px] font-semibold leading-snug text-ink-900">Who owes what</h2>
+                    {result && (
+                      <p className="mt-0.5 text-[13px] text-ink-500">
+                        <span className="font-display text-[15px] font-semibold tabular text-ink-900">
+                          {formatMoney(result.collectedCents, symbol)}
+                        </span>{' '}
+                        of <span className="tabular">{formatMoney(result.collectibleCents, symbol)}</span>{' '}
+                        collected
+                        {uncheckedHere.length > 0 &&
+                          `, ${formatMoney(result.uncheckedCents, symbol)} of it not checked yet`}
+                        .
+                      </p>
+                    )}
+                  </div>
+                  {uncheckedHere.length > 1 && (
+                    <Button onClick={() => void markReceived(uncheckedHere)}>
+                      <CheckIcon className="size-[18px]" />
+                      Mark all as received
+                    </Button>
+                  )}
+                </header>
 
-          <Card
-            title="Who owes what"
-            subtitle={
-              result
-                ? `${formatMoney(result.collectedCents, symbol)} of ${formatMoney(result.collectibleCents, symbol)} collected.` +
-                  (uncheckedHere.length > 0
-                    ? ` ${formatMoney(result.uncheckedCents, symbol)} of that is not checked yet.`
-                    : '')
-                : undefined
-            }
-            actions={
-              uncheckedHere.length > 1 && (
-                <Button onClick={() => void markReceived(uncheckedHere)}>
-                  Mark all as received
-                </Button>
-              )
-            }
-          >
-            {!result || result.statements.length === 0 ? (
-              <Empty>Nothing to collect for this bill.</Empty>
-            ) : (
-              <ul className="divide-y divide-ink-100">
-                {result.statements.map((statement) => {
-                  const theirs = uncheckedHere.filter((p) => p.roomId === statement.roomId);
-                  const mine = recorded.filter((p) => p.roomId === statement.roomId);
-                  const proof = mine.map((p) => proofFor(p.id)).find(Boolean);
-                  const settled = statement.balanceCents <= 0;
-                  return (
-                    <li key={statement.roomId} className="px-4 py-3 sm:px-5">
-                      <div className="flex items-center justify-between gap-2">
-                        <span className="truncate font-medium text-ink-900">
-                          {statement.roomName}
-                        </span>
-                        {statement.paidCents > 0 && !settled && (
-                          <span className="shrink-0 text-xs text-ink-400">
-                            {formatMoney(statement.paidCents, symbol)} paid so far
-                          </span>
-                        )}
-                      </div>
-                      <div className="mt-1.5 flex items-center justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                        <span
-                          className={`font-semibold tabular ${
-                            settled ? 'text-ink-400' : 'text-ink-900'
-                          }`}
-                        >
-                          {formatMoney(
-                            settled ? statement.paidCents : statement.balanceCents,
-                            symbol,
-                          )}
-                        </span>
-                        {settled && (
-                          <Badge tone="green">
-                            {theirs.length > 0 ? 'paid' : 'received'}
-                          </Badge>
-                        )}
-                        {proof && (
-                          <button
-                            type="button"
-                            title={proof.name}
-                            onClick={() => setPreview(proof)}
-                            className={PROOF_CHIP}
-                          >
-                            <span aria-hidden>🧾</span>
-                            Proof
-                          </button>
-                        )}
-                        </div>
-                        <div className="flex w-24 shrink-0 justify-end">
-                          {!settled ? (
-                            <Button
-                              className="w-full"
-                              onClick={() => setRecordingFor(statement.roomId)}
+                {result && result.collectibleCents > 0 && (
+                  <div className="px-4 pb-4 sm:px-5" aria-hidden>
+                    <div className="flex h-2.5 gap-[3px]">
+                      {result.statements
+                        .filter((s) => s.totalDueCents > 0)
+                        .map((s) => {
+                          const paid = Math.min(s.paidCents, s.totalDueCents);
+                          const checked = Math.max(0, paid - s.uncheckedCents);
+                          return (
+                            <span
+                              key={s.roomId}
+                              title={s.roomName}
+                              className="flex h-full min-w-1 overflow-hidden rounded-full bg-ink-100"
+                              style={{ flexGrow: s.totalDueCents }}
                             >
-                              Mark paid
-                            </Button>
-                          ) : theirs.length > 0 ? (
-                            <Button
-                              variant="primary"
-                              className="w-full"
-                              onClick={() => void markReceived(theirs)}
-                            >
-                              Received
-                            </Button>
-                          ) : (
-                            access.unlocked &&
-                            mine.length > 0 && (
-                              <Button
-                                variant="ghost"
-                                className="w-full"
-                                onClick={() => setRemoving(mine[0]!)}
+                              <span className="h-full bg-emerald-600" style={{ width: `${(checked / s.totalDueCents) * 100}%` }} />
+                              <span className="h-full bg-emerald-300" style={{ width: `${((paid - checked) / s.totalDueCents) * 100}%` }} />
+                            </span>
+                          );
+                        })}
+                    </div>
+                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-[3px] bg-emerald-600" />
+                        Received
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-[3px] bg-emerald-300" />
+                        Paid, not checked
+                      </span>
+                      <span className="flex items-center gap-1.5">
+                        <span className="size-2.5 rounded-[3px] bg-ink-100 ring-1 ring-inset ring-ink-200" />
+                        Still owed
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                {!result || result.statements.length === 0 ? (
+                  <Empty>Nothing to collect for this bill.</Empty>
+                ) : (
+                  <ul className="divide-y divide-ink-100 border-t border-ink-100">
+                    {result.statements.map((statement) => {
+                      const theirs = uncheckedHere.filter((p) => p.roomId === statement.roomId);
+                      const mine = recorded.filter((p) => p.roomId === statement.roomId);
+                      const proof = mine.map((p) => proofFor(p.id)).find(Boolean);
+                      const settled = statement.balanceCents <= 0;
+                      return (
+                        <li key={statement.roomId} className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5">
+                          <div className="min-w-0 flex-1">
+                            <div className="truncate font-semibold text-ink-900">{statement.roomName}</div>
+                            <div className="mt-1 flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                              <span
+                                className={`font-display font-semibold tabular ${
+                                  settled ? 'text-ink-400' : 'text-ink-900'
+                                }`}
                               >
-                                ✕
+                                {formatMoney(settled ? statement.paidCents : statement.balanceCents, symbol)}
+                              </span>
+                              {statement.paidCents > 0 && !settled && (
+                                <span className="text-xs text-ink-500">
+                                  left, {formatMoney(statement.paidCents, symbol)} paid
+                                </span>
+                              )}
+                              {settled && (
+                                <Badge tone="green">{theirs.length > 0 ? 'paid' : 'received'}</Badge>
+                              )}
+                              {proof && (
+                                <button
+                                  type="button"
+                                  title={proof.name}
+                                  onClick={() => setPreview(proof)}
+                                  className={PROOF_CHIP}
+                                >
+                                  <ImageIcon className="size-3.5" />
+                                  Proof
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                          <div className="flex w-[6.5rem] shrink-0 justify-end">
+                            {!settled ? (
+                              <Button className="w-full" onClick={() => setRecordingFor(statement.roomId)}>
+                                Mark paid
                               </Button>
-                            )
-                          )}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
+                            ) : theirs.length > 0 ? (
+                              <Button variant="primary" className="w-full" onClick={() => void markReceived(theirs)}>
+                                Received
+                              </Button>
+                            ) : (
+                              access.unlocked &&
+                              mine.length > 0 && (
+                                <IconButton
+                                  label={`More for ${statement.roomName}'s payment`}
+                                  onClick={() => setRemoving(mine[0]!)}
+                                >
+                                  <MoreIcon />
+                                </IconButton>
+                              )
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </section>
 
-          <Card title="Payments recorded" subtitle={`Against ${active.label}, most recent first.`}>
-            {proofError && (
-              <div className="px-4 pt-3 sm:px-5">
-                <Banner tone="error">{proofError}</Banner>
-              </div>
-            )}
-            {recorded.length === 0 ? (
-              <Empty>No payments against this bill yet.</Empty>
-            ) : (
-              <ul className="divide-y divide-ink-100">
-                {recorded.map((payment) => {
-                  const room = data.rooms.find((r) => r.id === payment.roomId);
-                  return (
-                    <li
-                      key={payment.id}
-                      className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm sm:px-5"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <span className="font-medium text-ink-800">{room?.name ?? '—'}</span>
-                        <span className="ml-2 text-xs text-ink-500">
-                          {formatDate(payment.paidOn, locale)}
-                          {payment.method && ` · ${payment.method}`}
-                        </span>
-                        {payment.note && (
-                          <p className="truncate text-xs text-ink-500">{payment.note}</p>
-                        )}
-                        {payment.reviewNote && (
-                          <p className="truncate text-xs text-ink-500">
-                            Told them: “{payment.reviewNote}”
-                          </p>
-                        )}
-                        <div className="mt-1 flex flex-wrap items-center gap-2">
-                        <span className="tabular text-ink-700">
-                          {formatMoney(payment.amountCents, symbol)}
-                        </span>
-                        {payment.status === 'confirmed' && <Badge tone="green">received</Badge>}
-                        {payment.status === 'claimed' && (
-                          <Badge tone="neutral">not checked</Badge>
-                        )}
-                        {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
-                        {proofFor(payment.id) ? (
-                          <button
-                            type="button"
-                            title={proofFor(payment.id)!.name}
-                            onClick={() => setPreview(proofFor(payment.id)!)}
-                            className={PROOF_CHIP}
-                          >
-                            <span aria-hidden>🧾</span>
-                            Proof
-                          </button>
-                        ) : (
-                          access.runBills && (
-                            <label
-                              title="Keep a screenshot of this payment"
-                              className={ADD_PROOF_CHIP}
-                            >
-                              <span aria-hidden>＋</span>
-                              Add proof
-                              <input
-                                type="file"
-                                accept="image/*,application/pdf"
-                                className="sr-only"
-                                onChange={(event) => {
-                                  const file = event.target.files?.[0];
-                                  event.target.value = '';
-                                  if (file) void addProof(payment, file);
-                                }}
-                              />
-                            </label>
-                          )
-                        )}
-                        </div>
-                      </div>
-                      <div className="flex w-10 shrink-0 justify-end">
-                        {access.unlocked && (
-                          <Button
-                            variant="ghost"
-                            className="w-full"
-                            onClick={() => setRemoving(payment)}
-                          >
-                            ✕
-                          </Button>
-                        )}
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </Card>
+              <Card title="Payments recorded" subtitle={`Against ${active.label}, most recent first.`}>
+                {proofError && (
+                  <div className="px-4 pt-3 sm:px-5">
+                    <Banner tone="error">{proofError}</Banner>
+                  </div>
+                )}
+                {recorded.length === 0 ? (
+                  <Empty>No payments against this bill yet.</Empty>
+                ) : (
+                  <ul className="divide-y divide-ink-100">
+                    {recorded.map((payment) => {
+                      const room = data.rooms.find((r) => r.id === payment.roomId);
+                      return (
+                        <li
+                          key={payment.id}
+                          className="flex items-center justify-between gap-2 px-4 py-2.5 text-sm sm:px-5"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <span className="font-medium text-ink-800">{room?.name ?? 'A room no longer here'}</span>
+                            <span className="ml-2 text-xs text-ink-500">
+                              {formatDate(payment.paidOn, locale)}
+                              {payment.method && ` · ${payment.method}`}
+                            </span>
+                            {payment.note && (
+                              <p className="truncate text-xs text-ink-500">{payment.note}</p>
+                            )}
+                            {payment.reviewNote && (
+                              <p className="truncate text-xs text-ink-500">
+                                Told them: “{payment.reviewNote}”
+                              </p>
+                            )}
+                            <div className="mt-1 flex flex-wrap items-center gap-2">
+                            <span className="tabular text-ink-700">
+                              {formatMoney(payment.amountCents, symbol)}
+                            </span>
+                            {payment.status === 'confirmed' && <Badge tone="green">received</Badge>}
+                            {payment.status === 'claimed' && (
+                              <Badge tone="neutral">not checked</Badge>
+                            )}
+                            {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
+                            {proofFor(payment.id) ? (
+                              <button
+                                type="button"
+                                title={proofFor(payment.id)!.name}
+                                onClick={() => setPreview(proofFor(payment.id)!)}
+                                className={PROOF_CHIP}
+                              >
+                                <ImageIcon className="size-3.5" />
+                                Proof
+                              </button>
+                            ) : (
+                              access.runBills && (
+                                <label
+                                  title="Keep a screenshot of this payment"
+                                  className={ADD_PROOF_CHIP}
+                                >
+                                  <PlusIcon className="size-3.5" />
+                                  Add proof
+                                  <input
+                                    type="file"
+                                    accept="image/*,application/pdf"
+                                    className="sr-only"
+                                    onChange={(event) => {
+                                      const file = event.target.files?.[0];
+                                      event.target.value = '';
+                                      if (file) void addProof(payment, file);
+                                    }}
+                                  />
+                                </label>
+                              )
+                            )}
+                            </div>
+                          </div>
+                          <div className="flex w-11 shrink-0 justify-end">
+                            {access.unlocked && (
+                              <IconButton
+                                label={`More for ${room?.name ?? 'this'} payment`}
+                                onClick={() => setRemoving(payment)}
+                              >
+                                <MoreIcon />
+                              </IconButton>
+                            )}
+                          </div>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                )}
+              </Card>
+            </div>
+
+            <div className="space-y-4">
+              <PaidOnCard
+                period={active}
+                parts={result ? houseParts(result, data.houses) : []}
+                collectedCents={result?.collectedCents ?? 0}
+                uncheckedCents={result?.uncheckedCents ?? 0}
+                collectibleCents={result?.collectibleCents ?? 0}
+                receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
+                symbol={symbol}
+                locale={locale}
+                canRecord={access.runBills}
+                canRemove={access.unlocked}
+                onRecord={() => setPayingOn(true)}
+                onRemove={() => void removePaidOn()}
+                onView={setPreview}
+              />
+              {access.runBills && <PayMeCard household={household} />}
+            </div>
+          </div>
         </>
       )}
 
-      {access.runBills && <PayMeCard household={household} />}
+      {!active && access.runBills && <PayMeCard household={household} />}
 
       {preview && backend && (
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
@@ -545,9 +583,10 @@ function RemovePaymentDialog({
 
   return (
     <Sheet
+      onClose={busy ? undefined : onCancel}
       header={
         <div>
-          <h2 className="text-base font-semibold text-ink-900">
+          <h2 className="text-lg font-semibold leading-snug text-ink-900">
             {roomName}'s payment of {formatMoney(payment.amountCents, symbol)}
           </h2>
           <p className="mt-0.5 text-xs text-ink-500">
@@ -575,7 +614,7 @@ function RemovePaymentDialog({
               ) : (
                 <>
                   It goes back to not checked, as though you had never ticked it off. Nothing
-                  changes for {roomName} — their bill counts it either way.
+                  changes for {roomName}: their bill counts it either way.
                 </>
               )}
             </span>
@@ -585,7 +624,7 @@ function RemovePaymentDialog({
           <button type="button" className={choiceClass} disabled={busy} onClick={onNotReceived}>
             <span className="block font-medium text-ink-900">I haven't received this</span>
             <span className="mt-0.5 block text-xs text-ink-500">
-              It stops counting, {roomName} goes back to owing for this bill, and they are told —
+              It stops counting, {roomName} goes back to owing for this bill, and they are told,
               with a note from you if you want to give one.
             </span>
           </button>
@@ -638,9 +677,10 @@ function NotReceivedDialog({
   return (
     <Sheet
       onSubmit={submit}
+      onClose={busy ? undefined : onCancel}
       header={
         <div>
-          <h2 className="text-base font-semibold text-ink-900">
+          <h2 className="text-lg font-semibold leading-snug text-ink-900">
             Tell {roomName} you haven't received this?
           </h2>
           <p className="mt-0.5 text-xs text-ink-500">
@@ -669,7 +709,7 @@ function NotReceivedDialog({
             className={inputClass}
             value={note}
             onChange={(e) => setNote(e.target.value)}
-            placeholder="Can't see it — what reference did you use?"
+            placeholder="Can't see it. What reference did you use?"
             autoFocus={focusOnOpen}
           />
         </Field>
@@ -711,7 +751,12 @@ function PaidOnCard({
 
   return (
     <Card
-      title="Paid to the landlord"
+      title={
+        <span className="flex items-center gap-2">
+          <HouseIcon className={`size-5 ${settlement ? 'text-emerald-600' : 'text-ink-400'}`} />
+          Paid to the landlord
+        </span>
+      }
       subtitle="Once the house's money is in, the whole bill goes on. Housemates see this on their bill."
       actions={settlement ? <Badge tone="green">paid</Badge> : <Badge tone="amber">not yet</Badge>}
     >
@@ -740,7 +785,7 @@ function PaidOnCard({
             </div>
             {collectedCents < settlement.amountCents && (
               <p className="mt-1 text-xs text-ink-600">
-                {formatMoney(collectedCents, symbol)} of it collected so far —{' '}
+                {formatMoney(collectedCents, symbol)} of it collected so far, with{' '}
                 {formatMoney(settlement.amountCents - collectedCents, symbol)} still to come in from
                 the house.
               </p>

@@ -23,7 +23,7 @@ export default function SplitTable({
     <div className="overflow-x-auto">
       <table className="w-full text-sm">
         <thead>
-          <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
+          <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
             <th className={`${STICKY} bg-white py-2 pl-4 pr-3 font-medium sm:pl-5`}>Room</th>
             <th className="px-3 text-right font-medium">People</th>
             {period.charges.map((charge) => (
@@ -68,7 +68,7 @@ export default function SplitTable({
                       {line ? (
                         formatMoney(line.shareCents, symbol)
                       ) : (
-                        <span className="text-ink-300">—</span>
+                        <span className="text-ink-300">-</span>
                       )}
                     </td>
                   );

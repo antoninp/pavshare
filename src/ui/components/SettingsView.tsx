@@ -79,22 +79,23 @@ export default function SettingsView({ household }: { household: Household }) {
 
       <Card title="Houses" subtitle="The two households that share these bills.">
         <ul className="divide-y divide-ink-100">
-          {data.houses.map((house) => (
-            <li key={house.id} className="px-4 py-3 text-sm sm:px-5">
-              <span className="font-medium text-ink-900">House {house.name}</span>
-              <span className="ml-2 text-xs text-ink-500">
-                {data.rooms.filter((r) => r.houseId === house.id).length} rooms ·{' '}
-                {data.rooms
-                  .filter((r) => r.houseId === house.id)
-                  .reduce((a, r) => a + r.persons, 0)}{' '}
-                people
-              </span>
-            </li>
-          ))}
+          {data.houses.map((house) => {
+            const rooms = data.rooms.filter((r) => r.houseId === house.id);
+            const people = rooms.reduce((a, r) => a + r.persons, 0);
+            return (
+              <li key={house.id} className="px-4 py-3 text-sm sm:px-5">
+                <span className="font-semibold text-ink-900">House {house.name}</span>
+                <span className="ml-2 text-xs text-ink-500">
+                  {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}, {people}{' '}
+                  {people === 1 ? 'person' : 'people'}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </Card>
 
-      <Card title="Your data" subtitle="It is yours — take a copy whenever you like.">
+      <Card title="Your data" subtitle="It is yours. Take a copy whenever you like.">
         <div className="space-y-3 px-4 py-4 sm:px-5">
           <Button onClick={exportJson}>
             <DownloadIcon className="size-4" />

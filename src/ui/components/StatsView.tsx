@@ -17,22 +17,15 @@ import {
   type Summary,
 } from '../../domain/stats';
 import type { Household } from '../useHousehold';
-import { Card, Empty, formatDate, Segmented } from './primitives';
+import { Card, Empty, formatDateRange, Segmented } from './primitives';
+import { CATEGORY_COLORS, OTHER_COLOR, SPARE_COLORS } from './utilityColors';
 
-const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
-  { match: /electric|power/i, color: '#eda100' },
-  { match: /water/i, color: '#2a78d6' },
-  { match: /broadband|internet|fibre|wi-?fi/i, color: '#1baf7a' },
-  { match: /router|router|modem/i, color: '#4a3aa7' },
-];
-const SPARE_COLORS = ['#eb6834', '#e87ba4', '#008300', '#e34948'];
-const OTHER_COLOR = '#898781';
-const ACCENT = '#2a78d6';
+const ACCENT = '#1e222d';
 const DE_EMPHASIS = '#cfcec6';
 const GRID = '#e1e0d9';
 const AXIS = '#c3c2b7';
 const MUTED = '#898781';
-const INK = '#252b38';
+const INK = '#1e222d';
 
 const ALL_HOUSES = 'all';
 const ALL_KINDS = 'all';
@@ -161,11 +154,19 @@ export default function StatsView({ household }: { household: Household }) {
         <BillByBill bills={billsInRange} categories={stats.categories} symbol={symbol} locale={locale} />
       )}
 
-      <WhereItGoes summary={summary} symbol={symbol} rangeName={rangeName} />
+      <div
+        className={
+          summary.rooms.length > 1
+            ? 'space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0'
+            : 'space-y-4'
+        }
+      >
+        <WhereItGoes summary={summary} symbol={symbol} rangeName={rangeName} />
 
-      {summary.rooms.length > 1 && (
-        <RoomByRoom summary={summary} myRoomId={myRoomId} symbol={symbol} />
-      )}
+        {summary.rooms.length > 1 && (
+          <RoomByRoom summary={summary} myRoomId={myRoomId} symbol={symbol} />
+        )}
+      </div>
     </div>
   );
 }
@@ -198,7 +199,7 @@ function Headline({
           {houseName ? `One person in ${houseName} pays about` : 'One person pays about'}
         </p>
         <p className="mt-1 flex items-baseline gap-2">
-          <span className="text-5xl font-semibold tracking-tight text-ink-900">
+          <span className="font-display text-5xl font-bold tracking-tight text-ink-900">
             {formatMoney(summary.perPersonPerWeekCents, symbol)}
           </span>
           <span className="text-lg font-medium text-ink-500">a week</span>
@@ -250,8 +251,8 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
   return (
     <div>
       <dt className="text-xs font-medium text-ink-500">{label}</dt>
-      <dd className="mt-0.5 text-xl font-semibold text-ink-900">{value}</dd>
-      {hint && <dd className="text-[11px] text-ink-400">{hint}</dd>}
+      <dd className="mt-0.5 font-display text-xl font-semibold text-ink-900">{value}</dd>
+      {hint && <dd className="text-[11px] text-ink-500">{hint}</dd>}
     </div>
   );
 }
@@ -567,7 +568,7 @@ function MonthTable({
     <div className="overflow-x-auto border-t border-ink-100">
       <table className="w-full min-w-[30rem] text-sm">
         <thead>
-          <tr className="border-b border-ink-100 text-left text-xs uppercase tracking-wide text-ink-400">
+          <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
             <th className="sticky left-0 z-[1] w-0 bg-white py-2 pl-4 pr-3 font-medium sm:pl-5">
               Month
             </th>
@@ -593,7 +594,7 @@ function MonthTable({
               </td>
               {row.values.map((value, index) => (
                 <td key={categories[index]} className="px-3 text-right tabular text-ink-600">
-                  {value > 0 ? formatValue(value, symbol, measure) : <span className="text-ink-300">—</span>}
+                  {value > 0 ? formatValue(value, symbol, measure) : <span className="text-ink-300">-</span>}
                 </td>
               ))}
               <td className="py-2 pl-3 pr-4 text-right font-medium tabular text-ink-900 sm:pr-5">
@@ -709,7 +710,7 @@ function BillByBill({
                 )}
               </div>
               <p className="mt-1 text-xs text-ink-500">
-                {formatDate(bill.startDate, locale)} – {formatDate(bill.endDate, locale)}
+                {formatDateRange(bill.startDate, bill.endDate, locale)}
                 {bill.values
                   .map((value, index) =>
                     value > 0 ? ` · ${categories[index]} ${formatMoney(value, symbol)}` : '',
@@ -791,7 +792,7 @@ function RoomByRoom({
       title="Room by room"
       subtitle={
         measure === 'person'
-          ? 'Per person, a week — the fair comparison, since rooms hold different numbers of people.'
+          ? 'Per person, a week: the fair comparison, since rooms hold different numbers of people.'
           : 'What each room pays a week, all its people together.'
       }
     >

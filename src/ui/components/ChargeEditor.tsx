@@ -68,11 +68,12 @@ export default function ChargeEditor({
 
   return (
     <Sheet
+      onClose={busy ? undefined : onCancel}
       width="2xl"
       onSubmit={submit}
       header={
         <>
-          <h2 className="text-base font-semibold text-ink-900">
+          <h2 className="text-lg font-semibold leading-snug text-ink-900">
             {onDelete ? 'Edit charge' : 'Add charge'}
           </h2>
           <div className="flex gap-2">
@@ -146,7 +147,7 @@ export default function ChargeEditor({
           </div>
           <p className="mt-1.5 text-xs text-ink-400">
             {charge.houseIds.length === 0
-              ? 'Nobody is paying this — pick at least one house.'
+              ? 'Nobody is paying this. Pick at least one house.'
               : `Split between ${eligibleRooms.length} ${eligibleRooms.length === 1 ? 'room' : 'rooms'}.`}
           </p>
         </div>
@@ -182,8 +183,8 @@ export default function ChargeEditor({
           <span className="text-sm">
             <span className="font-medium text-ink-900">The admin collects this money</span>
             <span className="block text-xs text-ink-500">
-              Untick for a bill the house pays direct to the supplier — B's own power bill,
-              say. It still shows on their statement but is not chased.
+              Untick for a bill the house pays direct to the supplier, such as B's own power
+              bill. It still shows on their statement but is not chased.
             </span>
           </span>
         </label>
@@ -222,7 +223,7 @@ export default function ChargeEditor({
             <div className="mt-4 space-y-4">
               <p className="text-xs text-ink-500">
                 Recorded so the charge can be checked against the paper bill. Lines on one
-                invoice often cover different weeks — on a Power bill the electricity and the
+                invoice often cover different weeks: on a Power bill the electricity and the
                 broadband do. It does not change the split.
               </p>
               <div className="grid gap-3 sm:grid-cols-2">
@@ -269,7 +270,7 @@ export default function ChargeEditor({
           <span className="text-sm text-ink-500">
             {formatMoney(parseAmount(amount), symbol)}
             {charge.houseIds.length > 1 ? (
-              <Badge tone="blue">
+              <Badge tone="night">
                 <span className="ml-1">shared</span>
               </Badge>
             ) : null}

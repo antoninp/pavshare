@@ -15,7 +15,8 @@ import {
 import { newId } from '../../storage';
 import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
-import { Badge, Banner, Button, Field, formatDate, inputClass } from './primitives';
+import { DocumentIcon } from './icons';
+import { Badge, Banner, Button, Field, formatDate, formatDateRange, inputClass } from './primitives';
 import Sheet from './Sheet';
 
 interface Draft {
@@ -207,11 +208,12 @@ export default function ImportDialog({
 
   return (
     <Sheet
+      onClose={busy ? undefined : onCancel}
       width="2xl"
       header={
         <>
           <div>
-            <h2 className="text-base font-semibold text-ink-900">
+            <h2 className="text-lg font-semibold leading-snug text-ink-900">
               {period ? 'Import a bill' : 'Add a bill'}
             </h2>
             <p className="text-xs text-ink-500">
@@ -227,17 +229,19 @@ export default function ImportDialog({
       <div className="space-y-4">
         {!bill && (
           <>
-            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-ink-200 px-6 py-10 text-center transition hover:border-ink-400 hover:bg-ink-50">
-              <span className="text-3xl">📄</span>
-              <span className="text-sm font-medium text-ink-800">
-                Choose the bill — PDF or screenshot
+            <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-ink-200 px-6 py-10 text-center transition focus-within:border-ink-900 focus-within:ring-4 focus-within:ring-ink-900/10 hover:border-ink-400 hover:bg-ink-50">
+              <span className="mb-1 inline-flex size-14 items-center justify-center rounded-2xl bg-ink-900 text-wall">
+                <DocumentIcon className="size-7" />
+              </span>
+              <span className="text-balance font-display text-base font-semibold text-ink-900">
+                Choose the bill: a PDF or a screenshot
               </span>
               <span className="text-xs text-ink-500">
                 Read on your device, and kept with the bill so anyone can check it later.
               </span>
               <input
                 type="file"
-                className="hidden"
+                className="sr-only"
                 accept="application/pdf,image/*"
                 disabled={busy}
                 onChange={(e) => {
@@ -415,8 +419,8 @@ export default function ImportDialog({
                     </button>
                     {draft.coversFrom && draft.coversTo && (
                       <span className="text-xs text-ink-500">
-                        covers {formatDate(draft.coversFrom, locale)} –{' '}
-                        {formatDate(draft.coversTo, locale)} ({draft.daysCovered}d)
+                        covers {formatDateRange(draft.coversFrom, draft.coversTo, locale)} ({draft.daysCovered}{' '}
+                        days)
                       </span>
                     )}
                     {draft.quantity != null && (

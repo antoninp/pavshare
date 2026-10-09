@@ -1,6 +1,6 @@
 /** What's new, from the header. */
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import {
   buildNotifications,
   unseenCount,
@@ -8,15 +8,16 @@ import {
   type NotificationKind,
 } from '../../domain/notifications';
 import type { Household } from '../useHousehold';
-import { Button, formatDate } from './primitives';
+import { AlertIcon, BanknoteIcon, BellIcon, CheckIcon, DocumentIcon, HouseIcon } from './icons';
+import { Button, formatDate, IconButton } from './primitives';
 import Sheet from './Sheet';
 
-const ICONS: Record<NotificationKind, string> = {
-  bill: '📄',
-  confirmed: '✅',
-  rejected: '⚠️',
-  landlord: '🏠',
-  claim: '💸',
+const ICONS: Record<NotificationKind, { icon: ReactNode; tone: string }> = {
+  bill: { icon: <DocumentIcon className="size-[18px]" />, tone: 'bg-ink-100 text-ink-700' },
+  confirmed: { icon: <CheckIcon className="size-[18px]" />, tone: 'bg-emerald-50 text-emerald-700' },
+  rejected: { icon: <AlertIcon className="size-[18px]" />, tone: 'bg-amber-50 text-amber-700' },
+  landlord: { icon: <HouseIcon className="size-[18px]" />, tone: 'bg-ink-100 text-ink-700' },
+  claim: { icon: <BanknoteIcon className="size-[18px]" />, tone: 'bg-emerald-50 text-emerald-700' },
 };
 
 export default function NotificationBell({
@@ -64,40 +65,33 @@ export default function NotificationBell({
 
   return (
     <>
-      <button
-        type="button"
-        onClick={show}
-        aria-label={count > 0 ? `What's new, ${count} new` : "What's new"}
-        className="relative inline-flex size-9 items-center justify-center rounded-lg text-ink-600 transition hover:bg-ink-100 hover:text-ink-900"
-      >
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden>
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"
-          />
-        </svg>
+      <IconButton onNight onClick={show} label={count > 0 ? `What's new, ${count} new` : "What's new"}>
+        <BellIcon />
         {count > 0 && (
-          <span className="absolute right-0.5 top-0.5 min-w-4 rounded-full bg-red-600 px-1 text-center text-[10px] font-semibold leading-4 text-white">
+          <span className="absolute right-1 top-1 min-w-[18px] rounded-full bg-red-500 px-1 text-center text-[10px] font-bold leading-[18px] text-white ring-2 ring-ink-900">
             {count > 9 ? '9+' : count}
           </span>
         )}
-      </button>
+      </IconButton>
 
       {open && (
         <Sheet
           width="md"
+          onClose={() => setOpen(false)}
           header={
             <>
-              <h2 className="text-base font-semibold text-ink-900">What's new</h2>
+              <h2 className="text-lg font-semibold text-ink-900">What's new</h2>
               <Button onClick={() => setOpen(false)}>Close</Button>
             </>
           }
         >
           {notifications.length === 0 ? (
-            <p className="py-6 text-center text-sm text-ink-500">
-              Nothing yet. New bills and payments will show up here.
-            </p>
+            <div className="flex flex-col items-center gap-3 py-8 text-center">
+              <span className="inline-flex size-12 items-center justify-center rounded-full bg-ink-100 text-ink-500">
+                <BellIcon />
+              </span>
+              <p className="text-sm text-ink-500">Nothing yet. New bills and payments will show up here.</p>
+            </div>
           ) : (
             <ul className="-mx-5 -my-5 divide-y divide-ink-100">
               {notifications.slice(0, 40).map((notification) => {
@@ -110,12 +104,15 @@ export default function NotificationBell({
                         setOpen(false);
                         onOpen(notification);
                       }}
-                      className={`flex w-full items-start gap-3 px-5 py-3 text-left transition hover:bg-ink-50 ${
-                        fresh ? 'bg-sky-50/60' : ''
+                      className={`relative flex w-full items-start gap-3 px-5 py-3.5 text-left transition hover:bg-ink-50 ${
+                        fresh ? 'bg-ink-50' : ''
                       }`}
                     >
-                      <span className="mt-0.5 text-base" aria-hidden>
-                        {ICONS[notification.kind]}
+                      {fresh && <span aria-hidden className="absolute inset-y-0 left-0 w-[3px] bg-ink-900" />}
+                      <span
+                        className={`mt-0.5 inline-flex size-8 shrink-0 items-center justify-center rounded-full ${ICONS[notification.kind].tone}`}
+                      >
+                        {ICONS[notification.kind].icon}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className={`block text-sm ${fresh ? 'font-medium text-ink-900' : 'text-ink-700'}`}>
@@ -123,7 +120,7 @@ export default function NotificationBell({
                         </span>
                         <span className="mt-0.5 block text-xs text-ink-500">
                           {formatDate(notification.at.slice(0, 10), data.settings.locale)}
-                          {fresh && ' · new'}
+                          {fresh && <span className="ml-1.5 font-semibold text-ink-900">New</span>}
                         </span>
                       </span>
                     </button>

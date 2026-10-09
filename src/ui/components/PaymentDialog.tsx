@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import { extractText, isImage, isPdf } from '../../import/extractText';
 import { parsePayment, type ParsedPayment } from '../../import/parsePayment';
+import { DocumentIcon, ImageIcon } from './icons';
 import { Banner, Button, Field, formatDate, inputClass } from './primitives';
 import Sheet, { focusOnOpen } from './Sheet';
 
@@ -127,7 +128,7 @@ export default function PaymentDialog({
     } catch {
       if (mine === readNumber.current) {
         setScan({
-          error: 'That picture could not be read. Enter the amount and date below — it is still attached.',
+          error: 'That picture could not be read. Enter the amount and date below. It is still attached.',
         });
       }
     } finally {
@@ -192,10 +193,11 @@ export default function PaymentDialog({
 
   return (
     <Sheet
+      onClose={busy ? undefined : onCancel}
       onSubmit={submit}
       header={
         <div>
-          <h2 className="text-base font-semibold text-ink-900">{title}</h2>
+          <h2 className="text-lg font-semibold leading-snug text-ink-900">{title}</h2>
           <p className="mt-0.5 text-xs text-ink-500">For {periodLabel}.</p>
         </div>
       }
@@ -215,11 +217,11 @@ export default function PaymentDialog({
       {stage === 'screenshot' ? (
         <div className="space-y-4">
           {notice && <Banner tone="warn">{notice}</Banner>}
-          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-ink-200 px-6 py-10 text-center transition focus-within:border-ink-500 focus-within:ring-2 focus-within:ring-ink-200 hover:border-ink-400 hover:bg-ink-50">
-            <span className="text-3xl" aria-hidden>
-              🧾
+          <label className="flex cursor-pointer flex-col items-center gap-2 rounded-2xl border-2 border-dashed border-ink-200 px-6 py-10 text-center transition focus-within:border-ink-900 focus-within:ring-4 focus-within:ring-ink-900/10 hover:border-ink-400 hover:bg-ink-50">
+            <span className="mb-1 inline-flex size-14 items-center justify-center rounded-2xl bg-ink-900 text-wall">
+              <ImageIcon className="size-7" />
             </span>
-            <span className="text-sm font-medium text-ink-800">{ask.title}</span>
+            <span className="text-balance font-display text-base font-semibold text-ink-900">{ask.title}</span>
             <span className="text-xs text-ink-500">{ask.hint}</span>
             <input
               type="file"
@@ -253,8 +255,8 @@ export default function PaymentDialog({
                   className="h-24 w-auto shrink-0 rounded-lg border border-ink-100 object-contain"
                 />
               ) : (
-                <span className="text-3xl" aria-hidden>
-                  📄
+                <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-ink-100 text-ink-600">
+                  <DocumentIcon className="size-6" />
                 </span>
               )}
               <div className="min-w-0 flex-1">
@@ -284,8 +286,8 @@ export default function PaymentDialog({
               </div>
             </div>
           ) : (
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-ink-300 px-3 py-2.5 text-sm font-medium text-ink-600 transition focus-within:ring-2 focus-within:ring-ink-200 hover:border-ink-400 hover:text-ink-800">
-              <span aria-hidden>🧾</span>
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-dashed border-ink-300 px-3 py-2.5 text-sm font-medium text-ink-600 transition focus-within:ring-4 focus-within:ring-ink-900/10 hover:border-ink-400 hover:text-ink-900">
+              <ImageIcon className="size-[18px]" />
               Add a screenshot of the payment
               <input
                 type="file"
@@ -404,7 +406,7 @@ function ScanResult({ scan, symbol, locale }: { scan: Scan; symbol: string; loca
   }
   return (
     <Banner tone="warn">
-      No amount or date could be read from that picture. Enter them below — it is still attached.
+      No amount or date could be read from that picture. Enter them below. It is still attached.
     </Banner>
   );
 }

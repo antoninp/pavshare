@@ -8,7 +8,7 @@ export const HOUSE_B = 'B';
 export const DEFAULT_SETTINGS: Settings = {
   currencySymbol: '$',
   locale: 'en-NZ',
-  payTo: 'Bank transfer to the house account — ask the admin for the details.',
+  payTo: 'Bank transfer to the house account. Ask the admin for the details.',
   householdName: 'A & B Example Way',
 };
 

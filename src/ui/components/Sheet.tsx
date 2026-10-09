@@ -1,6 +1,6 @@
 /** A dialog that rises from the bottom of a phone and sits in the middle of a wider screen. */
 
-import { useEffect, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 
 const WIDTHS = {
@@ -13,12 +13,14 @@ export default function Sheet({
   footer,
   children,
   onSubmit,
+  onClose,
   width = 'md',
 }: {
   header: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
   onSubmit?: (event: FormEvent) => void;
+  onClose?: () => void;
   width?: keyof typeof WIDTHS;
 }) {
   useEffect(() => {
@@ -30,10 +32,24 @@ export default function Sheet({
     };
   }, []);
 
-  const className = `flex max-h-full w-full flex-col overflow-hidden rounded-t-2xl bg-white shadow-xl sm:rounded-2xl ${WIDTHS[width]}`;
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && close.current) {
+        event.preventDefault();
+        close.current();
+      }
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, []);
+
+  const className = `relative flex max-h-full w-full animate-sheet-up flex-col overflow-hidden rounded-t-3xl bg-white shadow-[0_-8px_40px_rgba(22,27,32,0.18)] sm:animate-sheet-in sm:rounded-2xl ${WIDTHS[width]}`;
   const body = (
     <>
-      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-ink-100 px-5 py-3.5">
+      <div aria-hidden className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-ink-200 sm:hidden" />
+      <header className="flex shrink-0 items-center justify-between gap-3 border-b border-ink-100 px-5 pb-3.5 pt-2.5 sm:pt-4">
         {header}
       </header>
       <div
@@ -44,7 +60,7 @@ export default function Sheet({
       </div>
       {footer && (
         <footer
-          className="shrink-0 border-t border-ink-100 px-5 pt-3"
+          className="shrink-0 border-t border-ink-100 bg-white px-5 pt-3"
           style={{ paddingBottom: 'calc(var(--sab) + 0.75rem)' }}
         >
           {footer}
@@ -54,7 +70,11 @@ export default function Sheet({
   );
 
   return createPortal(
-    <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink-900/40 pt-[calc(var(--sat)+0.75rem)] sm:items-center sm:p-4">
+    <div
+      role="dialog"
+      aria-modal="true"
+      className="fixed inset-0 z-40 flex animate-fade-in items-end justify-center bg-ink-950/45 pt-[calc(var(--sat)+0.75rem)] sm:items-center sm:p-4"
+    >
       {onSubmit ? (
         <form onSubmit={onSubmit} className={className}>
           {body}
