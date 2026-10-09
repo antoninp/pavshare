@@ -485,6 +485,7 @@ function OccupancyCard({
                       <input
                         className={`${inputClass} w-20`}
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         value={occ.persons}
                         disabled={!editable}
@@ -495,6 +496,7 @@ function OccupancyCard({
                       <input
                         className={`${inputClass} w-20`}
                         type="number"
+                        inputMode="numeric"
                         min={0}
                         max={period.daysInPeriod}
                         value={occ.occupiedDays}
