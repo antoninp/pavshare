@@ -508,6 +508,7 @@ function BillCard({
   const { period, statement } = bill;
   const settlement = period.settlement;
   const owing = statement.balanceCents > 0;
+  const [showSplit, setShowSplit] = useState(false);
 
   return (
     <section className="overflow-hidden rounded-2xl border border-ink-200/80 bg-white">
@@ -662,19 +663,43 @@ function BillCard({
           </div>
         )}
 
-        {!detail && onOpen && (
-          <button
-            type="button"
-            onClick={onOpen}
-            className="mt-3 text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
-          >
-            + See the bill in full
-          </button>
+        {!detail && (
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <button
+              type="button"
+              onClick={() => setShowSplit((v) => !v)}
+              className="text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+              aria-expanded={showSplit}
+            >
+              {showSplit ? '− Hide the whole split' : "+ See the whole house's split"}
+            </button>
+            {onOpen && (
+              <button
+                type="button"
+                onClick={onOpen}
+                className="inline-flex items-center gap-0.5 text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+              >
+                Bill in full
+                <ChevronRightIcon className="size-4" />
+              </button>
+            )}
+          </div>
         )}
       </div>
 
+      {showSplit && !detail && (
+        <div className={`border-t border-ink-100 ${owing ? 'border-b' : ''}`}>
+          <SplitTable
+            period={period}
+            result={bill.result}
+            symbol={symbol}
+            highlightRoomId={statement.roomId}
+          />
+        </div>
+      )}
+
       {owing && (
-        <div className="px-4 pb-4 sm:px-5">
+        <div className={`px-4 pb-4 sm:px-5 ${showSplit && !detail ? 'pt-4' : ''}`}>
           <Button variant="primary" className="w-full" onClick={onPay}>
             {statement.paidCents > 0 ? 'Pay the rest' : "I've paid this"}
           </Button>
