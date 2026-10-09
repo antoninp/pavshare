@@ -14,9 +14,10 @@ import ShareButtons from './ShareButtons';
 import { billMessage, houseParts } from '../../domain/shareMessage';
 import { StatusBadge } from './PeriodsView';
 import SplitTable from './SplitTable';
-import { ChevronLeftIcon } from './icons';
+import { ChevronLeftIcon, DocumentIcon, ImageIcon, PlusIcon, TrashIcon } from './icons';
+import Sheet from './Sheet';
 import { Swatch, utilityColor } from './utilityColors';
-import { Badge, Banner, Button, Card, Empty, Field, formatDate, formatDateRange, inputClass } from './primitives';
+import { Badge, Banner, Button, Card, Empty, Field, formatDate, formatDateRange, IconButton, inputClass } from './primitives';
 
 export default function PeriodEditor({
   household,
@@ -30,6 +31,7 @@ export default function PeriodEditor({
   const { data, resultsById, backend, access, enterAdminMode, canEdit, collectorOf } = household;
   const [editingCharge, setEditingCharge] = useState<Charge | null>(null);
   const [importing, setImporting] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const symbol = data.settings.currencySymbol;
   const result = resultsById.get(period.id);
   const editable = canEdit(period);
@@ -90,32 +92,68 @@ export default function PeriodEditor({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 no-print">
+      <div className="space-y-2 no-print">
         <Button variant="ghost" className="-ml-2" onClick={onClose}>
           <ChevronLeftIcon className="size-[18px]" />
           All bills
         </Button>
-        <div className="flex gap-2">
-          {period.status === 'draft' && (
-            <Button variant="primary" onClick={() => void publish()}>
-              Publish to housemates
-            </Button>
-          )}
-          {period.status === 'published' && (
-            <>
-              {access.unlocked && (
-                <Button onClick={() => void save({ status: 'draft' })}>Unpublish</Button>
+        <div className="flex flex-wrap items-end justify-between gap-3">
+          <div className="min-w-0">
+            <h2 className="text-[26px] font-semibold leading-tight tracking-tight text-ink-900">
+              {period.label || 'New bill'}
+            </h2>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-500">
+              <StatusBadge status={period.status} />
+              <span>
+                {formatDateRange(period.startDate, period.endDate, data.settings.locale)},{' '}
+                {period.daysInPeriod} days
+              </span>
+              {result && result.billedCents > 0 && (
+                <span className="font-display font-semibold tabular text-ink-900">
+                  {formatMoney(result.billedCents, symbol)}
+                </span>
               )}
-              <Button variant="primary" onClick={() => void save({ status: 'closed' })}>
-                Close bill
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {period.status !== 'draft' && result && (
+              <Button onClick={() => setSharing(true)}>Share</Button>
+            )}
+            {period.status === 'draft' && (
+              <Button variant="primary" onClick={() => void publish()}>
+                Publish to housemates
               </Button>
-            </>
-          )}
-          {period.status === 'closed' && (
-            <Button onClick={() => void save({ status: 'published' })}>Reopen</Button>
-          )}
+            )}
+            {period.status === 'published' && (
+              <>
+                {access.unlocked && (
+                  <Button onClick={() => void save({ status: 'draft' })}>Unpublish</Button>
+                )}
+                <Button variant="primary" onClick={() => void save({ status: 'closed' })}>
+                  Close bill
+                </Button>
+              </>
+            )}
+            {period.status === 'closed' && (
+              <Button onClick={() => void save({ status: 'published' })}>Reopen</Button>
+            )}
+          </div>
         </div>
       </div>
+
+      {sharing && result && (
+        <ShareSheet
+          message={billMessage({
+            label: period.label,
+            parts: houseParts(result, data.houses),
+            totalCents: result.collectibleCents,
+            due: period.dueDate ? formatDate(period.dueDate, data.settings.locale) : undefined,
+            symbol,
+            url: window.location.origin,
+          })}
+          onClose={() => setSharing(false)}
+        />
+      )}
 
       {period.status === 'draft' && (
         <Banner tone="warn">
@@ -138,26 +176,6 @@ export default function PeriodEditor({
         </Banner>
       )}
 
-      {period.status !== 'draft' && result && (
-        <Card
-          title="Tell the house"
-          subtitle="It's in the app already. Post it in the group chat too."
-        >
-          <div className="px-4 py-3 sm:px-5">
-            <ShareButtons
-              message={billMessage({
-                label: period.label,
-                parts: houseParts(result, data.houses),
-                totalCents: result.collectibleCents,
-                due: period.dueDate ? formatDate(period.dueDate, data.settings.locale) : undefined,
-                symbol,
-                url: window.location.origin,
-              })}
-            />
-          </div>
-        </Card>
-      )}
-
       {result?.warnings.map((warning) => (
         <Banner key={warning} tone="error">
           {warning}
@@ -167,14 +185,7 @@ export default function PeriodEditor({
       <Card title="Details">
         {!editable ? (
           <dl className="grid grid-cols-2 gap-x-4 gap-y-3.5 px-4 py-4 text-sm sm:grid-cols-4 sm:px-5">
-            <div className="col-span-2 sm:col-span-1">
-              <dt className="text-xs text-ink-500">Name</dt>
-              <dd className="mt-0.5 flex flex-wrap items-center gap-2 font-semibold text-ink-900">
-                {period.label}
-                <StatusBadge status={period.status} />
-              </dd>
-            </div>
-            <div className="col-span-2 sm:col-span-1">
+            <div className="col-span-2">
               <dt className="text-xs text-ink-500">Covers</dt>
               <dd className="mt-0.5 text-ink-900">
                 {formatDateRange(period.startDate, period.endDate, data.settings.locale)},{' '}
@@ -273,14 +284,6 @@ export default function PeriodEditor({
             <span className="text-ink-800">{collectorOf(period).name ?? 'Any manager'}</span>
           )}
         </div>
-        {editable && (
-          <div className="flex items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-xs text-ink-500 sm:px-5">
-            <StatusBadge status={period.status} />
-            <span>
-              {period.daysInPeriod} days, {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
-            </span>
-          </div>
-        )}
       </Card>
 
       <Card
@@ -388,9 +391,9 @@ export default function PeriodEditor({
         )}
       </Card>
 
+      <ResultsCard household={household} period={period} />
       <BillFilesCard household={household} period={period} />
       <OccupancyCard household={household} period={period} onSave={save} editable={editable} />
-      <ResultsCard household={household} period={period} />
 
       {access.unlocked && (
         <div className="pt-2 no-print">
@@ -449,15 +452,19 @@ function OccupancyCard({
   };
 
   return (
-    <Card
-      title="Who was here"
-      subtitle="Only needed when someone moved in or out part way through."
-      actions={
-        <Button variant="ghost" onClick={() => setOpen((v) => !v)}>
-          {open ? 'Hide' : 'Show'}
-        </Button>
-      }
-    >
+    <Card title="Who was here" subtitle="Only needed when someone moved in or out part way through.">
+      {!open && (
+        <div className="px-4 py-3 sm:px-5">
+          <button
+            type="button"
+            onClick={() => setOpen(true)}
+            className="text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+            aria-expanded={false}
+          >
+            + See people and days, room by room
+          </button>
+        </div>
+      )}
       {open && (
         <div className="overflow-x-auto">
           <table className="w-full min-w-[26rem] text-sm">
@@ -546,6 +553,7 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
         access.runBills && (
           <>
             <Button onClick={() => picker.current?.click()} disabled={busy}>
+              <PlusIcon className="size-[18px]" />
               {busy ? 'Working…' : 'Add file'}
             </Button>
             <input
@@ -587,32 +595,61 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
       ) : (
         <ul className="divide-y divide-ink-100">
           {files.map((file) => (
-            <li
-              key={file.id}
-              className="flex items-center justify-between gap-3 px-4 py-3 sm:px-5"
-            >
-              <div className="min-w-0">
-                <div className="truncate font-medium text-ink-800">{file.name}</div>
-                <div className="mt-0.5 text-xs text-ink-500">
-                  {humanSize(file.sizeBytes)} · kept{' '}
-                  {formatDate(file.uploadedAt.slice(0, 10), data.settings.locale)}
-                </div>
-              </div>
-              <div className="flex shrink-0 items-center gap-1">
-                <Button disabled={busy} onClick={() => setPreview(file)}>
-                  View
-                </Button>
-                {access.unlocked && (
-                  <Button variant="ghost" disabled={busy} onClick={() => remove(file)}>
-                    ✕
-                  </Button>
-                )}
-              </div>
+            <li key={file.id} className="flex items-center gap-1 pr-2 sm:pr-3">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setPreview(file)}
+                className="group flex min-w-0 flex-1 items-center gap-3 py-3 pl-4 text-left sm:pl-5"
+              >
+                <span className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl bg-ink-100 text-ink-600">
+                  {file.contentType.startsWith('image/') ? (
+                    <ImageIcon className="size-5" />
+                  ) : (
+                    <DocumentIcon className="size-5" />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate font-medium text-ink-900 group-hover:underline">
+                    {file.name}
+                  </span>
+                  <span className="mt-0.5 block text-xs text-ink-500">
+                    {humanSize(file.sizeBytes)}, kept{' '}
+                    {formatDate(file.uploadedAt.slice(0, 10), data.settings.locale)}
+                  </span>
+                </span>
+              </button>
+              {access.unlocked && (
+                <IconButton label={`Delete ${file.name}`} disabled={busy} onClick={() => remove(file)}>
+                  <TrashIcon />
+                </IconButton>
+              )}
             </li>
           ))}
         </ul>
       )}
     </Card>
+  );
+}
+
+function ShareSheet({ message, onClose }: { message: string; onClose: () => void }) {
+  return (
+    <Sheet
+      onClose={onClose}
+      header={
+        <>
+          <h2 className="text-lg font-semibold leading-snug text-ink-900">Tell the house</h2>
+          <Button onClick={onClose}>Close</Button>
+        </>
+      }
+    >
+      <p className="whitespace-pre-line rounded-xl bg-ink-50 px-3.5 py-3 text-sm leading-relaxed text-ink-800">
+        {message}
+      </p>
+      <div className="mt-4">
+        <ShareButtons message={message} />
+      </div>
+    </Sheet>
   );
 }
 
