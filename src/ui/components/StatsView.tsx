@@ -154,19 +154,9 @@ export default function StatsView({ household }: { household: Household }) {
         <BillByBill bills={billsInRange} categories={stats.categories} symbol={symbol} locale={locale} />
       )}
 
-      <div
-        className={
-          summary.rooms.length > 1
-            ? 'space-y-4 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4 lg:space-y-0'
-            : 'space-y-4'
-        }
-      >
-        <WhereItGoes summary={summary} symbol={symbol} rangeName={rangeName} />
-
-        {summary.rooms.length > 1 && (
-          <RoomByRoom summary={summary} myRoomId={myRoomId} symbol={symbol} />
-        )}
-      </div>
+      {summary.rooms.length > 1 && (
+        <RoomByRoom summary={summary} myRoomId={myRoomId} symbol={symbol} />
+      )}
     </div>
   );
 }
@@ -189,6 +179,10 @@ function Headline({
   symbol: string;
 }) {
   const delta = before ? summary.perPersonPerWeekCents - before.perPersonPerWeekCents : null;
+  const parts = summary.categories
+    .map((category, index) => ({ ...category, color: colorFor(category.label, index) }))
+    .filter((category) => category.perPersonPerWeekCents > 0)
+    .sort((a, b) => b.perPersonPerWeekCents - a.perPersonPerWeekCents);
   const steady = delta !== null && Math.abs(delta) < Math.max(50, before!.perPersonPerWeekCents * 0.02);
 
   return (
@@ -218,9 +212,32 @@ function Headline({
           </p>
         )}
 
-        <p className="mt-2 text-sm text-ink-500">
-          {capitalise(rangeName)}.
-        </p>
+        <p className="mt-1 text-sm text-ink-500">{capitalise(rangeName)}.</p>
+
+        {parts.length > 0 && (
+          <div className="mt-5">
+            <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" aria-hidden>
+              {parts.map((part) => (
+                <span
+                  key={part.label}
+                  className="h-full min-w-1"
+                  style={{ flexGrow: part.perPersonPerWeekCents, background: part.color }}
+                />
+              ))}
+            </div>
+            <ul className="mt-3 grid grid-cols-2 gap-x-5 gap-y-1.5 text-[13px]">
+              {parts.map((part) => (
+                <li key={part.label} className="flex min-w-0 items-center gap-2">
+                  <span className="size-2.5 shrink-0 rounded-[2px]" style={{ background: part.color }} aria-hidden />
+                  <span className="truncate text-ink-600">{part.label}</span>
+                  <span className="ml-auto tabular text-ink-900">
+                    {formatMoney(part.perPersonPerWeekCents, symbol)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
 
         <dl className="mt-5 grid grid-cols-2 gap-4 border-t border-ink-100 pt-4 sm:grid-cols-3">
           {myRoom && (
@@ -619,11 +636,17 @@ function BillByBill({
 }) {
   const [kind, setKind] = useState<string>(ALL_KINDS);
   const [only, setOnly] = useState<string | null>(null);
-  const kinds = categories.filter((label) => bills.some((bill) => bill.kind === label));
+  const [showTable, setShowTable] = useState(false);
+  const kinds = [...new Set(bills.map((bill) => bill.kind).filter(Boolean))].sort((a, b) =>
+    a.localeCompare(b),
+  );
   const shown = only && categories.includes(only) ? only : null;
+  const inUse = (list: BillSpend[]) =>
+    categories.filter((_, index) => list.some((bill) => (bill.values[index] ?? 0) > 0));
 
-  const rows = bills
-    .filter((bill) => kind === ALL_KINDS || bill.kind === kind)
+  const ofKind = bills.filter((bill) => kind === ALL_KINDS || bill.kind === kind);
+  const chips = inUse(ofKind);
+  const rows = ofKind
     .map((bill) => {
       const values = bill.values.map((value, index) =>
         shown === null || categories[index] === shown ? value : 0,
@@ -634,136 +657,157 @@ function BillByBill({
   const biggest = Math.max(1, ...rows.map((bill) => bill.total));
 
   return (
-    <Card
-      title="Bill by bill"
-      subtitle="Each bill as it came, newest first."
-    >
+    <Card title="Bill by bill" subtitle="Each bill as it came, newest first.">
       <div className="space-y-4 px-4 py-4 sm:px-5">
         {kinds.length > 1 && (
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="text-xs font-medium text-ink-500">Bills</span>
-            <Segmented
-              label="Which bills"
-              options={[
-                { value: ALL_KINDS, label: 'All' },
-                ...kinds.map((label) => ({ value: label, label })),
-              ]}
-              value={kind}
-              onChange={setKind}
-            />
-          </div>
+          <Segmented
+            label="Which bills"
+            options={[
+              { value: ALL_KINDS, label: 'All bills' },
+              ...kinds.map((label) => ({ value: label, label })),
+            ]}
+            value={kind}
+            onChange={(next) => {
+              setKind(next);
+              setOnly(null);
+            }}
+          />
         )}
 
-        <ul className="flex flex-wrap gap-1.5">
-          {categories.map((label, index) => {
-            const on = shown === null || shown === label;
-            return (
-              <li key={label}>
-                <button
-                  type="button"
-                  aria-pressed={shown === label}
-                  onClick={() => setOnly((current) => (current === label ? null : label))}
-                  className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
-                    shown === label
-                      ? 'border-ink-400 bg-ink-50 font-medium text-ink-900'
-                      : 'border-ink-200 text-ink-600 hover:bg-ink-50'
-                  } ${on ? '' : 'opacity-50'}`}
-                >
-                  <span
-                    className="size-2.5 shrink-0 rounded-[2px]"
-                    style={{ background: colorFor(label, index) }}
-                    aria-hidden
-                  />
-                  {label}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        {chips.length > 1 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {chips.map((label) => {
+              const index = categories.indexOf(label);
+              const on = shown === null || shown === label;
+              return (
+                <li key={label}>
+                  <button
+                    type="button"
+                    aria-pressed={shown === label}
+                    onClick={() => setOnly((current) => (current === label ? null : label))}
+                    className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs transition ${
+                      shown === label
+                        ? 'border-ink-400 bg-ink-50 font-medium text-ink-900'
+                        : 'border-ink-200 text-ink-600 hover:bg-ink-50'
+                    } ${on ? '' : 'opacity-50'}`}
+                  >
+                    <span
+                      className="size-2.5 shrink-0 rounded-[2px]"
+                      style={{ background: colorFor(label, index) }}
+                      aria-hidden
+                    />
+                    {label}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
 
         {rows.length === 0 ? (
           <p className="py-4 text-center text-sm text-ink-500">No bills match that.</p>
         ) : (
-        <ul className="space-y-3">
-          {rows.map((bill) => (
-            <li key={bill.periodId}>
-              <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="min-w-0 truncate font-medium text-ink-800">{bill.label}</span>
-                <span className="shrink-0 font-semibold tabular text-ink-900">
-                  {formatMoney(bill.total, symbol)}
-                </span>
-              </div>
-              <div
-                className="mt-1.5 flex h-2.5 gap-0.5 overflow-hidden rounded-r-[4px]"
-                style={{ width: `${Math.max(2, (bill.total / biggest) * 100)}%` }}
-                aria-hidden
-              >
-                {bill.values.map((value, index) =>
-                  value > 0 ? (
-                    <div
-                      key={categories[index]}
-                      style={{ flexGrow: value, background: colorFor(categories[index]!, index) }}
-                    />
-                  ) : null,
-                )}
-              </div>
-              <p className="mt-1 text-xs text-ink-500">
-                {formatDateRange(bill.startDate, bill.endDate, locale)}
-                {bill.values
-                  .map((value, index) =>
-                    value > 0 ? ` · ${categories[index]} ${formatMoney(value, symbol)}` : '',
-                  )
-                  .join('')}
-              </p>
-            </li>
-          ))}
-        </ul>
+          <ul className="space-y-3.5">
+            {rows.map((bill) => (
+              <li key={bill.periodId}>
+                <div className="flex items-baseline justify-between gap-3">
+                  <span className="min-w-0 truncate text-sm font-medium text-ink-900">{bill.label}</span>
+                  <span className="shrink-0 font-semibold tabular text-ink-900">
+                    {formatMoney(bill.total, symbol)}
+                  </span>
+                </div>
+                <div
+                  className="mt-1.5 flex h-2.5 gap-0.5 overflow-hidden rounded-r-[4px]"
+                  style={{ width: `${Math.max(2, (bill.total / biggest) * 100)}%` }}
+                  aria-hidden
+                >
+                  {bill.values.map((value, index) =>
+                    value > 0 ? (
+                      <div
+                        key={categories[index]}
+                        style={{ flexGrow: value, background: colorFor(categories[index]!, index) }}
+                      />
+                    ) : null,
+                  )}
+                </div>
+                <p className="mt-1 text-xs text-ink-500">
+                  {formatDateRange(bill.startDate, bill.endDate, locale)}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        {rows.length > 0 && (
+          <button
+            type="button"
+            onClick={() => setShowTable((v) => !v)}
+            className="text-sm font-medium text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+            aria-expanded={showTable}
+          >
+            {showTable ? '− Hide the numbers' : '+ See the numbers bill by bill'}
+          </button>
         )}
       </div>
+
+      {showTable && rows.length > 0 && (
+        <BillTable rows={rows} categories={inUse(rows)} allCategories={categories} symbol={symbol} />
+      )}
     </Card>
   );
 }
 
-function WhereItGoes({
-  summary,
+function BillTable({
+  rows,
+  categories,
+  allCategories,
   symbol,
-  rangeName,
 }: {
-  summary: Summary;
+  rows: BillSpend[];
+  categories: string[];
+  allCategories: string[];
   symbol: string;
-  rangeName: string;
 }) {
-  const items = summary.categories
-    .map((c, index) => ({ ...c, color: colorFor(c.label, index) }))
-    .filter((c) => c.cents > 0)
-    .sort((a, b) => b.cents - a.cents);
-  const biggest = items[0]?.cents ?? 1;
-
   return (
-    <Card title="Where the money goes" subtitle={`${capitalise(rangeName)}.`}>
-      <ul className="space-y-4 px-4 py-4 sm:px-5">
-        {items.map((item) => (
-          <li key={item.label}>
-            <div className="flex items-baseline justify-between gap-3">
-              <span className="font-medium text-ink-800">{item.label}</span>
-              <span className="shrink-0 text-right">
-                <span className="font-semibold tabular text-ink-900">{formatMoney(item.cents, symbol)}</span>
-                <span className="ml-2 text-xs tabular text-ink-500">{Math.round(item.share * 100)}%</span>
-              </span>
-            </div>
-            <div className="mt-1.5 h-2.5 w-full" aria-hidden>
-              <div
-                className="h-full rounded-r-[4px]"
-                style={{ width: `${Math.max(1, (item.cents / biggest) * 100)}%`, background: item.color }}
-              />
-            </div>
-            <p className="mt-1 text-xs text-ink-500">
-              {formatMoney(item.perPersonPerWeekCents, symbol)} a person a week
-            </p>
-          </li>
-        ))}
-      </ul>
-    </Card>
+    <div className="overflow-x-auto border-t border-ink-100">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
+            <th className="sticky left-0 z-[1] w-0 bg-white py-2 pl-4 pr-3 font-medium sm:pl-5">Bill</th>
+            {categories.map((label) => (
+              <th key={label} className="px-3 text-right font-medium">
+                {label}
+              </th>
+            ))}
+            {categories.length > 1 && (
+              <th className="py-2 pl-3 pr-4 text-right font-medium text-ink-600 sm:pr-5">Total</th>
+            )}
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-ink-100">
+          {rows.map((bill) => (
+            <tr key={bill.periodId}>
+              <td className="sticky left-0 z-[1] w-0 whitespace-nowrap bg-white py-2 pl-4 pr-3 font-medium text-ink-800 sm:pl-5">
+                {bill.label}
+              </td>
+              {categories.map((label) => {
+                const value = bill.values[allCategories.indexOf(label)] ?? 0;
+                return (
+                  <td key={label} className="px-3 text-right tabular text-ink-600">
+                    {value > 0 ? formatMoney(value, symbol) : <span className="text-ink-300">-</span>}
+                  </td>
+                );
+              })}
+              {categories.length > 1 && (
+                <td className="py-2 pl-3 pr-4 text-right font-medium tabular text-ink-900 sm:pr-5">
+                  {formatMoney(bill.total, symbol)}
+                </td>
+              )}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 

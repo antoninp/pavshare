@@ -372,6 +372,32 @@ export interface BillSpend {
   kind: string;
 }
 
+const MONTH = /\b(jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|may|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?)\b/i;
+
+export function billName(label: string): string | null {
+  const month = MONTH.exec(label);
+  const name = (month ? label.slice(0, month.index) : '').trim();
+  return name || null;
+}
+
+export function supplierName(source: string): string | null {
+  let name = source.trim();
+  for (let previous = ''; previous !== name; ) {
+    previous = name;
+    name = name.replace(/[\s,]+(NZ|New Zealand|Ltd\.?|Limited|Inc\.?)$/i, '').trim();
+  }
+  return name || null;
+}
+
+export function billKind(label: string, biggest: { source?: string; category: string } | null): string {
+  return (
+    billName(label) ??
+    (biggest?.source ? supplierName(biggest.source) : null) ??
+    biggest?.category ??
+    ''
+  );
+}
+
 export function buildBills(
   periods: BillPeriod[],
   rooms: Room[],
@@ -390,11 +416,13 @@ export function buildBills(
     .map((period) => {
       const result = computePeriod(period, rooms, payments);
       const values = categories.map(() => 0);
-      const whole = categories.map(() => 0);
+      let biggest: { cents: number; source?: string; category: string } | null = null;
       for (const { charge, shares } of result.charges) {
+        if (!biggest || charge.amountCents > biggest.cents) {
+          biggest = { cents: charge.amountCents, source: charge.source, category: categoryOf(charge.label) };
+        }
         const slot = slotOf(charge.label);
         if (slot < 0) continue;
-        whole[slot] = (whole[slot] ?? 0) + charge.amountCents;
         values[slot] =
           (values[slot] ?? 0) +
           (inHouse
@@ -408,7 +436,7 @@ export function buildBills(
         endDate: period.endDate,
         values,
         total: values.reduce((a, b) => a + b, 0),
-        kind: categories[whole.indexOf(Math.max(...whole))] ?? '',
+        kind: billKind(period.label, biggest),
       };
     })
     .filter((bill) => bill.total > 0)
