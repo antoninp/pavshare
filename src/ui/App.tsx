@@ -110,6 +110,7 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
             <p className="truncate text-sm text-ink-500">{user.email}</p>
           )}
           <p className="mt-0.5 text-sm text-ink-600">
+            {data.settings.householdName && <span className="block">{data.settings.householdName}</span>}
             {capitalise(roleName(user.role))}
             {room &&
               `, ${/\b(house|room|flat|unit)\b/i.test(room.name) ? room.name : `${room.name}'s room`}${
@@ -237,9 +238,36 @@ export default function App() {
 
   const name = auth.user.displayName || auth.user.email;
 
+  const activeLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
+
+  const adminStrip = (className: string, style?: React.CSSProperties) =>
+    access.hasAdminMode &&
+    adminMode && (
+      <div className={`bg-red-600 text-snow no-print ${className}`} style={style}>
+        <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
+          <p className="min-w-0 text-[13px] leading-snug">
+            <strong className="font-semibold">Admin mode is on.</strong>{' '}
+            <span className="text-snow/85">Published bills, deleting and settings are unlocked.</span>
+          </p>
+          <button
+            type="button"
+            onClick={exitAdminMode}
+            className="shrink-0 rounded-lg bg-snow/15 px-2.5 py-1 text-[13px] font-semibold transition hover:bg-snow/25"
+          >
+            Switch off
+          </button>
+        </div>
+      </div>
+    );
+
   return (
     <div className="flex min-h-full flex-col">
-      <header className="on-night sticky top-0 z-20 bg-night text-wall no-print">
+      <div
+        aria-hidden
+        className="pointer-events-none fixed inset-x-0 top-0 z-30 bg-night sm:hidden"
+        style={{ height: 'var(--sat)' }}
+      />
+      <header className="on-night z-20 bg-night text-wall no-print sm:sticky sm:top-0">
         <div
           className="mx-auto w-full max-w-5xl px-4 sm:px-6"
           style={{ paddingTop: 'calc(var(--sat) + 0.625rem)' }}
@@ -253,8 +281,16 @@ export default function App() {
                 height={36}
                 className="size-9 shrink-0 rounded-[10px] ring-1 ring-snow/10"
               />
-              <div className="min-w-0">
-                <h1 className="truncate text-base font-semibold leading-tight text-wall sm:text-[17px]">
+              <h1 className="flex min-w-0 items-center gap-2 text-[22px] font-semibold leading-tight text-wall sm:hidden">
+                <span className="truncate">{activeLabel}</span>
+                {backend.kind === 'demo' && (
+                  <span className="shrink-0 rounded-full bg-amber-400 px-1.5 font-sans text-[10px] font-bold leading-4 text-night">
+                    Demo
+                  </span>
+                )}
+              </h1>
+              <div className="hidden min-w-0 sm:block">
+                <h1 className="truncate text-[17px] font-semibold leading-tight text-wall">
                   {data.settings.householdName || 'Bill Split'}
                 </h1>
                 <p className="flex items-center gap-1.5 text-xs text-glass">
@@ -313,24 +349,9 @@ export default function App() {
           )}
         </div>
 
-        {access.hasAdminMode && adminMode && (
-          <div className="bg-red-600 text-snow">
-            <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
-              <p className="min-w-0 text-[13px] leading-snug">
-                <strong className="font-semibold">Admin mode is on.</strong>{' '}
-                <span className="text-snow/85">Published bills, deleting and settings are unlocked.</span>
-              </p>
-              <button
-                type="button"
-                onClick={exitAdminMode}
-                className="shrink-0 rounded-lg bg-snow/15 px-2.5 py-1 text-[13px] font-semibold transition hover:bg-snow/25"
-              >
-                Switch off
-              </button>
-            </div>
-          </div>
-        )}
+        {adminStrip('hidden sm:block')}
       </header>
+      {adminStrip('sticky z-20 sm:hidden', { top: 'var(--sat)' })}
 
       <main
         className="mx-auto w-full max-w-5xl flex-1 space-y-4 px-4 py-5 sm:px-6 sm:py-6"
