@@ -146,6 +146,8 @@ export default function RoomView({
   ];
 
   const opened = bills.find((b) => b.period.id === openId);
+  const onPage = new Set(shown.map((b) => b.period.id));
+  const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
   const billCardFor = (bill: Bill) => (
     <BillCard
       key={bill.period.id}
@@ -176,7 +178,7 @@ export default function RoomView({
       )}
     </>
   ) : (
-    <Card title="Bills" subtitle="Every bill you are part of, newest first. Tap one to see it in full.">
+    <Card title="Your bills">
       {bills.length === 0 ? (
         <Empty>No bills have been published for you yet.</Empty>
       ) : (
@@ -319,15 +321,10 @@ export default function RoomView({
             ) : (
               shown.map(billCardFor)
             )}
-            <Card
-              title="Your history"
-              subtitle="Newest first, with the invoice, your payment screenshot, and proof the bill was paid on."
-            >
-              {!ledger || ledger.entries.length === 0 ? (
-                <Empty>Nothing yet. Each bill shows up here once it is published.</Empty>
-              ) : (
+            {earlier.length > 0 && (
+            <Card title="Earlier bills">
                 <ul className="divide-y divide-ink-100">
-                  {[...ledger.entries].reverse().map((entry) => {
+                  {earlier.map((entry) => {
                     const files = filesFor(entry.periodId);
                     const settlement = data.periods.find((p) => p.id === entry.periodId)?.settlement;
                     return (
@@ -345,9 +342,8 @@ export default function RoomView({
                             )}
                           </div>
                           <div className="mt-1 text-xs text-ink-500">
-                            <span className="tabular">{formatMoney(entry.dueCents, symbol)}</span> owed,{' '}
                             <span className="tabular">{formatMoney(entry.paidCents, symbol)}</span> paid
-                            {settlement && `. Paid on to ${settlement.paidTo}.`}
+                            {settlement && `, landlord paid`}
                           </div>
                         </div>
                         <div className="shrink-0 text-right">
@@ -366,8 +362,8 @@ export default function RoomView({
                     );
                   })}
                 </ul>
-              )}
             </Card>
+            )}
           </div>
         </div>
       )}
@@ -566,11 +562,13 @@ function BillCard({
                   <div className="min-w-0">
                     <div className="font-medium text-ink-900">{charge.label}</div>
                     <div className="mt-0.5 text-xs text-ink-500">
-                      <span className="tabular">{formatMoney(charge.amountCents, symbol)}</span> total,{' '}
-                      {charge.houseIds.length > 1
-                        ? `shared with ${charge.houseIds.join(' & ')}`
-                        : `house ${charge.houseIds[0]} only`}
-                      {!charge.collect && '. Paid direct, not collected.'}
+                      of <span className="tabular">{formatMoney(charge.amountCents, symbol)}</span>,{' '}
+                      {charge.houseIds.length === 2
+                        ? 'both houses'
+                        : charge.houseIds.length > 2
+                          ? charge.houseIds.join(' & ')
+                          : `house ${charge.houseIds[0]} only`}
+                      {!charge.collect && ', paid direct'}
                     </div>
                   </div>
                 </div>
@@ -582,6 +580,7 @@ function BillCard({
           })}
         </ul>
 
+        {(statement.paidCents > 0 || statement.directDueCents > 0) && (
         <div className="space-y-1 border-t border-ink-200 pt-3">
           <div className="flex items-baseline justify-between gap-4 font-semibold text-ink-900">
             <span>Your share</span>
@@ -602,7 +601,9 @@ function BillCard({
             </div>
           )}
         </div>
+        )}
 
+        {(settlement || statement.paidCents > 0) && (
         <div className="mt-4 flex items-center justify-between gap-3 rounded-xl bg-ink-50 px-3.5 py-2.5 text-sm">
           <span className="flex min-w-0 items-center gap-2.5">
             <HouseIcon
@@ -623,19 +624,18 @@ function BillCard({
             </Button>
           )}
         </div>
+        )}
 
-        <p className="mt-3 text-xs text-ink-500">
-          Your share is worked out on {statement.occupancy.persons}{' '}
-          {statement.occupancy.persons === 1 ? 'person' : 'people'}
-          {statement.occupancy.occupiedDays !== period.daysInPeriod &&
-            ` for ${statement.occupancy.occupiedDays} of ${period.daysInPeriod} days`}
-          .
-        </p>
+        {statement.occupancy.occupiedDays !== period.daysInPeriod && (
+          <p className="mt-3 text-xs text-ink-500">
+            Counted for {statement.occupancy.occupiedDays} of {period.daysInPeriod} days.
+          </p>
+        )}
 
         <button
           type="button"
           onClick={() => setShowSplit((v) => !v)}
-          className="mt-2 text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+          className="mt-3 text-sm font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
           aria-expanded={showSplit}
         >
           {showSplit ? '− Hide the whole split' : "+ See the whole house's split"}

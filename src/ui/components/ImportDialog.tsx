@@ -237,7 +237,7 @@ export default function ImportDialog({
                 Choose the bill: a PDF or a screenshot
               </span>
               <span className="text-xs text-ink-500">
-                Read on your device, and kept with the bill so anyone can check it later.
+                Kept with the bill, so anyone can check it later.
               </span>
               <input
                 type="file"
@@ -264,8 +264,8 @@ export default function ImportDialog({
             )}
 
             <p className="text-xs text-ink-500">
-              Mercury power bills, Watercare invoices and water statements are read in full, including the window each line covers. Other bills
-              fall back to listing the amounts found on the page.
+              Mercury, Watercare and water statements are read in full.
+              For others, you pick from the amounts found.
             </p>
           </>
         )}

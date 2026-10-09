@@ -203,7 +203,7 @@ export default function CollectView({ household }: { household: Household }) {
   return (
     <div className="space-y-4">
       {!active ? (
-        <Banner tone="info">Publish a period first and it will show up here to collect.</Banner>
+        <Banner tone="info">Publish a bill and it shows up here to collect.</Banner>
       ) : (
         <>
           <div className="px-1">
@@ -362,14 +362,14 @@ export default function CollectView({ household }: { household: Household }) {
                 )}
               </section>
 
-              <Card title="Payments recorded" subtitle={`Against ${active.label}, most recent first.`}>
+              <Card title="Payments recorded">
                 {proofError && (
                   <div className="px-4 pt-3 sm:px-5">
                     <Banner tone="error">{proofError}</Banner>
                   </div>
                 )}
                 {recorded.length === 0 ? (
-                  <Empty>No payments against this bill yet.</Empty>
+                  <Empty>No payments yet.</Empty>
                 ) : (
                   <ul className="divide-y divide-ink-100">
                     {recorded.map((payment) => {
@@ -459,7 +459,6 @@ export default function CollectView({ household }: { household: Household }) {
                 parts={result ? houseParts(result, data.houses) : []}
                 collectedCents={result?.collectedCents ?? 0}
                 uncheckedCents={result?.uncheckedCents ?? 0}
-                collectibleCents={result?.collectibleCents ?? 0}
                 receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
                 symbol={symbol}
                 locale={locale}
@@ -723,7 +722,6 @@ function PaidOnCard({
   parts,
   collectedCents,
   uncheckedCents,
-  collectibleCents,
   receipt,
   symbol,
   locale,
@@ -737,7 +735,6 @@ function PaidOnCard({
   parts: HousePart[];
   collectedCents: number;
   uncheckedCents: number;
-  collectibleCents: number;
   receipt?: Attachment;
   symbol: string;
   locale: string;
@@ -757,8 +754,6 @@ function PaidOnCard({
           Paid to the landlord
         </span>
       }
-      subtitle="Once the house's money is in, the whole bill goes on. Housemates see this on their bill."
-      actions={settlement ? <Badge tone="green">paid</Badge> : <Badge tone="amber">not yet</Badge>}
     >
       <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-5">
         {settlement ? (
@@ -768,8 +763,8 @@ function PaidOnCard({
             </p>
             <p className="text-xs text-ink-500">
               {formatDate(settlement.paidOn, locale)}
-              {settlement.method && ` · ${settlement.method}`}
-              {settlement.note && ` · ${settlement.note}`}
+              {settlement.method && `, ${settlement.method}`}
+              {settlement.note && `. ${settlement.note}`}
             </p>
             <div className="mt-3">
               <ShareButtons
@@ -785,7 +780,6 @@ function PaidOnCard({
             </div>
             {collectedCents < settlement.amountCents && (
               <p className="mt-1 text-xs text-ink-600">
-                {formatMoney(collectedCents, symbol)} of it collected so far, with{' '}
                 {formatMoney(settlement.amountCents - collectedCents, symbol)} still to come in from
                 the house.
               </p>
@@ -793,14 +787,11 @@ function PaidOnCard({
           </div>
         ) : (
           <div>
-            <p className="text-sm text-ink-600">
-              Not paid yet. {formatMoney(collectedCents, symbol)} of{' '}
-              {formatMoney(collectibleCents, symbol)} collected so far.
-            </p>
+            <p className="text-sm text-ink-600">Not paid yet.</p>
             {uncheckedCents > 0 && (
               <p className="mt-1 text-xs text-ink-500">
-                {formatMoney(uncheckedCents, symbol)} of that is housemates' word for it, not
-                checked against your account yet.
+                {formatMoney(uncheckedCents, symbol)} of what is in is not checked against your
+                account yet.
               </p>
             )}
           </div>
@@ -839,7 +830,7 @@ function PayMeCard({ household }: { household: Household }) {
   return (
     <Card
       title="How housemates pay you"
-      subtitle="Shown on the bills you collect (Collected by, on each bill). Leave it empty to use the house's payment details."
+      subtitle="Shown on the bills you collect. Leave it empty to use the house's details."
     >
       <div className="space-y-2 px-4 py-4 sm:px-5">
         <textarea

@@ -183,8 +183,8 @@ export default function ChargeEditor({
           <span className="text-sm">
             <span className="font-medium text-ink-900">The admin collects this money</span>
             <span className="block text-xs text-ink-500">
-              Untick for a bill the house pays direct to the supplier, such as B's own power
-              bill. It still shows on their statement but is not chased.
+              Untick for a bill paid straight to the supplier, like B's own power. It still
+              shows on their bill, but is not chased.
             </span>
           </span>
         </label>

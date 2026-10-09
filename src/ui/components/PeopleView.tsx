@@ -36,11 +36,19 @@ export default function PeopleView({ household }: { household: Household }) {
     await backend?.saveUser({ ...user, ...patch });
   };
 
+  const houseIds = [
+    ...data.houses.map((h) => h.id),
+    ...data.rooms.map((r) => r.houseId).filter((id) => !data.houses.some((h) => h.id === id)),
+  ];
+  const houseGroups = [...new Set(houseIds)]
+    .map((houseId) => ({ houseId, rooms: data.rooms.filter((r) => r.houseId === houseId) }))
+    .filter((group) => group.rooms.length > 0);
+
   return (
     <div className="space-y-4">
       <Card
         title="Rooms"
-        subtitle="Each room is one payer. To split a house into rooms, add the new rooms with a moved-in date and give the old one a moved-out date, so earlier bills stay as they were."
+        subtitle="Each room pays as one, however many live in it."
         actions={
           <Button
             variant="primary"
@@ -61,52 +69,58 @@ export default function PeopleView({ household }: { household: Household }) {
         {data.rooms.length === 0 ? (
           <Empty>No rooms yet.</Empty>
         ) : (
-          <ul className="divide-y divide-ink-100">
-            {data.rooms.map((room) => {
-              const logins = data.users.filter((u) => u.roomId === room.id);
-              return (
-                <li key={room.id}>
-                  <button
-                    type="button"
-                    onClick={() => setEditing(room)}
-                    className="group flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
-                  >
-                    <span
-                      aria-hidden
-                      className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold ${
-                        room.active ? 'bg-ink-100 text-ink-700' : 'bg-ink-50 text-ink-400'
-                      }`}
+          houseGroups.map(({ houseId, rooms }) => (
+            <section key={houseId}>
+            <h3 className="border-b border-ink-100 bg-ink-50 px-4 py-1.5 font-sans text-xs font-semibold text-ink-500 sm:px-5">
+              House {houseId}
+            </h3>
+            <ul className="divide-y divide-ink-100">
+              {rooms.map((room) => {
+                const logins = data.users.filter((u) => u.roomId === room.id);
+                return (
+                  <li key={room.id}>
+                    <button
+                      type="button"
+                      onClick={() => setEditing(room)}
+                      className="group flex w-full items-center gap-3 px-4 py-3 text-left transition hover:bg-ink-50 sm:px-5"
                     >
-                      {monogram(room.name)}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-semibold text-ink-900">{room.name}</span>
-                        <Badge>house {room.houseId}</Badge>
-                        {!room.active && <Badge tone="amber">inactive</Badge>}
-                        {room.from && <Badge>from {formatDate(room.from, data.settings.locale)}</Badge>}
-                        {room.until && <Badge>until {formatDate(room.until, data.settings.locale)}</Badge>}
+                      <span
+                        aria-hidden
+                        className={`inline-flex size-10 shrink-0 items-center justify-center rounded-full font-display text-sm font-semibold ${
+                          room.active ? 'bg-ink-100 text-ink-700' : 'bg-ink-50 text-ink-400'
+                        }`}
+                      >
+                        {monogram(room.name)}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-semibold text-ink-900">{room.name}</span>
+                          {!room.active && <Badge tone="amber">inactive</Badge>}
+                          {room.from && <Badge>from {formatDate(room.from, data.settings.locale)}</Badge>}
+                          {room.until && <Badge>until {formatDate(room.until, data.settings.locale)}</Badge>}
+                        </div>
+                        <p className="mt-0.5 truncate text-xs text-ink-500">
+                          {room.persons} {room.persons === 1 ? 'person' : 'people'}
+                          {', '}
+                          {logins.length === 0
+                            ? 'no login linked'
+                            : logins.map((l) => l.email).join(', ')}
+                        </p>
                       </div>
-                      <p className="mt-0.5 truncate text-xs text-ink-500">
-                        {room.persons} {room.persons === 1 ? 'person' : 'people'}
-                        {', '}
-                        {logins.length === 0
-                          ? 'no login linked'
-                          : logins.map((l) => l.email).join(', ')}
-                      </p>
-                    </div>
-                    <ChevronRightIcon className="size-[18px] shrink-0 text-ink-300 transition group-hover:text-ink-500" />
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+                      <ChevronRightIcon className="size-[18px] shrink-0 text-ink-300 transition group-hover:text-ink-500" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+            </section>
+          ))
         )}
       </Card>
 
       <Card
         title="Logins"
-        subtitle="Link each account to a room and choose its role. A manager runs the bills, collects payments and can put people in rooms. There can be more than one, each collecting the bills that name them. Only an admin hands out the admin role or deletes anyone."
+        subtitle="Put each login in a room and give it a role. Managers run the bills; only an admin can make an admin."
       >
         {backend?.kind === 'demo' ? (
           <div className="px-4 py-4 sm:px-5">

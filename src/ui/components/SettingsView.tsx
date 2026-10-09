@@ -77,7 +77,7 @@ export default function SettingsView({ household }: { household: Household }) {
         </div>
       </Card>
 
-      <Card title="Houses" subtitle="The two households that share these bills.">
+      <Card title="Houses">
         <ul className="divide-y divide-ink-100">
           {data.houses.map((house) => {
             const rooms = data.rooms.filter((r) => r.houseId === house.id);
@@ -95,7 +95,7 @@ export default function SettingsView({ household }: { household: Household }) {
         </ul>
       </Card>
 
-      <Card title="Your data" subtitle="It is yours. Take a copy whenever you like.">
+      <Card title="Your data" subtitle="Download a copy of everything.">
         <div className="space-y-3 px-4 py-4 sm:px-5">
           <Button onClick={exportJson}>
             <DownloadIcon className="size-4" />
