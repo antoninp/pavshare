@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useBackToClose } from '../history';
 
 const WIDTHS = {
   md: 'sm:max-w-md',
@@ -31,6 +32,8 @@ export default function Sheet({
       root.style.overflow = previous;
     };
   }, []);
+
+  useBackToClose(onClose);
 
   const close = useRef(onClose);
   close.current = onClose;

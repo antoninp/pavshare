@@ -6,6 +6,7 @@ import { formatMoney } from '../../domain/money';
 import { HOUSE_A } from '../../domain/seed';
 import type { BillPeriod } from '../../domain/types';
 import { newId } from '../../storage';
+import { closeInTab, openInTab, useRoute } from '../history';
 import type { Household } from '../useHousehold';
 import ImportDialog from './ImportDialog';
 import PeriodEditor from './PeriodEditor';
@@ -26,7 +27,10 @@ export default function PeriodsView({ household }: { household: Household }) {
         : household.periods.filter((p) => p.charges.some((c) => c.houseIds.includes(house))),
     [household.periods, house],
   );
-  const [editing, setEditing] = useState<string | null>(null);
+  const route = useRoute();
+  const editing = route.tab === 'bills' ? route.id : null;
+  const setEditing = (id: string | null) =>
+    id ? openInTab({ tab: 'bills', id }) : closeInTab({ tab: 'bills', id: null });
   const [adding, setAdding] = useState(false);
   const symbol = data.settings.currencySymbol;
 

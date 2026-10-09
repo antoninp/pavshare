@@ -6,6 +6,7 @@ import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName } from '../../storage/fileChunks';
+import { closeInTab, openInTab, useRoute } from '../history';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
@@ -39,7 +40,10 @@ export default function RoomView({
   const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf } = household;
   const [paying, setPaying] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const route = useRoute();
+  const openId = view === 'bills' && route.tab === 'bills' ? route.id : null;
+  const setOpenId = (id: string | null) =>
+    id ? openInTab({ tab: 'bills', id }) : closeInTab({ tab: 'bills', id: null });
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
 
@@ -183,10 +187,7 @@ export default function RoomView({
               <li key={period.id}>
                 <button
                   type="button"
-                  onClick={() => {
-                    setOpenId(period.id);
-                    window.scrollTo(0, 0);
-                  }}
+                  onClick={() => setOpenId(period.id)}
                   className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
                 >
                   <div className="min-w-0">

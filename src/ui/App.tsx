@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { closeInTab, switchTo, useRoute } from './history';
 import { useHousehold, type Household } from './useHousehold';
 import LoginScreen from './components/LoginScreen';
 import RoomView from './components/RoomView';
@@ -139,9 +140,15 @@ function capitalise(text: string): string {
 export default function App() {
   const household = useHousehold();
   const { backend, auth, data, access, adminMode, enterAdminMode, exitAdminMode } = household;
-  const [tab, setTab] = useState<Tab>('mine');
+  const route = useRoute();
+  const tab = route.tab as Tab | null;
   const [accountOpen, setAccountOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+
+  const uid = auth.user?.uid;
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [uid]);
 
   if (!backend || auth.status === 'loading') {
     return (
@@ -198,7 +205,12 @@ export default function App() {
       : tabs;
 
   const go = (next: Tab) => {
-    setTab(next);
+    if (next === activeTab) {
+      if (route.id) closeInTab({ tab: next, id: null });
+      else window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    switchTo({ tab: next, id: null });
     window.scrollTo(0, 0);
   };
 

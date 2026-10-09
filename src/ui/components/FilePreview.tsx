@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
 import { humanSize } from '../../storage/fileChunks';
+import { useBackToClose } from '../history';
 import PdfPages from './PdfPages';
 import { Banner, Button, DownloadIcon } from './primitives';
 
@@ -41,6 +42,8 @@ export default function FilePreview({
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [backend, file.id]);
+
+  useBackToClose(onClose);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
