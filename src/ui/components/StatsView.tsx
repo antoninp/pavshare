@@ -107,8 +107,8 @@ export default function StatsView({ household }: { household: Household }) {
       {(stats.months.length > 1 || houses.length > 1) && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {houses.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-ink-500">For</span>
+            <div className="flex items-center gap-2">
+              <span className="w-9 shrink-0 text-xs font-medium text-ink-500">For</span>
               <Segmented
                 label="Which house"
                 options={houseOptions}
@@ -118,8 +118,8 @@ export default function StatsView({ household }: { household: Household }) {
             </div>
           )}
           {stats.months.length > 1 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-medium text-ink-500">Show</span>
+            <div className="flex items-center gap-2">
+              <span className="w-9 shrink-0 text-xs font-medium text-ink-500">Show</span>
               <Segmented
                 label="Months shown"
                 options={RANGES.map((r) => ({ value: r.months, label: r.label }))}

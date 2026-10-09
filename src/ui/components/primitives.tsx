@@ -208,7 +208,7 @@ export function Segmented<T extends string | number>({
             role="radio"
             aria-checked={on}
             onClick={() => onChange(option.value)}
-            className={`rounded-lg px-3 py-1.5 text-[13px] font-semibold transition ${
+            className={`whitespace-nowrap rounded-lg px-2.5 py-1.5 text-[13px] font-semibold transition sm:px-3 ${
               on
                 ? 'bg-white text-ink-900 shadow-[0_1px_2px_rgba(30,34,45,0.14),0_0_0_1px_rgba(30,34,45,0.05)]'
                 : 'text-ink-500 hover:text-ink-900'
