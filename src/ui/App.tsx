@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { closeInTab, switchTo, useRoute } from './history';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
+import { DemoBackend } from '../storage';
 import { useHousehold, type Household } from './useHousehold';
 import LoginScreen from './components/LoginScreen';
 import RoomView from './components/RoomView';
@@ -140,11 +141,18 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
 
       {backend?.kind === 'demo' && (
         <div className="mt-5">
-          <Banner tone="warn">
-            <strong className="font-semibold">Demo mode.</strong> Everything is saved in this
-            browser only, and nothing is shared with your housemates until Firebase is set up.
-            Sign out to try the app as someone else.
-          </Banner>
+          {backend instanceof DemoBackend && backend.local === 'sandbox' ? (
+            <Banner tone="info">
+              <strong className="font-semibold">Sandbox.</strong> A copy of the live data, in this
+              browser only: nothing here reaches the live app. Sign out to be someone else.
+            </Banner>
+          ) : (
+            <Banner tone="warn">
+              <strong className="font-semibold">Demo mode.</strong> Everything is saved in this
+              browser only, and nothing is shared with your housemates until Firebase is set up.
+              Sign out to try the app as someone else.
+            </Banner>
+          )}
         </div>
       )}
     </Sheet>
@@ -239,6 +247,8 @@ export default function App() {
   const name = auth.user.displayName || auth.user.email;
 
   const activeLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
+  const localLabel =
+    backend.kind !== 'demo' ? null : backend instanceof DemoBackend && backend.local === 'sandbox' ? 'Sandbox' : 'Demo';
 
   const adminStrip = (className: string, style?: React.CSSProperties) =>
     access.hasAdminMode &&
@@ -283,9 +293,9 @@ export default function App() {
               />
               <h1 className="flex min-w-0 items-center gap-2 text-[22px] font-semibold leading-tight text-wall sm:hidden">
                 <span className="truncate">{activeLabel}</span>
-                {backend.kind === 'demo' && (
+                {localLabel && (
                   <span className="shrink-0 rounded-full bg-amber-400 px-1.5 font-sans text-[10px] font-bold leading-4 text-night">
-                    Demo
+                    {localLabel}
                   </span>
                 )}
               </h1>
@@ -297,9 +307,9 @@ export default function App() {
                   <span className="truncate">
                     {name}, {roleName(auth.user.role)}
                   </span>
-                  {backend.kind === 'demo' && (
+                  {localLabel && (
                     <span className="shrink-0 rounded-full bg-amber-400 px-1.5 text-[10px] font-bold leading-4 text-night">
-                      Demo
+                      {localLabel}
                     </span>
                   )}
                 </p>

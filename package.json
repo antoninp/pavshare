@@ -5,6 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:demo": "vite --mode demo",
+    "dev:sandbox": "vite --mode sandbox",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "test": "vitest run",

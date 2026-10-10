@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { formatMoney } from '../../domain/money';
 import type { Room, UserProfile } from '../../domain/types';
-import { newId } from '../../storage';
+import { DemoBackend, newId } from '../../storage';
 import type { Household } from '../useHousehold';
 import { ChevronRightIcon, PlusIcon } from './icons';
 import { Badge, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
@@ -206,7 +206,9 @@ export default function PeopleView({ household }: { household: Household }) {
           </ul>
         )}
         <p className="border-t border-ink-100 px-4 py-2.5 text-xs leading-snug text-ink-500 sm:px-5">
-          {backend?.kind === 'demo'
+          {backend instanceof DemoBackend && backend.local === 'sandbox'
+            ? 'In the sandbox you sign in as anyone in the copy, without a password.'
+            : backend?.kind === 'demo'
             ? 'In the demo these are made up: you pick a name to sign in as.'
             : 'Housemates sign up from the sign-in page and appear here. To remove someone for good, also delete their account in the Firebase console.'}
         </p>
