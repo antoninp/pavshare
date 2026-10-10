@@ -134,7 +134,24 @@ export default function SettingsView({ household }: { household: Household }) {
             Download a copy
           </Button>
 
-          {backend instanceof DemoBackend && (
+          {backend instanceof DemoBackend && backend.local === 'sandbox' && (
+            <>
+              <Banner tone="info">
+                A copy of the live data, in this browser only. Nothing here reaches the live app.
+              </Banner>
+              <Button
+                variant="danger"
+                onClick={() => {
+                  if (confirm('Undo everything tried in the sandbox, back to the copy as it was loaded?')) {
+                    backend.reset();
+                  }
+                }}
+              >
+                Reset to the copy
+              </Button>
+            </>
+          )}
+          {backend instanceof DemoBackend && backend.local === 'demo' && (
             <>
               <Banner tone="warn">
                 Demo data lives in this browser only. Clearing your site data erases it.

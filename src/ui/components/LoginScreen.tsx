@@ -1,10 +1,12 @@
 /** The way in. */
 
 import { useState } from 'react';
+import { DemoBackend } from '../../storage';
 import type { Backend } from '../../storage/backend';
+import { parseSnapshot } from '../../storage/snapshot';
 import type { HouseholdData } from '../../domain/types';
 import { ChevronLeftIcon } from './icons';
-import { Banner, Button, Field, inputClass } from './primitives';
+import { Banner, Button, Field, formatDate, inputClass } from './primitives';
 
 export default function LoginScreen({
   backend,
@@ -33,13 +35,125 @@ export default function LoginScreen({
           <p className="mt-2 text-base text-glass">Utility bills, split and settled.</p>
         </header>
 
-        {backend.kind === 'demo' ? (
+        {backend instanceof DemoBackend && backend.local === 'sandbox' ? (
+          <SandboxLogin backend={backend} data={data} />
+        ) : backend.kind === 'demo' ? (
           <DemoLogin backend={backend} data={data} />
         ) : (
           <AccountLogin backend={backend} />
         )}
       </div>
     </main>
+  );
+}
+
+function SandboxLogin({ backend, data }: { backend: DemoBackend; data: HouseholdData }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const info = backend.snapshotInfo();
+
+  const load = async (file: File | undefined) => {
+    if (!file) return;
+    setError(null);
+    try {
+      backend.loadSnapshot(parseSnapshot(await file.text()), file.name);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+
+  const choose = async (id: string) => {
+    setBusy(true);
+    try {
+      await backend.signIn(id);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const loader = (label: string, primary: boolean) => (
+    <label
+      className={`inline-flex min-h-11 cursor-pointer items-center justify-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-semibold transition sm:min-h-9 ${
+        primary
+          ? 'w-full bg-ink-900 text-white hover:bg-ink-800'
+          : 'text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline'
+      }`}
+    >
+      {label}
+      <input
+        type="file"
+        accept="application/json,.json"
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          void load(file);
+        }}
+      />
+    </label>
+  );
+
+  const rank = { admin: 0, manager: 1, room: 2 } as const;
+  const people = [...data.users].sort(
+    (a, b) => rank[a.role] - rank[b.role] || (a.displayName || a.email).localeCompare(b.displayName || b.email),
+  );
+  const roleName = { admin: 'admin', manager: 'manager', room: 'housemate' } as const;
+
+  return (
+    <div className="space-y-5 rounded-3xl bg-white p-5 text-ink-900 sm:p-6">
+      <Banner tone="info">
+        <strong className="font-semibold">Sandbox.</strong> A copy of the live data, kept in this
+        browser only. Nothing you do here reaches the live app or your housemates.
+        {info && (
+          <span className="mt-1 block text-xs text-ink-500">
+            Loaded {formatDate(info.loadedAt.slice(0, 10))} from {info.fileName}.
+          </span>
+        )}
+      </Banner>
+
+      {error && <Banner tone="error">{error}</Banner>}
+
+      {!info ? (
+        <div>
+          <h2 className="text-lg font-semibold">Load a copy of the live data</h2>
+          <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink-600">
+            <li>On the live app, open Settings and choose Download a copy.</li>
+            <li>Load that file here.</li>
+          </ol>
+          <div className="mt-4">{loader('Load a copy', true)}</div>
+        </div>
+      ) : (
+        <div>
+          <h2 className="text-lg font-semibold">Sign in as</h2>
+          <div className="mt-3 space-y-2">
+            {people.map((user) => (
+              <Button
+                key={user.uid}
+                className="w-full justify-between"
+                disabled={busy}
+                onClick={() => void choose(user.uid)}
+              >
+                <span className="truncate">{user.displayName || user.email}</span>
+                <span className="shrink-0 text-xs font-medium text-ink-500">{roleName[user.role]}</span>
+              </Button>
+            ))}
+          </div>
+          {data.rooms.length > 0 && (
+            <>
+              <p className="mb-2 mt-5 text-[13px] font-medium text-ink-500">A room, as its housemate</p>
+              <div className="grid grid-cols-2 gap-2">
+                {data.rooms.map((room) => (
+                  <Button key={room.id} className="w-full" disabled={busy} onClick={() => void choose(room.id)}>
+                    {room.name}
+                  </Button>
+                ))}
+              </div>
+            </>
+          )}
+          <div className="mt-4 text-center">{loader('Load a newer copy', false)}</div>
+        </div>
+      )}
+    </div>
   );
 }
 

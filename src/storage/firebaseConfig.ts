@@ -29,7 +29,10 @@ const merged: FirebaseConfig = {
   messagingSenderId: fromEnv.messagingSenderId || raw.messagingSenderId,
 };
 
+export const localOnly: 'demo' | 'sandbox' | null =
+  import.meta.env.MODE === 'demo' || import.meta.env.MODE === 'sandbox' ? import.meta.env.MODE : null;
+
 export const isFirebaseConfigured =
-  Boolean(merged.apiKey) && Boolean(merged.projectId) && Boolean(merged.appId);
+  !localOnly && Boolean(merged.apiKey) && Boolean(merged.projectId) && Boolean(merged.appId);
 
 export const firebaseConfig = merged;

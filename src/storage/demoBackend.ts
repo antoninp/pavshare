@@ -13,27 +13,43 @@ import type {
 import { newId, type AttachmentTag, type AuthState, type Backend } from './backend';
 import { checkSize, decodeBase64, encodeBase64 } from './fileChunks';
 
-const DATA_KEY = 'billsplit.demo.data.v1';
-const USER_KEY = 'billsplit.demo.user.v1';
-const FILE_PREFIX = 'billsplit.demo.file.';
+export type LocalKind = 'demo' | 'sandbox';
 
-function read(): HouseholdData {
+const KEYS: Record<LocalKind, { data: string; user: string; file: string }> = {
+  demo: { data: 'billsplit.demo.data.v1', user: 'billsplit.demo.user.v1', file: 'billsplit.demo.file.' },
+  sandbox: { data: 'billsplit.sandbox.data.v1', user: 'billsplit.sandbox.user.v1', file: 'billsplit.sandbox.file.' },
+};
+
+const SNAPSHOT_KEY = 'billsplit.sandbox.snapshot.v1';
+const SNAPSHOT_META_KEY = 'billsplit.sandbox.meta.v1';
+
+export interface SnapshotInfo {
+  fileName: string;
+  loadedAt: string;
+}
+
+function emptyHousehold(): HouseholdData {
+  return { ...buildSeedData(), rooms: [], periods: [], payments: [], users: [], attachments: [] };
+}
+
+function read(kind: LocalKind): HouseholdData {
   try {
-    const raw = localStorage.getItem(DATA_KEY);
+    const raw = localStorage.getItem(KEYS[kind].data);
     if (raw) {
       const saved = JSON.parse(raw) as HouseholdData;
       return { ...saved, attachments: saved.attachments ?? [] };
     }
   } catch {
   }
+  if (kind === 'sandbox') return emptyHousehold();
   const seeded = buildSeedData();
-  write(seeded);
+  write(kind, seeded);
   return seeded;
 }
 
-function write(data: HouseholdData): void {
+function write(kind: LocalKind, data: HouseholdData): void {
   try {
-    localStorage.setItem(DATA_KEY, JSON.stringify(data));
+    localStorage.setItem(KEYS[kind].data, JSON.stringify(data));
   } catch {
   }
 }
@@ -41,17 +57,21 @@ function write(data: HouseholdData): void {
 export class DemoBackend implements Backend {
   readonly kind = 'demo' as const;
   readonly description = 'Saved in this browser only — nothing is shared yet.';
+  readonly local: LocalKind;
+  private readonly keys: { data: string; user: string; file: string };
 
   private data: HouseholdData;
   private auth: AuthState = { status: 'loading', user: null };
   private dataListeners = new Set<(d: HouseholdData) => void>();
   private authListeners = new Set<(s: AuthState) => void>();
 
-  constructor() {
-    this.data = read();
+  constructor(local: LocalKind = 'demo') {
+    this.local = local;
+    this.keys = KEYS[local];
+    this.data = read(local);
     this.auth = { status: 'signedOut', user: null };
     try {
-      const raw = localStorage.getItem(USER_KEY);
+      const raw = localStorage.getItem(this.keys.user);
       if (raw) this.auth = { status: 'signedIn', user: JSON.parse(raw) as UserProfile };
     } catch {
     }
@@ -71,7 +91,8 @@ export class DemoBackend implements Backend {
 
   async signIn(email: string): Promise<void> {
     const choice = email.trim();
-    const seeded = this.data.users.find((u) => u.uid === `demo-${choice}`);
+    const copied = this.local === 'sandbox' ? this.data.users.find((u) => u.uid === choice) : undefined;
+    const seeded = copied ?? this.data.users.find((u) => u.uid === `demo-${choice}`);
     const user: UserProfile = seeded
       ? seeded
       : choice === 'wren'
@@ -98,7 +119,7 @@ export class DemoBackend implements Backend {
   }
 
   async signOut(): Promise<void> {
-    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem(this.keys.user);
     this.auth = { status: 'signedOut', user: null };
     this.authListeners.forEach((l) => l(this.auth));
   }
@@ -121,7 +142,7 @@ export class DemoBackend implements Backend {
 
   async deletePeriod(periodId: string): Promise<void> {
     for (const file of this.data.attachments.filter((a) => a.periodId === periodId)) {
-      localStorage.removeItem(FILE_PREFIX + file.id);
+      localStorage.removeItem(this.keys.file + file.id);
     }
     this.mutate((d) => ({
       ...d,
@@ -167,7 +188,7 @@ export class DemoBackend implements Backend {
       receipt: tag.receipt || undefined,
     };
     try {
-      localStorage.setItem(FILE_PREFIX + attachment.id, base64);
+      localStorage.setItem(this.keys.file + attachment.id, base64);
     } catch {
       throw new Error(
         'This browser has no room left for that file. Demo mode keeps files on the device — connect Firebase to share them with the house.',
@@ -178,27 +199,65 @@ export class DemoBackend implements Backend {
   }
 
   async readAttachment(id: string): Promise<Blob> {
-    const base64 = localStorage.getItem(FILE_PREFIX + id);
-    if (base64 == null) throw new Error('That file is not saved in this browser.');
+    const base64 = localStorage.getItem(this.keys.file + id);
+    if (base64 == null) {
+      throw new Error(
+        this.local === 'sandbox'
+          ? 'Files are not part of the downloaded copy, only their names. Open it on the live app.'
+          : 'That file is not saved in this browser.',
+      );
+    }
     const type =
       this.data.attachments.find((a) => a.id === id)?.contentType ?? 'application/octet-stream';
     return new Blob([decodeBase64(base64)], { type });
   }
 
   async deleteAttachment(id: string): Promise<void> {
-    localStorage.removeItem(FILE_PREFIX + id);
+    localStorage.removeItem(this.keys.file + id);
     this.mutate((d) => ({ ...d, attachments: d.attachments.filter((a) => a.id !== id) }));
   }
 
   reset(): void {
-    localStorage.removeItem(DATA_KEY);
-    this.data = read();
+    if (this.local === 'sandbox') {
+      const snapshot = localStorage.getItem(SNAPSHOT_KEY);
+      this.data = snapshot ? (JSON.parse(snapshot) as HouseholdData) : emptyHousehold();
+      write(this.local, this.data);
+    } else {
+      localStorage.removeItem(this.keys.data);
+      this.data = read(this.local);
+    }
     this.dataListeners.forEach((l) => l(this.data));
+  }
+
+  loadSnapshot(data: HouseholdData, fileName: string): void {
+    const copy: HouseholdData = { ...data, attachments: data.attachments ?? [] };
+    try {
+      localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(copy));
+      localStorage.setItem(
+        SNAPSHOT_META_KEY,
+        JSON.stringify({ fileName, loadedAt: new Date().toISOString() } satisfies SnapshotInfo),
+      );
+    } catch {
+      throw new Error('This browser has no room to keep that copy.');
+    }
+    localStorage.removeItem(this.keys.user);
+    this.auth = { status: 'signedOut', user: null };
+    this.authListeners.forEach((l) => l(this.auth));
+    this.reset();
+  }
+
+  snapshotInfo(): SnapshotInfo | null {
+    try {
+      const raw = localStorage.getItem(SNAPSHOT_META_KEY);
+      return raw ? (JSON.parse(raw) as SnapshotInfo) : null;
+    } catch {
+      return null;
+    }
   }
 
   private setUser(user: UserProfile): void {
     try {
-      localStorage.setItem(USER_KEY, JSON.stringify(user));
+      localStorage.setItem(this.keys.user, JSON.stringify(user));
     } catch {
     }
     this.auth = { status: 'signedIn', user };
@@ -207,7 +266,7 @@ export class DemoBackend implements Backend {
 
   private mutate(fn: (d: HouseholdData) => HouseholdData): void {
     this.data = fn(this.data);
-    write(this.data);
+    write(this.local, this.data);
     this.dataListeners.forEach((l) => l(this.data));
   }
 }
