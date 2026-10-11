@@ -21,6 +21,7 @@ describe('accessFor', () => {
       managePeople: true,
       manageAdmins: false,
       hasAdminMode: true,
+      collectsAny: false,
     });
   });
 
@@ -37,6 +38,7 @@ describe('accessFor', () => {
         managePeople: false,
         manageAdmins: false,
         hasAdminMode: false,
+        collectsAny: false,
       });
     }
   });
@@ -65,6 +67,12 @@ describe('collectsBill', () => {
   it('leaves a bill naming nobody to any manager or admin', () => {
     expect(collectsBill(manager, {}, 'ruby')).toBe(true);
     expect(collectsBill(accessFor('admin', false), {}, 'remy')).toBe(true);
+  });
+
+  it("lets an admin collect any bill, even one naming a manager", () => {
+    const admin = accessFor('admin', false);
+    expect(collectsBill(admin, { collectorUid: 'ruby' }, 'remy')).toBe(true);
+    expect(collectsBill(admin, { collectorUid: 'wren' }, 'remy')).toBe(true);
   });
 
   it('never makes a room a collector, even of a bill naming it', () => {
