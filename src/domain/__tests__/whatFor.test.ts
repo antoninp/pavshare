@@ -8,7 +8,7 @@ function charge(id: string, label: string, collect = true): Charge {
 }
 
 function line(chargeId: string, shareCents: number): ChargeShare {
-  return { chargeId, roomId: 'r', weight: 1, persons: 1, days: 30, daysCovered: 30, shareCents };
+  return { chargeId, roomId: 'r', weight: 1, shareCents };
 }
 
 describe('moneyFor', () => {

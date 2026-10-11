@@ -1,7 +1,7 @@
 /** What a room sees. */
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { isPartStay, type PeriodResult, type RoomStatement } from '../../domain/calc';
+import type { PeriodResult, RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
@@ -442,11 +442,7 @@ function AboutBill({
         .map((charge) => [charge.source, charge.reference] as const),
     ),
   ];
-  const { persons } = statement.occupancy;
-  const partStay = statement.lines.some((line) => {
-    const charge = period.charges.find((c) => c.id === line.chargeId);
-    return charge ? isPartStay(line, charge) : false;
-  });
+  const { persons, occupiedDays } = statement.occupancy;
   const rows: Array<[string, string]> = [
     ...(sources.length > 0
       ? [
@@ -465,7 +461,9 @@ function AboutBill({
     [
       'Your room',
       `${persons} ${persons === 1 ? 'person' : 'people'}` +
-        (partStay ? ', for part of it' : `, all ${period.daysInPeriod} days`),
+        (occupiedDays !== period.daysInPeriod
+          ? `, for ${occupiedDays} of ${period.daysInPeriod} days`
+          : `, all ${period.daysInPeriod} days`),
     ],
   ];
   return (
@@ -587,13 +585,6 @@ function BillCard({
                           ? charge.houseIds.join(' & ')
                           : `house ${charge.houseIds[0]} only`}
                       {!charge.collect && ', paid direct'}
-                      {isPartStay(line, charge) && (
-                        <>
-                          , <span className="font-semibold text-ink-700">
-                            {line.days} of {line.daysCovered} days
-                          </span>
-                        </>
-                      )}
                     </div>
                     {detail && (
                       <div className="mt-0.5 text-xs text-ink-500">
@@ -658,6 +649,12 @@ function BillCard({
               }
             />
           </div>
+        )}
+
+        {statement.occupancy.occupiedDays !== period.daysInPeriod && (
+          <p className="mt-3 text-xs text-ink-500">
+            Counted for {statement.occupancy.occupiedDays} of {period.daysInPeriod} days.
+          </p>
         )}
 
         {files.length > 0 && (

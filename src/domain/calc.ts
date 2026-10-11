@@ -13,9 +13,6 @@ export interface ChargeShare {
   chargeId: string;
   roomId: string;
   weight: number;
-  persons: number;
-  days: number;
-  daysCovered: number;
   shareCents: number;
 }
 
@@ -63,34 +60,6 @@ export function occupancyFor(period: BillPeriod, room: Room): Occupancy {
   };
 }
 
-export type ChargeWindow = Pick<BillPeriod, 'startDate' | 'endDate' | 'daysInPeriod'>;
-
-export function hasOwnDates(charge: Charge, period: ChargeWindow): boolean {
-  if (!charge.coversFrom || !charge.coversTo) return false;
-  if (daysBetween(charge.coversFrom, charge.coversTo) <= 0) return false;
-  return charge.coversFrom !== period.startDate || charge.coversTo !== period.endDate;
-}
-
-export function chargeWindow(charge: Charge, period: ChargeWindow): ChargeWindow {
-  if (!hasOwnDates(charge, period)) return period;
-  const length = daysBetween(charge.coversFrom!, charge.coversTo!);
-  return {
-    startDate: charge.coversFrom!,
-    endDate: charge.coversTo!,
-    daysInPeriod: charge.daysCovered && charge.daysCovered > 0 ? charge.daysCovered : length,
-  };
-}
-
-export function occupancyForCharge(period: BillPeriod, charge: Charge, room: Room): Occupancy {
-  const occupancy = occupancyFor(period, room);
-  if (!hasOwnDates(charge, period)) return occupancy;
-  return { persons: occupancy.persons, occupiedDays: daysHere(chargeWindow(charge, period), room) };
-}
-
-export function isPartStay(share: ChargeShare, charge: Charge): boolean {
-  return charge.basis !== 'custom' && share.days < share.daysCovered;
-}
-
 export function daysHere(period: Pick<BillPeriod, 'startDate' | 'endDate' | 'daysInPeriod'>, room: Pick<Room, 'from' | 'until'>): number {
   if (!room.from && !room.until) return period.daysInPeriod;
   const start = room.from && room.from > period.startDate ? room.from : period.startDate;
@@ -117,9 +86,8 @@ export function splitCharge(
   rooms: Room[],
   period: BillPeriod,
 ): ChargeResult {
-  const daysCovered = chargeWindow(charge, period).daysInPeriod;
   const eligible = rooms
-    .map((room) => ({ room, occ: occupancyForCharge(period, charge, room) }))
+    .map((room) => ({ room, occ: occupancyFor(period, room) }))
     .map((entry) => ({ ...entry, weight: weightFor(charge, entry.room, entry.occ) }))
     .filter((entry) => entry.weight > 0);
 
@@ -133,9 +101,6 @@ export function splitCharge(
     chargeId: charge.id,
     roomId: entry.room.id,
     weight: entry.weight,
-    persons: entry.occ.persons,
-    days: entry.occ.occupiedDays,
-    daysCovered,
     shareCents: shareCents[i] ?? 0,
   }));
 
