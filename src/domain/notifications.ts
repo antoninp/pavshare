@@ -2,6 +2,7 @@
 
 import type { PeriodResult } from './calc';
 import { formatMoney } from './money';
+import { firstName } from './names';
 import type { BillPeriod, Payment, UserProfile } from './types';
 
 export type NotificationKind = 'bill' | 'confirmed' | 'rejected' | 'landlord' | 'claim';
@@ -29,7 +30,7 @@ export function buildNotifications(input: NotificationInput): Notification[] {
   const { periods, payments, users, resultsById, uid, roomId, collects, symbol } = input;
   const nameOf = (id: string | undefined) => {
     const user = users.find((u) => u.uid === id);
-    return user ? user.displayName || user.email : 'The manager';
+    return user ? firstName(user) : 'The manager';
   };
   const byId = new Map(periods.map((p) => [p.id, p]));
   const out: Notification[] = [];

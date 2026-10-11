@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { accessFor, canEditPeriod, collectsBill, type Access } from '../domain/access';
 import { buildLedger, computePeriod, type PeriodResult } from '../domain/calc';
+import { firstName } from '../domain/names';
 import { DEFAULT_SETTINGS } from '../domain/seed';
 import type { BillPeriod, HouseholdData } from '../domain/types';
 import type { AuthState, Backend } from '../storage/backend';
@@ -105,7 +106,7 @@ export function useHousehold(): Household {
   const collectorOf = (period: Pick<BillPeriod, 'collectorUid'>) => {
     const person = period.collectorUid ? data.users.find((u) => u.uid === period.collectorUid) : undefined;
     return {
-      name: person ? person.displayName || person.email : null,
+      name: person ? firstName(person) : null,
       payTo: person?.payTo || data.settings.payTo,
     };
   };
