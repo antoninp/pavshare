@@ -44,13 +44,14 @@ jobs:
 
       - name: Copy to Google Drive
         run: |
-          folder="$(TZ=Pacific/Auckland date +%F)"
-          rclone sync backup "$DRIVE_FOLDER/$folder"
-          echo "::notice::Backed up to Google Drive, Bill split backups/$folder"
+          zip="bill-split-$(TZ=Pacific/Auckland date +%F).zip"
+          (cd backup && zip -qr "../$zip" .)
+          rclone copyto "$zip" "$DRIVE_FOLDER/$zip"
+          echo "::notice::Backed up to Google Drive, Bill split backups/$zip ($(du -h "$zip" | cut -f1))"
 
       - name: Remove old backups
         run: |
-          rclone lsf --dirs-only "$DRIVE_FOLDER" | npx vite-node scripts/old-backups.ts | while read -r old; do
+          rclone lsf --files-only "$DRIVE_FOLDER" | npx vite-node scripts/old-backups.ts | while read -r old; do
             echo "Removing $old"
-            rclone purge "$DRIVE_FOLDER/$old"
+            rclone deletefile "$DRIVE_FOLDER/$old"
           done

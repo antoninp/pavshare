@@ -1,11 +1,11 @@
-/** Which backup folders on Drive have had their day. */
+/** Which backups on Drive have had their day. */
 
 import { readFileSync } from 'node:fs';
-import { backupFolderName, backupsToRemove } from '../src/backup/household';
+import { backupDate, backupsToRemove } from '../src/backup/household';
 
 const names = readFileSync(0, 'utf8')
   .split('\n')
-  .map((line) => line.trim().replace(/\/$/, ''))
+  .map((line) => line.trim())
   .filter(Boolean);
 
-for (const name of backupsToRemove(names, backupFolderName(new Date()))) console.log(name);
+for (const name of backupsToRemove(names, backupDate(new Date()))) console.log(name);

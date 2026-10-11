@@ -1,16 +1,31 @@
 /** Put the live database back to how a backup found it. */
 
-import { readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { planRestore, type Documents } from '../src/backup/household';
 import { PROJECT, accessToken, deleteDocument, readAllDocuments, writeDocument } from './lib/firestore';
 
+function readBackup(source: string): Documents {
+  let folder = source;
+  if (source.toLowerCase().endsWith('.zip')) {
+    folder = mkdtempSync(join(tmpdir(), 'bill-split-restore-'));
+    try {
+      execFileSync('tar', ['-xf', source, '-C', folder, 'documents.json'], { stdio: 'ignore' });
+    } catch {
+      execFileSync('unzip', ['-q', source, 'documents.json', '-d', folder], { stdio: 'ignore' });
+    }
+  }
+  return JSON.parse(readFileSync(join(folder, 'documents.json'), 'utf8')) as Documents;
+}
+
 async function main(): Promise<void> {
   const folder = process.argv[2];
   const apply = process.argv.includes('--apply');
-  if (!folder) throw new Error('Say which backup: npx vite-node scripts/restore.ts <backup folder> [--apply]');
+  if (!folder) throw new Error('Say which backup: npm run restore -- <backup zip> [--apply]');
 
-  const backup = JSON.parse(readFileSync(join(folder, 'documents.json'), 'utf8')) as Documents;
+  const backup = readBackup(folder);
   const token = await accessToken();
   const live = await readAllDocuments(token);
   const plan = planRestore(live, backup);

@@ -3,7 +3,8 @@ import { DEFAULT_SETTINGS, buildSeedData } from '../../domain/seed';
 import type { Attachment } from '../../domain/types';
 import {
   backupFilePaths,
-  backupFolderName,
+  backupDate,
+  backupZipName,
   backupsToRemove,
   documentsToHousehold,
   filesFromDocuments,
@@ -130,20 +131,25 @@ describe('backupFilePaths', () => {
   });
 });
 
-describe('backupFolderName', () => {
+describe('backupDate', () => {
   it('is the date in New Zealand, not in UTC', () => {
-    expect(backupFolderName(new Date('2026-10-11T14:00:00Z'))).toBe('2026-10-12');
+    expect(backupDate(new Date('2026-10-11T14:00:00Z'))).toBe('2026-10-12');
   });
 });
 
 describe('backupsToRemove', () => {
   it('keeps the last 30 days and the first backup of every month', () => {
-    const names = ['2026-07-01', '2026-07-02', '2026-08-03', '2026-08-04', '2026-09-20', '2026-10-11'];
-    expect(backupsToRemove(names, '2026-10-12')).toEqual(['2026-07-02', '2026-08-04']);
+    const dates = ['2026-07-01', '2026-07-02', '2026-08-03', '2026-08-04', '2026-09-20', '2026-10-11'];
+    expect(backupsToRemove(dates.map(backupZipName), '2026-10-12')).toEqual([
+      'bill-split-2026-07-02.zip',
+      'bill-split-2026-08-04.zip',
+    ]);
   });
 
-  it('never touches a folder not named as a backup', () => {
-    expect(backupsToRemove(['notes', '2020-01-01 copy'], '2026-10-12')).toEqual([]);
+  it('never touches a file not named as a backup', () => {
+    expect(
+      backupsToRemove(['notes.txt', '2020-01-01', 'bill-split-2020-01-01 (1).zip'], '2026-10-12'),
+    ).toEqual([]);
   });
 });
 

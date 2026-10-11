@@ -92,7 +92,7 @@ export function backupFilePaths(data: HouseholdData): Record<string, string> {
   return paths;
 }
 
-export function backupFolderName(now: Date): string {
+export function backupDate(now: Date): string {
   return new Intl.DateTimeFormat('en-CA', {
     timeZone: 'Pacific/Auckland',
     year: 'numeric',
@@ -101,14 +101,23 @@ export function backupFolderName(now: Date): string {
   }).format(now);
 }
 
+export function backupZipName(date: string): string {
+  return `bill-split-${date}.zip`;
+}
+
+const BACKUP_ZIP = /^bill-split-(\d{4}-\d{2}-\d{2})\.zip$/;
+
 export const KEEP_DAILY_DAYS = 30;
 
-export function backupsToRemove(folderNames: string[], today: string): string[] {
-  const dated = folderNames.filter((name) => /^\d{4}-\d{2}-\d{2}$/.test(name)).sort();
+export function backupsToRemove(fileNames: string[], today: string): string[] {
+  const dated = fileNames
+    .map((name) => ({ name, date: BACKUP_ZIP.exec(name)?.[1] }))
+    .filter((backup): backup is { name: string; date: string } => !!backup.date)
+    .sort((a, b) => a.date.localeCompare(b.date));
   const firstOfMonth = new Set<string>();
   const seenMonths = new Set<string>();
-  for (const name of dated) {
-    const month = name.slice(0, 7);
+  for (const { name, date } of dated) {
+    const month = date.slice(0, 7);
     if (!seenMonths.has(month)) {
       seenMonths.add(month);
       firstOfMonth.add(name);
@@ -116,10 +125,12 @@ export function backupsToRemove(folderNames: string[], today: string): string[] 
   }
   const dayMs = 24 * 60 * 60 * 1000;
   const todayMs = Date.parse(`${today}T00:00:00Z`);
-  return dated.filter((name) => {
-    const ageDays = (todayMs - Date.parse(`${name}T00:00:00Z`)) / dayMs;
-    return ageDays >= KEEP_DAILY_DAYS && !firstOfMonth.has(name);
-  });
+  return dated
+    .filter(({ name, date }) => {
+      const ageDays = (todayMs - Date.parse(`${date}T00:00:00Z`)) / dayMs;
+      return ageDays >= KEEP_DAILY_DAYS && !firstOfMonth.has(name);
+    })
+    .map(({ name }) => name);
 }
 
 export interface RestorePlan {
