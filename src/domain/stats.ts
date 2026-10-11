@@ -76,7 +76,6 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
   for (const period of periods) {
     if (period.status === 'draft') continue;
     const result = computePeriod(period, rooms, payments);
-    const occupancy = new Map(result.statements.map((s) => [s.roomId, s.occupancy]));
 
     for (const { charge, shares } of result.charges) {
       let window = eachDay(charge.coversFrom ?? period.startDate, charge.coversTo ?? period.endDate);
@@ -91,11 +90,10 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
       const perDay = charge.amountCents / window.length;
       const parts = shares.map((share) => {
         paying.add(share.roomId);
-        const occ = occupancy.get(share.roomId);
         const people =
-          occ && period.daysInPeriod > 0
-            ? (Math.max(0, occ.persons) * Math.max(0, occ.occupiedDays)) / period.daysInPeriod
-            : Math.max(0, occ?.persons ?? 0);
+          share.daysCovered > 0
+            ? (Math.max(0, share.persons) * Math.max(0, share.days)) / share.daysCovered
+            : Math.max(0, share.persons);
         return { roomId: share.roomId, people, perDay: share.shareCents / window.length };
       });
 

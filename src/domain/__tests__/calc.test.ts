@@ -195,6 +195,92 @@ describe('move-in and move-out dates', () => {
   });
 });
 
+describe('charges with dates of their own', () => {
+  const household: Room[] = [
+    { id: 'tessa', name: 'Tessa', houseId: HOUSE_A, persons: 2, active: true },
+    { id: 'ruby', name: 'Ruby', houseId: HOUSE_A, persons: 3, active: true },
+    { id: 'hugo', name: 'Hugo', houseId: HOUSE_A, persons: 2, active: true, until: '2026-10-04' },
+    { id: 'otis', name: 'Otis', houseId: HOUSE_A, persons: 2, active: true },
+    { id: 'mina', name: 'Mina', houseId: HOUSE_A, persons: 2, active: true },
+    { id: 'couple', name: 'New couple', houseId: HOUSE_A, persons: 2, active: true, from: '2026-10-11' },
+    { id: 'mabel', name: 'Mabel', houseId: HOUSE_B, persons: 2, active: true },
+    { id: 'ivy', name: 'Ivy', houseId: HOUSE_B, persons: 1, active: true },
+    { id: 'wren', name: 'Wren', houseId: HOUSE_B, persons: 1, active: true },
+  ];
+  const electricity = charge({
+    id: 'elec', label: 'Electricity', amountCents: 80_249, houseIds: [HOUSE_A],
+    coversFrom: '2026-09-05', coversTo: '2026-10-06', daysCovered: 32,
+  });
+  const broadband = charge({
+    id: 'bb', label: 'Broadband', amountCents: 11_100,
+    coversFrom: '2026-10-01', coversTo: '2026-10-31', daysCovered: 31,
+  });
+  const router = charge({
+    id: 'router', label: 'Router', amountCents: 1_000,
+    coversFrom: '2026-10-01', coversTo: '2026-10-31', daysCovered: 31,
+  });
+  const october = period([electricity, broadband, router], {
+    id: 'power-oct-2026', startDate: '2026-09-05', endDate: '2026-10-06', daysInPeriod: 32,
+  });
+  const result = computePeriod(october, household, []);
+  const share = (chargeId: string, roomId: string) =>
+    result.charges.find((c) => c.charge.id === chargeId)!.shares.find((s) => s.roomId === roomId);
+
+  it("counts each room's days within the electricity's own dates", () => {
+    expect(share('elec', 'hugo')).toMatchObject({ days: 30, daysCovered: 32, weight: 60 });
+    expect(share('elec', 'ruby')).toMatchObject({ days: 32, weight: 96 });
+    expect(share('elec', 'couple')).toBeUndefined();
+  });
+
+  it("counts each room's days within the broadband's month, not the bill's", () => {
+    expect(share('bb', 'hugo')).toMatchObject({ days: 4, daysCovered: 31, weight: 8 });
+    expect(share('bb', 'couple')).toMatchObject({ days: 21, daysCovered: 31, weight: 42 });
+    expect(share('bb', 'ivy')).toMatchObject({ days: 31, weight: 31 });
+  });
+
+  it('splits the router over the same days as the broadband', () => {
+    const weights = (id: string) =>
+      result.charges.find((c) => c.charge.id === id)!.shares.map((s) => [s.roomId, s.weight]);
+    expect(weights('router')).toEqual(weights('bb'));
+  });
+
+  it('divides each charge by those weights, to the cent', () => {
+    for (const { charge: c, shares } of result.charges) {
+      const totalWeight = total(shares.map((s) => s.weight));
+      for (const s of shares) {
+        expect(Math.abs(s.shareCents - (c.amountCents * s.weight) / totalWeight)).toBeLessThan(1);
+      }
+      expect(total(shares.map((s) => s.shareCents))).toBe(c.amountCents);
+    }
+    expect(share('bb', 'hugo')!.shareCents).toBe(196);
+    expect(share('bb', 'couple')!.shareCents).toBe(1_029);
+    expect(result.collectibleCents).toBe(92_349);
+    expect(result.warnings).toEqual([]);
+  });
+
+  it('leaves a bill alone when nobody moved during it', () => {
+    const settled = household.map(({ from: _from, until: _until, ...room }) => room);
+    const withDates = computePeriod(october, settled, []);
+    const withoutDates = computePeriod(
+      { ...october, charges: october.charges.map(({ coversFrom: _f, coversTo: _t, ...c }) => c) },
+      settled,
+      [],
+    );
+    expect(withDates.statements.map((s) => s.totalDueCents)).toEqual(
+      withoutDates.statements.map((s) => s.totalDueCents),
+    );
+  });
+
+  it("keeps people typed on the bill, but days typed on it only for the bill's own dates", () => {
+    const typed = { ...october, occupancy: { ruby: { persons: 2, occupiedDays: 10 } } };
+    const typedResult = computePeriod(typed, household, []);
+    const ruby = (id: string) =>
+      typedResult.charges.find((c) => c.charge.id === id)!.shares.find((s) => s.roomId === 'ruby');
+    expect(ruby('elec')).toMatchObject({ persons: 2, days: 10, weight: 20 });
+    expect(ruby('bb')).toMatchObject({ persons: 2, days: 31, weight: 62 });
+  });
+});
+
 describe('the spare cent', () => {
   const router = (id: string) =>
     charge({ id, amountCents: 1_000, houseIds: [HOUSE_A, HOUSE_B], basis: 'perPerson' });

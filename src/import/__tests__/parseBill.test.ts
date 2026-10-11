@@ -76,6 +76,13 @@ describe('Mercury power bill', () => {
     expect(broadband!.daysCovered).toBe(31);
   });
 
+  it("splits the router over the broadband's month, not the day it was charged", () => {
+    const router = bill.charges[2]!;
+    expect(router.coversFrom).toBe('2026-08-01');
+    expect(router.coversTo).toBe('2026-08-31');
+    expect(router.daysCovered).toBe(31);
+  });
+
   it('reconciles against the invoice total without complaint', () => {
     expect(bill.statedTotalCents).toBe(100_902);
     expect(bill.charges.reduce((a, c) => a + c.amountCents, 0)).toBe(100_902);
