@@ -112,7 +112,7 @@ export default function PeriodsView({ household }: { household: Household }) {
                 <button
                   type="button"
                   onClick={() => setEditing(period.id)}
-                  className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
+                  className="group grid w-full grid-cols-[minmax(0,max-content)_minmax(min-content,1fr)] items-center gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
                 >
                   <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -144,20 +144,22 @@ export default function PeriodsView({ household }: { household: Household }) {
                       </span>
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex items-center gap-2 justify-self-end">
                     <div className="text-right">
-                      <div className="font-semibold tabular text-ink-900">
+                      <div className="whitespace-nowrap font-semibold tabular text-ink-900">
                         {formatMoney(result?.billedCents ?? 0, symbol)}
                       </div>
                       {result && result.collectibleCents > 0 && (
                         <div className="text-xs text-ink-500">
                           {result.outstandingCents > 0 ? (
                             <>
-                              <span className="tabular">{formatMoney(result.outstandingCents, symbol)}</span> to
-                              collect
+                              <span className="whitespace-nowrap tabular">
+                                {formatMoney(result.outstandingCents, symbol)}
+                              </span>{' '}
+                              <span className="whitespace-nowrap">to collect</span>
                             </>
                           ) : (
-                            <span className="font-medium text-emerald-700">all collected</span>
+                            <span className="whitespace-nowrap font-medium text-emerald-700">all collected</span>
                           )}
                         </div>
                       )}
