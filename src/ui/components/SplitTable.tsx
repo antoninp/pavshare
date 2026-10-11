@@ -1,6 +1,6 @@
 /** The whole split of one bill. */
 
-import type { PeriodResult } from '../../domain/calc';
+import { isPartStay, type PeriodResult } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { BillPeriod } from '../../domain/types';
 
@@ -18,7 +18,6 @@ export default function SplitTable({
   highlightRoomId?: string;
 }) {
   const totalPeople = result.statements.reduce((a, s) => a + s.occupancy.persons, 0);
-  const anyPartial = result.statements.some((s) => s.occupancy.occupiedDays !== period.daysInPeriod);
 
   return (
     <div className="overflow-x-auto">
@@ -27,9 +26,6 @@ export default function SplitTable({
           <tr className="border-b border-ink-100 text-left text-xs text-ink-500">
             <th className={`${STICKY} bg-white py-2 pl-4 pr-3 font-medium sm:pl-5`}>Room</th>
             <th className="px-3 text-right font-medium">People</th>
-            {anyPartial && (
-              <th className="whitespace-nowrap px-3 text-right font-medium">Days of {period.daysInPeriod}</th>
-            )}
             {period.charges.map((charge) => (
               <th key={charge.id} className="px-3 text-right font-medium">
                 <span className="block max-w-[7rem] truncate" title={charge.label}>
@@ -43,7 +39,6 @@ export default function SplitTable({
         <tbody className="divide-y divide-ink-100">
           {result.statements.map((statement) => {
             const mine = statement.roomId === highlightRoomId;
-            const partial = statement.occupancy.occupiedDays !== period.daysInPeriod;
             return (
               <tr key={statement.roomId} className={mine ? 'bg-ink-50' : undefined}>
                 <td
@@ -60,23 +55,19 @@ export default function SplitTable({
                 <td className="whitespace-nowrap px-3 text-right tabular text-ink-700">
                   {statement.occupancy.persons}
                 </td>
-                {anyPartial && (
-                  <td
-                    className={`whitespace-nowrap px-3 text-right tabular ${
-                      partial ? 'font-semibold text-ink-900' : 'text-ink-400'
-                    }`}
-                  >
-                    {statement.occupancy.occupiedDays}
-                  </td>
-                )}
                 {period.charges.map((charge) => {
                   const line = statement.lines.find((l) => l.chargeId === charge.id);
                   return (
-                    <td key={charge.id} className="px-3 text-right tabular text-ink-600">
+                    <td key={charge.id} className="whitespace-nowrap px-3 text-right tabular text-ink-600">
                       {line ? (
                         formatMoney(line.shareCents, symbol)
                       ) : (
                         <span className="text-ink-300">-</span>
+                      )}
+                      {line && isPartStay(line, charge) && (
+                        <span className="block text-xs text-ink-500">
+                          {line.days} of {line.daysCovered} days
+                        </span>
                       )}
                     </td>
                   );
@@ -92,7 +83,6 @@ export default function SplitTable({
           <tr className="border-t-2 border-ink-200 text-ink-900">
             <td className={`${STICKY} bg-white py-2.5 pl-4 pr-3 font-semibold sm:pl-5`}>Total</td>
             <td className="px-3 text-right font-medium tabular">{totalPeople}</td>
-            {anyPartial && <td />}
             {period.charges.map((charge) => {
               const chargeResult = result.charges.find((c) => c.charge.id === charge.id);
               return (

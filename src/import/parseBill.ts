@@ -126,11 +126,11 @@ function parseMercury(text: string): ParsedBill {
     const rest = lateFee != null ? other - lateFee : other;
 
     if (rest !== 0) {
+      const router = /router|cero|charged\s*=/i.test(text);
       charges.push({
-        label: /router|cero|charged\s*=/i.test(text)
-          ? 'Router'
-          : 'Other charges and credits',
+        label: router ? 'Router' : 'Other charges and credits',
         amountCents: rest,
+        ...(router ? span(parseLongDate(bbPeriod?.[1] ?? ''), parseLongDate(bbPeriod?.[2] ?? '')) : {}),
         suggestSharedWithB: true,
         confidence: 'high',
       });

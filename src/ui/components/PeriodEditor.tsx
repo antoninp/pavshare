@@ -1,7 +1,7 @@
 /** Admin: everything about one billing period. */
 
 import { useMemo, useRef, useState } from 'react';
-import { daysBetween, occupancyFor } from '../../domain/calc';
+import { daysBetween, hasOwnDates, occupancyFor } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
@@ -445,6 +445,8 @@ function OccupancyCard({
     () => Object.keys(period.occupancy).length > 0,
   );
 
+  const ownDates = period.charges.filter((charge) => hasOwnDates(charge, period));
+
   const update = (roomId: string, patch: { persons?: number; occupiedDays?: number }) => {
     const room = data.rooms.find((r) => r.id === roomId);
     const current = period.occupancy[roomId] ?? (room ? occupancyFor(period, room) : { persons: 0, occupiedDays: 0 });
@@ -515,6 +517,15 @@ function OccupancyCard({
             </tbody>
           </table>
         </div>
+      )}
+      {open && ownDates.length > 0 && (
+        <p className="border-t border-ink-100 px-4 py-3 text-xs text-ink-500 sm:px-5">
+          {new Intl.ListFormat('en', { type: 'conjunction' }).format(
+            ownDates.map((charge) => charge.label || 'Charge'),
+          )}{' '}
+          {ownDates.length === 1 ? 'goes by its' : 'go by their'} own dates, and each room's
+          move-in and move-out.
+        </p>
       )}
     </Card>
   );
