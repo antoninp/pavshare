@@ -11,7 +11,7 @@ async function main(): Promise<void> {
   if (!folder) throw new Error('Say which backup: npx vite-node scripts/restore.ts <backup folder> [--apply]');
 
   const backup = JSON.parse(readFileSync(join(folder, 'documents.json'), 'utf8')) as Documents;
-  const token = accessToken();
+  const token = await accessToken();
   const live = await readAllDocuments(token);
   const plan = planRestore(live, backup);
 

@@ -1,6 +1,7 @@
 /** Reading and writing every document in the live database over Firestore's REST API, for the nightly backup and for restoring one. */
 
 import { execSync } from 'node:child_process';
+import { createSign } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -15,7 +16,36 @@ export const PROJECT = process.env.FIREBASE_PROJECT ?? 'pavshare-example';
 const ROOT = `projects/${PROJECT}/databases/(default)/documents`;
 const API = 'https://firestore.googleapis.com/v1';
 
-export function accessToken(): string {
+const base64url = (text: string | Buffer) => Buffer.from(text).toString('base64url');
+
+async function tokenFromKey(keyFile: string): Promise<string> {
+  const key = JSON.parse(readFileSync(keyFile, 'utf8')) as { client_email: string; private_key: string };
+  const now = Math.floor(Date.now() / 1000);
+  const unsigned = `${base64url(JSON.stringify({ alg: 'RS256', typ: 'JWT' }))}.${base64url(
+    JSON.stringify({
+      iss: key.client_email,
+      scope: 'https://www.googleapis.com/auth/cloud-platform',
+      aud: 'https://oauth2.googleapis.com/token',
+      iat: now,
+      exp: now + 3600,
+    }),
+  )}`;
+  const signature = createSign('RSA-SHA256').update(unsigned).sign(key.private_key);
+  const response = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    body: new URLSearchParams({
+      grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer',
+      assertion: `${unsigned}.${base64url(signature)}`,
+    }),
+  });
+  if (!response.ok) throw new Error(`Google refused the key: ${response.status} ${await response.text()}`);
+  return ((await response.json()) as { access_token: string }).access_token;
+}
+
+export async function accessToken(): Promise<string> {
+  if (process.env.GOOGLE_APPLICATION_CREDENTIALS) {
+    return tokenFromKey(process.env.GOOGLE_APPLICATION_CREDENTIALS);
+  }
   if (process.env.GOOGLE_ACCESS_TOKEN) return process.env.GOOGLE_ACCESS_TOKEN;
   execSync('npx --yes firebase-tools@15 projects:list', { stdio: 'ignore' });
   const config = JSON.parse(

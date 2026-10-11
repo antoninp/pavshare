@@ -61,7 +61,7 @@ async function main(): Promise<void> {
   if (!out) throw new Error('Say where to write the backup: npx vite-node scripts/backup.ts <folder>');
   mkdirSync(out, { recursive: true });
 
-  const token = accessToken();
+  const token = await accessToken();
   const documents = await readAllDocuments(token);
   const household = documentsToHousehold(documents);
   const { files, missing } = filesFromDocuments(documents, household.attachments);
