@@ -1,10 +1,20 @@
-/** Reading a copy of the live data for the sandbox. */
+/** A copy of the live data. */
 
+import { DEFAULT_SETTINGS } from '../domain/seed';
 import type { HouseholdData } from '../domain/types';
+
+export interface Snapshot {
+  data: HouseholdData;
+  files: Record<string, string>;
+}
 
 const LISTS = ['houses', 'rooms', 'periods', 'payments', 'users'] as const;
 
-export function parseSnapshot(text: string): HouseholdData {
+export function snapshotJson(data: HouseholdData, files: Record<string, string>): string {
+  return JSON.stringify({ ...data, files }, null, 2);
+}
+
+export function parseSnapshot(text: string): Snapshot {
   let data: unknown;
   try {
     data = JSON.parse(text);
@@ -21,5 +31,13 @@ export function parseSnapshot(text: string): HouseholdData {
       `That file is missing ${missing.length > 0 ? missing.join(', ') : 'the settings'}. Download a fresh copy from Settings on the live app.`,
     );
   }
-  return { ...(record as unknown as HouseholdData), attachments: Array.isArray(record.attachments) ? (record.attachments as HouseholdData['attachments']) : [] };
+  const { files, ...household } = record;
+  return {
+    data: {
+      ...(household as unknown as HouseholdData),
+      attachments: Array.isArray(record.attachments) ? (record.attachments as HouseholdData['attachments']) : [],
+      settings: { ...DEFAULT_SETTINGS, ...(record.settings as HouseholdData['settings']) },
+    },
+    files: files && typeof files === 'object' ? (files as Record<string, string>) : {},
+  };
 }

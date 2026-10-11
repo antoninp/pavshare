@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { formatMoney } from '../../domain/money';
 import type { Settings } from '../../domain/types';
 import { DemoBackend } from '../../storage';
+import { encodeBase64 } from '../../storage/fileChunks';
+import { snapshotJson } from '../../storage/snapshot';
 import type { Household } from '../useHousehold';
 import { Banner, Button, Card, DownloadIcon, Field, formatDate, inputClass } from './primitives';
 
@@ -41,8 +43,26 @@ export default function SettingsView({ household }: { household: Household }) {
     setSaved(true);
   };
 
-  const exportJson = () => {
-    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const [exporting, setExporting] = useState(false);
+  const [unreadable, setUnreadable] = useState(0);
+
+  const exportJson = async () => {
+    if (!backend) return;
+    setExporting(true);
+    const files: Record<string, string> = {};
+    let failed = 0;
+    for (const attachment of data.attachments) {
+      try {
+        const blob = await backend.readAttachment(attachment.id);
+        files[attachment.id] = encodeBase64(new Uint8Array(await blob.arrayBuffer()));
+      } catch {
+        failed++;
+      }
+    }
+    setUnreadable(failed);
+    setExporting(false);
+
+    const blob = new Blob([snapshotJson(data, files)], { type: 'application/json' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
@@ -129,10 +149,16 @@ export default function SettingsView({ household }: { household: Household }) {
 
       <Card title="Your data" subtitle="Everything in the app, as one file, for safe keeping.">
         <div className="space-y-3 px-4 py-4 sm:px-5">
-          <Button onClick={exportJson}>
+          <Button onClick={() => void exportJson()} disabled={exporting || !backend}>
             <DownloadIcon className="size-4" />
-            Download a copy
+            {exporting ? 'Preparing the copy…' : 'Download a copy'}
           </Button>
+          {unreadable > 0 && (
+            <Banner tone="warn">
+              {unreadable === 1 ? '1 file' : `${unreadable} files`} could not be read, so the copy
+              has only {unreadable === 1 ? 'its name' : 'their names'}.
+            </Banner>
+          )}
 
           {backend instanceof DemoBackend && backend.local === 'sandbox' && (
             <>

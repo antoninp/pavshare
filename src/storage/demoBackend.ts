@@ -12,6 +12,7 @@ import type {
 } from '../domain/types';
 import { newId, type AttachmentTag, type AuthState, type Backend } from './backend';
 import { checkSize, decodeBase64, encodeBase64 } from './fileChunks';
+import type { Snapshot } from './snapshot';
 
 export type LocalKind = 'demo' | 'sandbox';
 
@@ -21,6 +22,7 @@ const KEYS: Record<LocalKind, { data: string; user: string; file: string }> = {
 };
 
 const SNAPSHOT_KEY = 'billsplit.sandbox.snapshot.v1';
+const SANDBOX_FILE_BUDGET = 3_000_000;
 const SNAPSHOT_META_KEY = 'billsplit.sandbox.meta.v1';
 
 export interface SnapshotInfo {
@@ -203,7 +205,7 @@ export class DemoBackend implements Backend {
     if (base64 == null) {
       throw new Error(
         this.local === 'sandbox'
-          ? 'Files are not part of the downloaded copy, only their names. Open it on the live app.'
+          ? 'This file is not in the copy, only its name: an older copy, or one too big for this browser. Open it on the live app.'
           : 'That file is not saved in this browser.',
       );
     }
@@ -213,7 +215,7 @@ export class DemoBackend implements Backend {
   }
 
   async deleteAttachment(id: string): Promise<void> {
-    localStorage.removeItem(this.keys.file + id);
+    if (this.local !== 'sandbox') localStorage.removeItem(this.keys.file + id);
     this.mutate((d) => ({ ...d, attachments: d.attachments.filter((a) => a.id !== id) }));
   }
 
@@ -229,8 +231,9 @@ export class DemoBackend implements Backend {
     this.dataListeners.forEach((l) => l(this.data));
   }
 
-  loadSnapshot(data: HouseholdData, fileName: string): void {
+  loadSnapshot({ data, files }: Snapshot, fileName: string): void {
     const copy: HouseholdData = { ...data, attachments: data.attachments ?? [] };
+    this.clearFiles();
     try {
       localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(copy));
       localStorage.setItem(
@@ -244,6 +247,28 @@ export class DemoBackend implements Backend {
     this.auth = { status: 'signedOut', user: null };
     this.authListeners.forEach((l) => l(this.auth));
     this.reset();
+    this.keepFiles(files);
+  }
+
+  private clearFiles(): void {
+    for (let index = localStorage.length - 1; index >= 0; index--) {
+      const key = localStorage.key(index);
+      if (key?.startsWith(this.keys.file)) localStorage.removeItem(key);
+    }
+  }
+
+  private keepFiles(files: Record<string, string>): void {
+    let budget = SANDBOX_FILE_BUDGET;
+    const bySize = Object.entries(files).sort(([, a], [, b]) => a.length - b.length);
+    for (const [id, base64] of bySize) {
+      if (base64.length > budget) break;
+      try {
+        localStorage.setItem(this.keys.file + id, base64);
+      } catch {
+        break;
+      }
+      budget -= base64.length;
+    }
   }
 
   snapshotInfo(): SnapshotInfo | null {

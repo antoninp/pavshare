@@ -1,0 +1,60 @@
+# Backs up the live database to Google Drive every night.
+name: Backup
+
+on:
+  schedule:
+    - cron: '0 14 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: backup
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      DRIVE_FOLDER: 'gdrive:Bill split backups'
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - id: google
+        uses: google-github-actions/auth@v3
+        with:
+          credentials_json: ${{ secrets.BACKUP_SERVICE_ACCOUNT }}
+          token_format: access_token
+
+      - name: Read everything from the live database
+        run: npm run backup -- backup
+        env:
+          GOOGLE_ACCESS_TOKEN: ${{ steps.google.outputs.access_token }}
+
+      - name: Set up Google Drive
+        run: |
+          sudo apt-get install -y --no-install-recommends rclone
+          mkdir -p ~/.config/rclone
+          printf '%s\n' "$RCLONE_CONFIG" > ~/.config/rclone/rclone.conf
+          test -s ~/.config/rclone/rclone.conf || { echo "::error::No RCLONE_CONFIG secret. See README, Backups."; exit 1; }
+        env:
+          RCLONE_CONFIG: ${{ secrets.RCLONE_CONFIG }}
+
+      - name: Copy to Google Drive
+        run: |
+          folder="$(TZ=Pacific/Auckland date +%F)"
+          rclone sync backup "$DRIVE_FOLDER/$folder"
+          echo "::notice::Backed up to Google Drive, Bill split backups/$folder"
+
+      - name: Remove old backups
+        run: |
+          rclone lsf --dirs-only "$DRIVE_FOLDER" | npx vite-node scripts/old-backups.ts | while read -r old; do
+            echo "Removing $old"
+            rclone purge "$DRIVE_FOLDER/$old"
+          done
