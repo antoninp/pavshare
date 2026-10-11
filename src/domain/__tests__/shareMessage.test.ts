@@ -34,10 +34,10 @@ describe('share messages', () => {
     expect(housesLabel(parts)).toBe('House B');
     expect(
       billMessage({ label: 'B electricity September 2026', parts, totalCents: 24_000, symbol: '$', url: 'https://x' }),
-    ).toBe('House B — B electricity September 2026 is in: $240.00. Your share is in the app: https://x');
+    ).toBe('House B: the B electricity September 2026 bill is $240.00. Your share is in the app: https://x');
   });
 
-  it("gives both houses and each house's part when a bill is shared", () => {
+  it("names both houses when a bill is shared, and leaves each house's part to the app", () => {
     const parts = houseParts(computePeriod(bill(['A', 'B'], 40_000), rooms, []), houses);
     expect(parts).toEqual([
       { name: 'A', cents: 30_000 },
@@ -46,7 +46,7 @@ describe('share messages', () => {
     expect(
       billMessage({ label: 'Water August 2026', parts, totalCents: 40_000, due: '2 Sep 2026', symbol: '$', url: 'https://x' }),
     ).toBe(
-      'Houses A & B — Water August 2026 is in: $400.00 (house A $300.00 · house B $100.00), due 2 Sep 2026. Your share is in the app: https://x',
+      'Houses A & B: the Water August 2026 bill is $400.00, due 2 Sep 2026. Your share is in the app: https://x',
     );
   });
 
@@ -54,6 +54,6 @@ describe('share messages', () => {
     const parts = houseParts(computePeriod(bill(['A'], 88_802), rooms, []), houses);
     expect(
       paidOnMessage({ label: 'Power August 2026', parts, paidTo: 'Example Property', amountCents: 88_802, symbol: '$', url: 'https://x' }),
-    ).toBe('House A — Power August 2026 has been paid to Example Property: $888.02. Details in the app: https://x');
+    ).toBe('House A: the Power August 2026 bill ($888.02) has been paid to Example Property. Details in the app: https://x');
   });
 });

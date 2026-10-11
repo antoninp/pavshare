@@ -34,13 +34,8 @@ export function billMessage(input: {
   url: string;
 }): string {
   const { label, parts, totalCents, due, symbol, url } = input;
-  const who = housesLabel(parts);
-  const split =
-    parts.length > 1
-      ? ` (${parts.map((p) => `house ${p.name} ${formatMoney(p.cents, symbol)}`).join(' · ')})`
-      : '';
   return (
-    `${who ? `${who} — ` : ''}${label} is in: ${formatMoney(totalCents, symbol)}${split}` +
+    `${prefix(parts)}the ${label} bill is ${formatMoney(totalCents, symbol)}` +
     `${due ? `, due ${due}` : ''}. Your share is in the app: ${url}`
   );
 }
@@ -54,6 +49,13 @@ export function paidOnMessage(input: {
   url: string;
 }): string {
   const { label, parts, paidTo, amountCents, symbol, url } = input;
+  return (
+    `${prefix(parts)}the ${label} bill (${formatMoney(amountCents, symbol)}) has been paid to ` +
+    `${paidTo}. Details in the app: ${url}`
+  );
+}
+
+function prefix(parts: HousePart[]): string {
   const who = housesLabel(parts);
-  return `${who ? `${who} — ` : ''}${label} has been paid to ${paidTo}: ${formatMoney(amountCents, symbol)}. Details in the app: ${url}`;
+  return who ? `${who}: ` : '';
 }
