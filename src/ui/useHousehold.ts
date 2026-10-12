@@ -1,8 +1,9 @@
 /** The one place the UI talks to the backend. */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { accessFor, canEditPeriod, collectsBill, type Access } from '../domain/access';
 import { buildLedger, computePeriod, type PeriodResult } from '../domain/calc';
+import { collectorRoomOf as collectorRoomFor, needsCollectorRoom } from '../domain/collector';
 import { firstName } from '../domain/names';
 import { DEFAULT_SETTINGS } from '../domain/seed';
 import type { BillPeriod, HouseholdData } from '../domain/types';
@@ -88,8 +89,7 @@ export function useHousehold(): Household {
   );
 
   const collectorRoomOf = useCallback(
-    (period: Pick<BillPeriod, 'collectorUid'>) =>
-      period.collectorUid ? data.users.find((u) => u.uid === period.collectorUid)?.roomId : undefined,
+    (period: Pick<BillPeriod, 'collectorUid' | 'collectorRoom'>) => collectorRoomFor(period, data.users),
     [data.users],
   );
 
@@ -109,7 +109,18 @@ export function useHousehold(): Household {
   const liveMe = auth.user ? data.users.find((u) => u.uid === auth.user!.uid) : undefined;
   const me = liveMe ? { ...auth, user: liveMe } : auth;
   const access = accessFor(me.user?.role, adminMode, me.user?.roomId);
-  const collectorOf = (period: Pick<BillPeriod, 'collectorUid'>) => {
+
+  const keptRoomFor = useRef(new Set<string>());
+  useEffect(() => {
+    if (!backend || !access.runBills) return;
+    for (const period of data.periods) {
+      if (keptRoomFor.current.has(period.id) || !needsCollectorRoom(period, data.users)) continue;
+      keptRoomFor.current.add(period.id);
+      void backend.savePeriod(period).catch(() => undefined);
+    }
+  }, [backend, access.runBills, data.periods, data.users]);
+
+  const collectorOf =(period: Pick<BillPeriod, 'collectorUid'>) => {
     const person = period.collectorUid ? data.users.find((u) => u.uid === period.collectorUid) : undefined;
     return {
       name: person ? firstName(person) : null,

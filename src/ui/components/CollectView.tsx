@@ -434,7 +434,10 @@ export default function CollectView({ household }: { household: Household }) {
                 ? undefined
                 : statement.roomId === myRoomId
                   ? 'Nothing to pay. You collect this bill.'
-                  : `Nothing to pay. ${collectorOf(active).name ?? 'The collector'} collects this bill.`
+                  : collectorOf(active).name
+                    ? `Nothing to pay. ${collectorOf(active).name} collects this bill.`
+                    :
+                      'Nothing to pay.'
             }
             symbol={symbol}
             locale={locale}

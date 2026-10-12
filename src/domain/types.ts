@@ -60,6 +60,7 @@ export interface BillPeriod {
   occupancy: Record<string, Occupancy>;
   notes?: string;
   collectorUid?: string;
+  collectorRoom?: { uid: string; roomId?: string };
   settlement?: Settlement;
   publishedAt?: string;
   createdAt: string;

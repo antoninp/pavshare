@@ -24,6 +24,7 @@ import {
   type Firestore,
 } from 'firebase/firestore';
 
+import { withCollectorRoom } from '../domain/collector';
 import { DEFAULT_SETTINGS, buildSeedData } from '../domain/seed';
 import type {
   Attachment,
@@ -128,7 +129,7 @@ export class FirebaseBackend implements Backend {
   }
 
   async savePeriod(period: BillPeriod): Promise<void> {
-    await setDoc(doc(this.db, 'periods', period.id), stripUndefined(period));
+    await setDoc(doc(this.db, 'periods', period.id), stripUndefined(withCollectorRoom(period, this.data.users)));
   }
 
   async deletePeriod(periodId: string): Promise<void> {
