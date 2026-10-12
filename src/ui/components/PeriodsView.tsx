@@ -112,19 +112,33 @@ export default function PeriodsView({ household }: { household: Household }) {
                 <button
                   type="button"
                   onClick={() => setEditing(period.id)}
-                  className="group grid w-full grid-cols-[auto_minmax(0,max-content)_minmax(min-content,1fr)_auto] items-center gap-x-2 gap-y-1 px-4 py-3.5 text-left transition [grid-template-areas:'tile_name_money_go'_'._badges_money_go'_'._meta_meta_go'] hover:bg-ink-50 sm:gap-x-3 sm:px-5 sm:[grid-template-areas:'tile_title_money_go'_'._meta_money_go']"
+                  className="group grid w-full grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2 gap-y-1 px-4 py-3.5 text-left transition [grid-template-areas:'tile_name_total_go'_'._status_status_go'_'._meta_meta_go'] hover:bg-ink-50 sm:grid-cols-[auto_minmax(0,max-content)_minmax(0,1fr)_auto_auto] sm:gap-x-3 sm:px-5 sm:[grid-template-areas:'tile_name_badges_total_go'_'._meta_meta_due_go']"
                 >
                   <BillMark look={lookOf(period)} size="sm" className="self-start [grid-area:tile] mt-0.5" />
-                  <div className="max-sm:contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 sm:[grid-area:title]">
-                    <span className="min-w-0 font-semibold text-ink-900 max-sm:[grid-area:name]">
-                      <BillName label={period.label} locale={data.settings.locale} />
-                    </span>
-                    <span className="flex flex-wrap items-center gap-1.5 max-sm:[contain:inline-size] max-sm:[grid-area:badges]">
+                  <span className="min-w-0 font-semibold text-ink-900 [grid-area:name]">
+                    <BillName label={period.label} locale={data.settings.locale} />
+                  </span>
+                  <div className="whitespace-nowrap text-right font-semibold tabular text-ink-900 [grid-area:total]">
+                    {formatMoney(result?.billedCents ?? 0, symbol)}
+                  </div>
+                  <div className="flex flex-wrap items-center justify-between gap-x-1.5 gap-y-1 [grid-area:status] sm:contents">
+                    <span className="flex flex-wrap items-center gap-1.5 sm:[grid-area:badges]">
                       <StatusBadge status={period.status} />
                       {period.settlement && <Badge tone="green">landlord paid</Badge>}
                     </span>
+                    {result && result.collectibleCents > 0 && (
+                      <div className="ml-auto whitespace-nowrap text-right text-xs leading-5 text-ink-500 sm:ml-0 sm:[grid-area:due]">
+                        {result.outstandingCents > 0 ? (
+                          <>
+                            <span className="tabular">{formatMoney(result.outstandingCents, symbol)}</span> to collect
+                          </>
+                        ) : (
+                          <span className="font-medium text-emerald-700">all collected</span>
+                        )}
+                      </div>
+                    )}
                   </div>
-                  <p className="text-xs leading-snug text-ink-500 [grid-area:meta] max-sm:mt-0.5 max-sm:[contain:inline-size]">
+                  <p className="text-xs leading-snug text-ink-500 [contain:inline-size] [grid-area:meta]">
                     {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
                     {period.charges.length === 0 && ', no charges yet'}
                     {houses.size > 1 ? (
@@ -140,25 +154,6 @@ export default function PeriodsView({ household }: { household: Household }) {
                       ? `, ${collectorOf(period).name} collects`
                       : ''}
                   </p>
-                  <div className="self-start justify-self-end text-right [grid-area:money] sm:self-center">
-                    <div className="whitespace-nowrap font-semibold tabular text-ink-900">
-                      {formatMoney(result?.billedCents ?? 0, symbol)}
-                    </div>
-                    {result && result.collectibleCents > 0 && (
-                      <div className="text-xs leading-5 text-ink-500">
-                        {result.outstandingCents > 0 ? (
-                          <>
-                            <span className="whitespace-nowrap tabular">
-                              {formatMoney(result.outstandingCents, symbol)}
-                            </span>{' '}
-                            <span className="whitespace-nowrap">to collect</span>
-                          </>
-                        ) : (
-                          <span className="whitespace-nowrap font-medium text-emerald-700">all collected</span>
-                        )}
-                      </div>
-                    )}
-                  </div>
                   <ChevronRightIcon className="size-[18px] text-ink-300 transition [grid-area:go] group-hover:text-ink-500" />
                 </button>
               </li>
