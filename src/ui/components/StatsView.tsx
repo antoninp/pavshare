@@ -1,6 +1,6 @@
 /** What the house spends, in the terms people care about. */
 
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { formatMoney } from '../../domain/money';
 import {
   buildBills,
@@ -16,6 +16,7 @@ import {
   type MonthStats,
   type Summary,
 } from '../../domain/stats';
+import { usePinnedBar } from '../pinned';
 import type { Household } from '../useHousehold';
 import { Card, Empty, formatDateRange, Segmented } from './primitives';
 import { CATEGORY_COLORS, OTHER_COLOR, SPARE_COLORS } from './utilityColors';
@@ -79,6 +80,43 @@ export default function StatsView({ household }: { household: Household }) {
     return previous.length ? summarise(stats, previous) : null;
   }, [stats, count]);
 
+  const pinned = usePinnedBar();
+  const page = useRef<HTMLDivElement>(null);
+  const place = useRef<{ section: string; top: number } | null>(null);
+  const holdPlace = () => {
+    place.current = null;
+    const bar = pinned.bar.current;
+    if (!pinned.floating || !bar || !page.current) return;
+    const below = bar.getBoundingClientRect().bottom;
+    let reading: HTMLElement | undefined;
+    let most = 0;
+    for (const section of page.current.querySelectorAll<HTMLElement>('[data-section]')) {
+      const box = section.getBoundingClientRect();
+      const seen = Math.min(box.bottom, window.innerHeight) - Math.max(box.top, below);
+      if (seen > most) {
+        most = seen;
+        reading = section;
+      }
+    }
+    if (reading) {
+      place.current = { section: reading.dataset.section!, top: reading.getBoundingClientRect().top };
+    }
+  };
+  useLayoutEffect(() => {
+    const held = place.current;
+    place.current = null;
+    const section = held && page.current?.querySelector(`[data-section="${held.section}"]`);
+    if (held && section) window.scrollBy(0, section.getBoundingClientRect().top - held.top);
+  }, [houseChoice, range]);
+  const chooseHouse = (next: string) => {
+    holdPlace();
+    setHouseChoice(next);
+  };
+  const chooseRange = (next: number) => {
+    holdPlace();
+    setRange(next);
+  };
+
   if (stats.months.length === 0) {
     return (
       <Card title="Spending">
@@ -103,59 +141,77 @@ export default function StatsView({ household }: { household: Household }) {
   ];
 
   return (
-    <div className="space-y-4">
+    <div ref={page} className="space-y-4 [overflow-anchor:none]">
       {(stats.months.length > 1 || houses.length > 1) && (
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {houses.length > 1 && (
-            <div className="flex items-center gap-2">
-              <span className="w-9 shrink-0 text-xs font-medium text-ink-500">For</span>
-              <Segmented
-                label="Which house"
-                options={houseOptions}
-                value={house ?? ALL_HOUSES}
-                onChange={setHouseChoice}
-              />
-            </div>
-          )}
-          {stats.months.length > 1 && (
-            <div className="flex items-center gap-2">
-              <span className="w-9 shrink-0 text-xs font-medium text-ink-500">Show</span>
-              <Segmented
-                label="Months shown"
-                options={RANGES.map((r) => ({ value: r.months, label: r.label }))}
-                value={count}
-                onChange={setRange}
-              />
-            </div>
-          )}
+        <div
+          ref={pinned.ref}
+          className={`sticky z-10 -mx-4 -mt-2 mb-2 border-b bg-ground px-4 py-2 transition-[border-color,box-shadow] **:scroll-mt-0 sm:-mx-6 sm:px-6 ${
+            pinned.floating
+              ? 'border-ink-200 shadow-[0_8px_12px_-10px_rgba(30,34,45,0.45)]'
+              : 'border-transparent'
+          }`}
+          style={{ top: 'var(--pinned-top)' }}
+        >
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            {houses.length > 1 && (
+              <div className="flex items-center gap-2">
+                <span className="w-9 shrink-0 text-xs font-medium text-ink-500">For</span>
+                <Segmented
+                  label="Which house"
+                  options={houseOptions}
+                  value={house ?? ALL_HOUSES}
+                  onChange={chooseHouse}
+                />
+              </div>
+            )}
+            {stats.months.length > 1 && (
+              <div className="flex items-center gap-2">
+                <span className="w-9 shrink-0 text-xs font-medium text-ink-500">Show</span>
+                <Segmented
+                  label="Months shown"
+                  options={RANGES.map((r) => ({ value: r.months, label: r.label }))}
+                  value={count}
+                  onChange={chooseRange}
+                />
+              </div>
+            )}
+          </div>
         </div>
       )}
 
-      <Headline
-        summary={summary}
-        before={before}
-        count={count}
-        rangeName={rangeName}
-        houseName={houseName}
-        myRoom={myRoom}
-        symbol={symbol}
-      />
+      <div data-section="headline">
+        <Headline
+          summary={summary}
+          before={before}
+          count={count}
+          rangeName={rangeName}
+          houseName={houseName}
+          myRoom={myRoom}
+          symbol={symbol}
+        />
+      </div>
 
-      <MonthByMonth
-        months={months}
-        categories={stats.categories}
-        myRoomId={myRoom ? myRoomId : null}
-        houseName={houseName}
-        symbol={symbol}
-        locale={locale}
-      />
+      <div data-section="months">
+        <MonthByMonth
+          months={months}
+          categories={stats.categories}
+          myRoomId={myRoom ? myRoomId : null}
+          houseName={houseName}
+          symbol={symbol}
+          locale={locale}
+        />
+      </div>
 
       {billsInRange.length > 0 && (
-        <BillByBill bills={billsInRange} categories={stats.categories} symbol={symbol} locale={locale} />
+        <div data-section="bills">
+          <BillByBill bills={billsInRange} categories={stats.categories} symbol={symbol} locale={locale} />
+        </div>
       )}
 
       {summary.rooms.length > 1 && (
-        <RoomByRoom summary={summary} myRoomId={myRoomId} symbol={symbol} />
+        <div data-section="rooms">
+          <RoomByRoom summary={summary} myRoomId={myRoomId} symbol={symbol} />
+        </div>
       )}
     </div>
   );

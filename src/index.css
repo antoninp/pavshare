@@ -93,11 +93,24 @@
   --sat: env(safe-area-inset-top, 0px);
   --sab: env(safe-area-inset-bottom, 0px);
   --tabbar: 0px;
+  --pinned-top: calc(var(--sat) + var(--admin-strip, 0px));
 }
 
 @media (max-width: 639.98px) {
   :root {
     --tabbar: 4rem;
+  }
+}
+
+@media (min-width: 640px) {
+  :root {
+    --pinned-top: var(--header-height, 0px);
+  }
+}
+
+@layer base {
+  main * {
+    scroll-margin-top: calc(var(--pinned-top) + var(--page-bar, 0px) + 0.5rem);
   }
 }
 

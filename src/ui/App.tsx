@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { closeInTab, switchTo, useRoute } from './history';
+import { heightInto } from './pinned';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
 import { DemoBackend } from '../storage';
 import { useHousehold, type Household } from './useHousehold';
@@ -47,6 +48,9 @@ const PEOPLE_TAB: TabDef = { id: 'people', label: 'People', icon: <PeopleIcon />
 const SETTINGS_TAB: TabDef = { id: 'settings', label: 'Settings', icon: <SlidersIcon /> };
 
 const MORE = 'more';
+
+const headerHeight = heightInto('--header-height');
+const adminStripHeight = heightInto('--admin-strip');
 
 function AdminModeLock({ on, onToggle }: { on: boolean; onToggle: () => void }) {
   return (
@@ -250,10 +254,14 @@ export default function App() {
   const localLabel =
     backend.kind !== 'demo' ? null : backend instanceof DemoBackend && backend.local === 'sandbox' ? 'Sandbox' : 'Demo';
 
-  const adminStrip = (className: string, style?: React.CSSProperties) =>
+  const adminStrip = (
+    className: string,
+    style?: React.CSSProperties,
+    ref?: React.Ref<HTMLDivElement>,
+  ) =>
     access.hasAdminMode &&
     adminMode && (
-      <div className={`bg-red-600 text-snow no-print ${className}`} style={style}>
+      <div ref={ref} className={`bg-red-600 text-snow no-print ${className}`} style={style}>
         <div className="mx-auto flex w-full max-w-5xl items-center justify-between gap-3 px-4 py-1.5 sm:px-6">
           <p className="min-w-0 text-[13px] leading-snug">
             <strong className="font-semibold">Admin mode is on.</strong>{' '}
@@ -277,7 +285,7 @@ export default function App() {
         className="pointer-events-none fixed inset-x-0 top-0 z-30 bg-night sm:hidden"
         style={{ height: 'var(--sat)' }}
       />
-      <header className="on-night z-20 bg-night text-wall no-print sm:sticky sm:top-0">
+      <header ref={headerHeight} className="on-night z-20 bg-night text-wall no-print sm:sticky sm:top-0">
         <div
           className="mx-auto w-full max-w-5xl px-4 sm:px-6"
           style={{ paddingTop: 'calc(var(--sat) + 0.625rem)' }}
@@ -361,7 +369,7 @@ export default function App() {
 
         {adminStrip('hidden sm:block')}
       </header>
-      {adminStrip('sticky z-20 sm:hidden', { top: 'var(--sat)' })}
+      {adminStrip('sticky z-20 sm:hidden', { top: 'var(--sat)' }, adminStripHeight)}
 
       <main
         className="mx-auto w-full max-w-5xl flex-1 space-y-4 px-4 py-5 sm:px-6 sm:py-6"
