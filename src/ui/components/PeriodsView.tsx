@@ -11,11 +11,11 @@ import type { Household } from '../useHousehold';
 import ImportDialog from './ImportDialog';
 import PeriodEditor from './PeriodEditor';
 import { ChevronRightIcon, PlusIcon } from './icons';
-import { Badge, Button, Card, Empty, formatDateRange, Segmented } from './primitives';
-import { ChargeSwatches } from './utilityColors';
+import { Badge, BillName, Button, Card, Empty, formatDateRange, Segmented } from './primitives';
+import { BillMark } from './utilityColors';
 
 export default function PeriodsView({ household }: { household: Household }) {
-  const { data, resultsById, backend, auth, collectorOf } = household;
+  const { data, resultsById, backend, auth, collectorOf, lookOf } = household;
   const [house, setHouse] = useState<string>('all');
   const houses = data.houses.filter((h) =>
     household.periods.some((p) => p.charges.some((c) => c.houseIds.includes(h.id))),
@@ -112,60 +112,54 @@ export default function PeriodsView({ household }: { household: Household }) {
                 <button
                   type="button"
                   onClick={() => setEditing(period.id)}
-                  className="group grid w-full grid-cols-[minmax(0,max-content)_minmax(min-content,1fr)] items-center gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
+                  className="group grid w-full grid-cols-[auto_minmax(0,max-content)_minmax(min-content,1fr)_auto] items-center gap-x-2 gap-y-1 px-4 py-3.5 text-left transition [grid-template-areas:'tile_name_money_go'_'._badges_money_go'_'._meta_meta_go'] hover:bg-ink-50 sm:gap-x-3 sm:px-5 sm:[grid-template-areas:'tile_title_money_go'_'._meta_money_go']"
                 >
-                  <div className="min-w-0">
-                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                      <span className="font-semibold text-ink-900">{period.label}</span>
-                      <span className="flex items-center gap-1.5">
-                        <StatusBadge status={period.status} />
-                        {period.settlement && <Badge tone="green">landlord paid</Badge>}
-                      </span>
+                  <BillMark look={lookOf(period)} size="sm" className="self-start [grid-area:tile] mt-0.5" />
+                  <div className="max-sm:contents sm:flex sm:min-w-0 sm:flex-wrap sm:items-center sm:gap-x-2 sm:gap-y-1 sm:[grid-area:title]">
+                    <span className="min-w-0 font-semibold text-ink-900 max-sm:[grid-area:name]">
+                      <BillName label={period.label} locale={data.settings.locale} />
+                    </span>
+                    <span className="flex flex-wrap items-center gap-1.5 max-sm:[contain:inline-size] max-sm:[grid-area:badges]">
+                      <StatusBadge status={period.status} />
+                      {period.settlement && <Badge tone="green">landlord paid</Badge>}
+                    </span>
+                  </div>
+                  <p className="text-xs leading-snug text-ink-500 [grid-area:meta] max-sm:mt-0.5 max-sm:[contain:inline-size]">
+                    {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
+                    {period.charges.length === 0 && ', no charges yet'}
+                    {houses.size > 1 ? (
+                      <>
+                        , <span className="whitespace-nowrap">A &amp; B</span>
+                      </>
+                    ) : houses.has(HOUSE_A) ? (
+                      ', A only'
+                    ) : (
+                      ''
+                    )}
+                    {period.collectorUid && period.collectorUid !== auth.user?.uid && collectorOf(period).name
+                      ? `, ${collectorOf(period).name} collects`
+                      : ''}
+                  </p>
+                  <div className="self-start justify-self-end text-right [grid-area:money] sm:self-center">
+                    <div className="whitespace-nowrap font-semibold tabular text-ink-900">
+                      {formatMoney(result?.billedCents ?? 0, symbol)}
                     </div>
-                    <p className="mt-1 flex items-start gap-2 text-xs leading-snug text-ink-500">
-                      <span className="mt-[3px]">
-                        <ChargeSwatches charges={period.charges} />
-                      </span>
-                      <span>
-                        {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
-                        {period.charges.length === 0 && ', no charges yet'}
-                        {houses.size > 1 ? (
+                    {result && result.collectibleCents > 0 && (
+                      <div className="text-xs leading-5 text-ink-500">
+                        {result.outstandingCents > 0 ? (
                           <>
-                            , <span className="whitespace-nowrap">A &amp; B</span>
+                            <span className="whitespace-nowrap tabular">
+                              {formatMoney(result.outstandingCents, symbol)}
+                            </span>{' '}
+                            <span className="whitespace-nowrap">to collect</span>
                           </>
-                        ) : houses.has(HOUSE_A) ? (
-                          ', A only'
                         ) : (
-                          ''
+                          <span className="whitespace-nowrap font-medium text-emerald-700">all collected</span>
                         )}
-                        {period.collectorUid && period.collectorUid !== auth.user?.uid && collectorOf(period).name
-                          ? `, ${collectorOf(period).name} collects`
-                          : ''}
-                      </span>
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2 justify-self-end">
-                    <div className="text-right">
-                      <div className="whitespace-nowrap font-semibold tabular text-ink-900">
-                        {formatMoney(result?.billedCents ?? 0, symbol)}
                       </div>
-                      {result && result.collectibleCents > 0 && (
-                        <div className="text-xs text-ink-500">
-                          {result.outstandingCents > 0 ? (
-                            <>
-                              <span className="whitespace-nowrap tabular">
-                                {formatMoney(result.outstandingCents, symbol)}
-                              </span>{' '}
-                              <span className="whitespace-nowrap">to collect</span>
-                            </>
-                          ) : (
-                            <span className="whitespace-nowrap font-medium text-emerald-700">all collected</span>
-                          )}
-                        </div>
-                      )}
-                    </div>
-                    <ChevronRightIcon className="size-[18px] text-ink-300 transition group-hover:text-ink-500" />
+                    )}
                   </div>
+                  <ChevronRightIcon className="size-[18px] text-ink-300 transition [grid-area:go] group-hover:text-ink-500" />
                 </button>
               </li>
             );

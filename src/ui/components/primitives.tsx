@@ -1,6 +1,7 @@
 /** Small building blocks shared by every screen. */
 
 import type { ReactNode } from 'react';
+import { monthInName } from '../../domain/stats';
 import { AlertIcon, CheckCircleIcon, InfoIcon } from './icons';
 
 export function Card({
@@ -184,6 +185,23 @@ export function formatDateRange(start: string | undefined, end: string | undefin
   if (Number.isNaN(from.getTime())) return `${start} to ${end}`;
   const short = from.toLocaleDateString(locale, { day: 'numeric', month: 'short' });
   return `${short} to ${formatDate(end, locale)}`;
+}
+
+export function BillName({ label, locale = 'en-NZ' }: { label: string; locale?: string }) {
+  const month = monthInName(label);
+  if (!month || month.index < 0) return <>{label}</>;
+  const short = new Date(2026, month.index, 1).toLocaleDateString(locale, { month: 'short' });
+  if (short.toLowerCase() === month.word.toLowerCase()) return <>{label}</>;
+  return (
+    <span className="relative">
+      {month.before}
+      <span aria-hidden className="sm:hidden">
+        {short}
+      </span>
+      <span className="max-sm:sr-only">{month.word}</span>
+      {month.after}
+    </span>
+  );
 }
 
 export function Segmented<T extends string | number>({

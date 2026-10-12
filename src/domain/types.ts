@@ -61,6 +61,7 @@ export interface BillPeriod {
   notes?: string;
   collectorUid?: string;
   collectorRoom?: { uid: string; roomId?: string };
+  kindId?: string;
   settlement?: Settlement;
   publishedAt?: string;
   createdAt: string;
@@ -137,4 +138,16 @@ export interface Settings {
   payTo: string;
   householdName: string;
   landlord?: string;
+  billKinds?: BillKind[];
+}
+
+export type BillColor = 'yellow' | 'blue' | 'green' | 'violet' | 'pink' | 'forest' | 'grey';
+
+export type BillIcon = 'power' | 'water' | 'internet' | 'gas' | 'home' | 'rubbish' | 'other';
+
+export interface BillKind {
+  id: string;
+  name: string;
+  color: BillColor;
+  icon: BillIcon;
 }

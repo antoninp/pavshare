@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   billName,
+  monthInName,
   supplierName,
   buildBills,
   buildStats,
@@ -380,5 +381,26 @@ describe('billName and supplierName', () => {
     expect(supplierName('Acme Ltd, NZ')).toBe('Acme');
     expect(supplierName('Example Property Services')).toBe('Example Property Services');
     expect(supplierName('  ')).toBeNull();
+  });
+});
+
+describe('monthInName', () => {
+  it('finds the month in a bill name, with what comes either side', () => {
+    expect(monthInName('Power September 2026')).toEqual({
+      before: 'Power ',
+      word: 'September',
+      index: 8,
+      after: ' 2026',
+    });
+    expect(monthInName('July 2026')).toEqual({ before: '', word: 'July', index: 6, after: ' 2026' });
+  });
+
+  it('knows a month already written short', () => {
+    expect(monthInName('Water Aug 2026')?.index).toBe(7);
+    expect(monthInName('Water Sept 2026')?.index).toBe(8);
+  });
+
+  it('is null for a name with no month', () => {
+    expect(monthInName('New bill')).toBeNull();
   });
 });

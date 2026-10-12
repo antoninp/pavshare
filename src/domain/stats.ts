@@ -380,6 +380,23 @@ export function billName(label: string): string | null {
   return name || null;
 }
 
+export function monthInName(
+  label: string,
+): { before: string; word: string; index: number; after: string } | null {
+  const month = MONTH.exec(label);
+  if (!month) return null;
+  const word = month[0];
+  const index = MONTH_STARTS.indexOf(word.slice(0, 3).toLowerCase());
+  return {
+    before: label.slice(0, month.index),
+    word,
+    index,
+    after: label.slice(month.index + word.length),
+  };
+}
+
+const MONTH_STARTS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+
 export function supplierName(source: string): string | null {
   let name = source.trim();
   for (let previous = ''; previous !== name; ) {

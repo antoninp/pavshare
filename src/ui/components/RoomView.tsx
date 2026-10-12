@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import type { PeriodResult, RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
+import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName } from '../../storage/fileChunks';
@@ -15,8 +16,8 @@ import { moneyFor } from '../../domain/whatFor';
 import { LandlordRow, ProofButton } from './proof';
 import SplitTable from './SplitTable';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DocumentIcon } from './icons';
-import { Badge, Banner, Button, Card, Empty, formatDate, formatDateRange } from './primitives';
-import { Swatch, utilityColor } from './utilityColors';
+import { Badge, Banner, BillName, Button, Card, Empty, formatDate, formatDateRange } from './primitives';
+import { BillMark, Swatch, utilityColor } from './utilityColors';
 
 interface Bill {
   period: BillPeriod;
@@ -29,7 +30,7 @@ export default function RoomView({
 }: {
   household: Household;
 }) {
-  const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf } = household;
+  const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf, lookOf } = household;
   const [paying, setPaying] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const route = useRoute();
@@ -148,6 +149,7 @@ export default function RoomView({
       detail={detail}
       onOpen={() => setOpenId(bill.period.id)}
       bill={bill}
+      look={lookOf(bill.period)}
       symbol={symbol}
       locale={locale}
       collector={collectorOf(bill.period).name}
@@ -302,7 +304,8 @@ export default function RoomView({
             <Card title="Earlier bills">
                 <ul className="divide-y divide-ink-100">
                   {earlier.map((entry) => {
-                    const settlement = data.periods.find((p) => p.id === entry.periodId)?.settlement;
+                    const period = data.periods.find((p) => p.id === entry.periodId);
+                    const settlement = period?.settlement;
                     return (
                       <li key={entry.periodId}>
                         <button
@@ -310,8 +313,11 @@ export default function RoomView({
                           onClick={() => setOpenId(entry.periodId)}
                           className="group flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition hover:bg-ink-50 sm:px-5"
                         >
+                          {period && <BillMark look={lookOf(period)} size="sm" className="self-start mt-0.5" />}
                           <div className="min-w-0 flex-1">
-                            <div className="font-semibold text-ink-900">{entry.label}</div>
+                            <div className="font-semibold text-ink-900">
+                              <BillName label={entry.label} locale={locale} />
+                            </div>
                             <div className="mt-1 text-xs text-ink-500">
                               {entry.keptCents > 0 ? (
                                 'You collected this'
@@ -543,6 +549,7 @@ function AboutBill({
 
 function BillCard({
   bill,
+  look,
   symbol,
   locale,
   collector,
@@ -555,6 +562,7 @@ function BillCard({
   onView,
 }: {
   bill: Bill;
+  look: BillLook;
   symbol: string;
   locale: string;
   collector: string | null;
@@ -574,13 +582,18 @@ function BillCard({
   return (
     <section className="overflow-hidden rounded-2xl border border-ink-200/80 bg-white">
       <header className="flex items-start justify-between gap-4 px-4 pb-3 pt-4 sm:px-5">
-        <div className="min-w-0">
-          <h2 className="text-[17px] font-semibold leading-snug text-ink-900">{period.label}</h2>
-          <p className="mt-0.5 text-[13px] text-ink-500">
-            {period.dueDate
-              ? `Due ${formatDate(period.dueDate, locale)}`
-              : formatDateRange(period.startDate, period.endDate, locale)}
-          </p>
+        <div className="flex min-w-0 items-start gap-3">
+          <BillMark look={look} className="mt-0.5" />
+          <div className="min-w-0">
+            <h2 className="text-[17px] font-semibold leading-snug text-ink-900">
+              <BillName label={period.label} locale={locale} />
+            </h2>
+            <p className="mt-0.5 text-[13px] text-ink-500">
+              {period.dueDate
+                ? `Due ${formatDate(period.dueDate, locale)}`
+                : formatDateRange(period.startDate, period.endDate, locale)}
+            </p>
+          </div>
         </div>
         <div className="shrink-0 text-right">
           {owing ? (

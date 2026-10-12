@@ -14,7 +14,8 @@ import ShareButtons from './ShareButtons';
 import Sheet, { focusOnOpen } from './Sheet';
 import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMessage';
 import { CheckIcon, ChevronRightIcon, HouseIcon, PlusIcon } from './icons';
-import { Badge, Banner, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
+import { Badge, Banner, BillName, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
+import { BillMark } from './utilityColors';
 
 const DEFAULT_PAYEE = 'Example Property';
 
@@ -22,7 +23,7 @@ const CHIP = 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] fo
 const ADD_PROOF_CHIP = `${CHIP} cursor-pointer bg-ink-100 text-ink-600 hover:bg-ink-200 hover:text-ink-900`;
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, access, collects, collectorOf, myRoomId } = household;
+  const { data, periods, resultsById, backend, auth, access, collects, collectorOf, myRoomId, lookOf } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
   const collectable = useMemo(
@@ -233,13 +234,16 @@ export default function CollectView({ household }: { household: Household }) {
                     role="radio"
                     aria-checked={on}
                     onClick={() => setPeriodId(p.id)}
-                    className={`flex shrink-0 snap-start items-center gap-2 rounded-full px-3.5 py-2 text-sm font-semibold transition ${
+                    className={`flex shrink-0 snap-start items-center gap-2 rounded-full py-2 pl-2 pr-3.5 text-sm font-semibold transition ${
                       on
                         ? 'bg-ink-900 text-white'
                         : 'bg-white text-ink-700 ring-1 ring-inset ring-ink-200 hover:ring-ink-300'
                     }`}
                   >
-                    {p.label}
+                    <BillMark look={lookOf(p)} size="sm" round />
+                    <span>
+                      <BillName label={p.label} locale={locale} />
+                    </span>
                     {waiting && (
                       <span
                         className={`size-2 rounded-full ${on ? 'bg-amber-400' : 'bg-amber-500'}`}

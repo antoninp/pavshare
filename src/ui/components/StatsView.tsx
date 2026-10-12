@@ -1,6 +1,7 @@
 /** What the house spends, in the terms people care about. */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import type { BillLook } from '../../domain/billKinds';
 import { formatMoney } from '../../domain/money';
 import {
   buildBills,
@@ -18,8 +19,8 @@ import {
 } from '../../domain/stats';
 import { usePinnedBar } from '../pinned';
 import type { Household } from '../useHousehold';
-import { Card, Empty, formatDateRange, Segmented } from './primitives';
-import { CATEGORY_COLORS, OTHER_COLOR, SPARE_COLORS } from './utilityColors';
+import { BillName, Card, Empty, formatDateRange, Segmented } from './primitives';
+import { BillMark, CATEGORY_COLORS, OTHER_COLOR, SPARE_COLORS } from './utilityColors';
 
 const ACCENT = 'var(--chart-ink)';
 const DE_EMPHASIS = 'var(--chart-deemph)';
@@ -48,7 +49,7 @@ function colorFor(label: string, index: number): string {
 }
 
 export default function StatsView({ household }: { household: Household }) {
-  const { data, myRoomId } = household;
+  const { data, myRoomId, lookOf } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
 
@@ -72,8 +73,12 @@ export default function StatsView({ household }: { household: Household }) {
     const inHouse = house
       ? new Set(data.rooms.filter((r) => r.houseId === house).map((r) => r.id))
       : null;
-    return buildBills(data.periods, data.rooms, data.payments, stats.categories, inHouse);
-  }, [data.periods, data.rooms, data.payments, stats.categories, house]);
+    const periodsById = new Map(data.periods.map((period) => [period.id, period]));
+    return buildBills(data.periods, data.rooms, data.payments, stats.categories, inHouse).map((bill) => {
+      const look = lookOf(periodsById.get(bill.periodId)!);
+      return { ...bill, kind: look.kind?.name ?? bill.kind, look };
+    });
+  }, [data.periods, data.rooms, data.payments, stats.categories, house, lookOf]);
   const summary = useMemo(() => summarise(stats, months), [stats, months]);
   const before = useMemo(() => {
     const previous = monthsBefore(stats, count);
@@ -685,7 +690,7 @@ function BillByBill({
   symbol,
   locale,
 }: {
-  bills: BillSpend[];
+  bills: Array<BillSpend & { look: BillLook }>;
   categories: string[];
   symbol: string;
   locale: string;
@@ -766,8 +771,13 @@ function BillByBill({
           <ul className="space-y-3.5">
             {rows.map((bill) => (
               <li key={bill.periodId}>
-                <div className="flex items-baseline justify-between gap-3">
-                  <span className="min-w-0 truncate text-sm font-medium text-ink-900">{bill.label}</span>
+                <div className="flex items-center justify-between gap-3">
+                  <span className="flex min-w-0 items-center gap-2">
+                    <BillMark look={bill.look} size="sm" />
+                    <span className="min-w-0 truncate text-sm font-medium text-ink-900">
+                      <BillName label={bill.label} locale={locale} />
+                    </span>
+                  </span>
                   <span className="shrink-0 font-semibold tabular text-ink-900">
                     {formatMoney(bill.total, symbol)}
                   </span>

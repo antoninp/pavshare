@@ -2,14 +2,22 @@
 
 import type { ReactNode } from 'react';
 
-function Icon({ className = 'size-5', children }: { className?: string; children: ReactNode }) {
+function Icon({
+  className = 'size-5',
+  strokeWidth = 1.75,
+  children,
+}: {
+  className?: string;
+  strokeWidth?: number;
+  children: ReactNode;
+}) {
   return (
     <svg
       viewBox="0 0 24 24"
       className={`shrink-0 ${className}`}
       fill="none"
       stroke="currentColor"
-      strokeWidth={1.75}
+      strokeWidth={strokeWidth}
       strokeLinecap="round"
       strokeLinejoin="round"
       aria-hidden
@@ -19,7 +27,7 @@ function Icon({ className = 'size-5', children }: { className?: string; children
   );
 }
 
-type IconProps = { className?: string };
+type IconProps = { className?: string; strokeWidth?: number };
 
 export function ReceiptIcon(props: IconProps) {
   return (
@@ -263,6 +271,54 @@ export function DownloadIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" />
       <path d="M7 11l5 5l5 -5M12 4l0 12" />
+    </Icon>
+  );
+}
+
+export function BoltIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M13 3l0 7l6 0l-8 11l0 -7l-6 0l8 -11" />
+    </Icon>
+  );
+}
+
+export function DropletIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M7.502 19.423c2.602 2.105 6.395 2.105 8.996 0c2.602 -2.105 3.262 -5.708 1.566 -8.546l-4.89 -7.26c-.42 -.625 -1.287 -.803 -1.936 -.397a1.376 1.376 0 0 0 -.41 .397l-4.893 7.26c-1.695 2.838 -1.035 6.441 1.567 8.546z" />
+    </Icon>
+  );
+}
+
+export function WifiIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 18l.01 0" />
+      <path d="M9.172 15.172a4 4 0 0 1 5.656 0" />
+      <path d="M6.343 12.343a8 8 0 0 1 11.314 0" />
+      <path d="M3.515 9.515c4.686 -4.687 12.284 -4.687 17 0" />
+    </Icon>
+  );
+}
+
+export function FlameIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 10.941c2.333 -3.308 .167 -7.823 -1 -8.941c0 3.395 -2.235 5.299 -3.667 6.706c-1.43 1.408 -2.333 3.621 -2.333 5.588c0 3.704 3.134 6.706 7 6.706s7 -3.002 7 -6.706c0 -1.712 -1.232 -4.403 -2.333 -5.588c-2.084 3.353 -3.257 3.353 -4.667 2.235" />
+    </Icon>
+  );
+}
+
+export function RecycleIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 17l-2 2l2 2" />
+      <path d="M10 19h9a2 2 0 0 0 1.75 -2.75l-.55 -1" />
+      <path d="M8.536 11l-.732 -2.732l-2.732 .732" />
+      <path d="M7.804 8.268l-4.5 7.794a2 2 0 0 0 1.506 2.89l1.141 .024" />
+      <path d="M15.464 11l2.732 .732l.732 -2.732" />
+      <path d="M18.196 11.732l-4.5 -7.794a2 2 0 0 0 -3.256 -.14l-.591 .976" />
     </Icon>
   );
 }
