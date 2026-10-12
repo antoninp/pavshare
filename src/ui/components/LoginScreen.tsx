@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { DemoBackend } from '../../storage';
 import type { Backend } from '../../storage/backend';
-import { parseSnapshot } from '../../storage/snapshot';
+import { readSnapshotFile } from '../../storage/snapshot';
 import type { HouseholdData } from '../../domain/types';
 import { ChevronLeftIcon } from './icons';
 import { Banner, Button, Field, formatDate, inputClass } from './primitives';
@@ -50,15 +50,19 @@ export default function LoginScreen({
 function SandboxLogin({ backend, data }: { backend: DemoBackend; data: HouseholdData }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
   const info = backend.snapshotInfo();
 
   const load = async (file: File | undefined) => {
     if (!file) return;
     setError(null);
+    setLoading(true);
     try {
-      backend.loadSnapshot(parseSnapshot(await file.text()), file.name);
+      await backend.loadSnapshot(await readSnapshotFile(file), file.name);
     } catch (err) {
       setError((err as Error).message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -79,11 +83,12 @@ function SandboxLogin({ backend, data }: { backend: DemoBackend; data: Household
           : 'text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline'
       }`}
     >
-      {label}
+      {loading ? 'Loading the copy…' : label}
       <input
         type="file"
-        accept="application/json,.json"
+        accept="application/zip,.zip,application/json,.json"
         className="sr-only"
+        disabled={loading}
         onChange={(event) => {
           const file = event.target.files?.[0];
           event.target.value = '';
@@ -117,8 +122,11 @@ function SandboxLogin({ backend, data }: { backend: DemoBackend; data: Household
         <div>
           <h2 className="text-lg font-semibold">Load a copy of the live data</h2>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink-600">
-            <li>On the live app, open Settings and choose Download a copy.</li>
-            <li>Load that file here.</li>
+            <li>
+              Choose a nightly backup zip from Google Drive, “Bill split backups”. Or, on the live
+              app, open Settings and choose Download a copy.
+            </li>
+            <li>Load that file here, as it is.</li>
           </ol>
           <div className="mt-4">{loader('Load a copy', true)}</div>
         </div>

@@ -12,6 +12,7 @@ import type {
 } from '../domain/types';
 import { newId, type AttachmentTag, type AuthState, type Backend } from './backend';
 import { checkSize, decodeBase64, encodeBase64 } from './fileChunks';
+import { clearFiles as clearStoredFiles, getFile, putFiles } from './fileStore';
 import type { Snapshot } from './snapshot';
 
 export type LocalKind = 'demo' | 'sandbox';
@@ -22,7 +23,6 @@ const KEYS: Record<LocalKind, { data: string; user: string; file: string }> = {
 };
 
 const SNAPSHOT_KEY = 'billsplit.sandbox.snapshot.v1';
-const SANDBOX_FILE_BUDGET = 3_000_000;
 const SNAPSHOT_META_KEY = 'billsplit.sandbox.meta.v1';
 
 export interface SnapshotInfo {
@@ -176,7 +176,6 @@ export class DemoBackend implements Backend {
 
   async addAttachment(periodId: string, file: File, tag: AttachmentTag = {}): Promise<Attachment> {
     checkSize(file.name, file.size);
-    const base64 = encodeBase64(new Uint8Array(await file.arrayBuffer()));
     const attachment: Attachment = {
       id: newId('file'),
       periodId,
@@ -190,7 +189,8 @@ export class DemoBackend implements Backend {
       receipt: tag.receipt || undefined,
     };
     try {
-      localStorage.setItem(this.keys.file + attachment.id, base64);
+      if (this.local === 'sandbox') await putFiles([[attachment.id, file]]);
+      else localStorage.setItem(this.keys.file + attachment.id, encodeBase64(new Uint8Array(await file.arrayBuffer())));
     } catch {
       throw new Error(
         'This browser has no room left for that file. Demo mode keeps files on the device — connect Firebase to share them with the house.',
@@ -201,16 +201,20 @@ export class DemoBackend implements Backend {
   }
 
   async readAttachment(id: string): Promise<Blob> {
+    const type =
+      this.data.attachments.find((a) => a.id === id)?.contentType ?? 'application/octet-stream';
+    if (this.local === 'sandbox') {
+      const kept = await getFile(id).catch(() => undefined);
+      if (kept) return new Blob([kept], { type });
+    }
     const base64 = localStorage.getItem(this.keys.file + id);
     if (base64 == null) {
       throw new Error(
         this.local === 'sandbox'
-          ? 'This file is not in the copy, only its name: an older copy, or one too big for this browser. Open it on the live app.'
+          ? 'This file is not in the copy, only its name: an older copy, made before copies carried their files. Open it on the live app.'
           : 'That file is not saved in this browser.',
       );
     }
-    const type =
-      this.data.attachments.find((a) => a.id === id)?.contentType ?? 'application/octet-stream';
     return new Blob([decodeBase64(base64)], { type });
   }
 
@@ -231,9 +235,15 @@ export class DemoBackend implements Backend {
     this.dataListeners.forEach((l) => l(this.data));
   }
 
-  loadSnapshot({ data, files }: Snapshot, fileName: string): void {
+  async loadSnapshot({ data, files }: Snapshot, fileName: string): Promise<void> {
     const copy: HouseholdData = { ...data, attachments: data.attachments ?? [] };
     this.clearFiles();
+    try {
+      await clearStoredFiles();
+      await putFiles(Object.entries(files).map(([id, base64]) => [id, new Blob([decodeBase64(base64)])]));
+    } catch {
+      throw new Error('This browser would not keep the bills and screenshots in that copy.');
+    }
     try {
       localStorage.setItem(SNAPSHOT_KEY, JSON.stringify(copy));
       localStorage.setItem(
@@ -247,27 +257,12 @@ export class DemoBackend implements Backend {
     this.auth = { status: 'signedOut', user: null };
     this.authListeners.forEach((l) => l(this.auth));
     this.reset();
-    this.keepFiles(files);
   }
 
   private clearFiles(): void {
     for (let index = localStorage.length - 1; index >= 0; index--) {
       const key = localStorage.key(index);
       if (key?.startsWith(this.keys.file)) localStorage.removeItem(key);
-    }
-  }
-
-  private keepFiles(files: Record<string, string>): void {
-    let budget = SANDBOX_FILE_BUDGET;
-    const bySize = Object.entries(files).sort(([, a], [, b]) => a.length - b.length);
-    for (const [id, base64] of bySize) {
-      if (base64.length > budget) break;
-      try {
-        localStorage.setItem(this.keys.file + id, base64);
-      } catch {
-        break;
-      }
-      budget -= base64.length;
     }
   }
 

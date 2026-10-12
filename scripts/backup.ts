@@ -51,7 +51,7 @@ const README = `Bill Split backup, taken {when}.
 documents.json  Everything in the app's database, exactly as it was. Restoring
                 writes this back: see "Backups" in the project's README.
 data.json       The same household with its files, as one file. To look around
-                in it safely, run \`npm run dev:sandbox\` and choose it as the copy.
+                in it safely, run \`npm run dev:sandbox\` and choose this zip.
 files/          The bills, receipts and payment screenshots, a folder per bill.
 logins.json     Who could sign in (email and name only, no passwords).
 `;
