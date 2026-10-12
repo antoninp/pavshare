@@ -1,5 +1,6 @@
 /** Demo backend: everything in this browser's localStorage. */
 
+import { withCollectorRoom } from '../domain/collector';
 import { buildSeedData } from '../domain/seed';
 import type {
   Attachment,
@@ -139,7 +140,8 @@ export class DemoBackend implements Backend {
   }
 
   async savePeriod(period: BillPeriod): Promise<void> {
-    this.mutate((d) => ({ ...d, periods: upsert(d.periods, period, (p) => p.id) }));
+    const saved = withCollectorRoom(period, this.data.users);
+    this.mutate((d) => ({ ...d, periods: upsert(d.periods, saved, (p) => p.id) }));
   }
 
   async deletePeriod(periodId: string): Promise<void> {
