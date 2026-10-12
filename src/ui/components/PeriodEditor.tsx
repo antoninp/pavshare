@@ -392,8 +392,8 @@ export default function PeriodEditor({
       </Card>
 
       <ResultsCard household={household} period={period} />
-      <BillFilesCard household={household} period={period} />
       <OccupancyCard household={household} period={period} onSave={save} editable={editable} />
+      <BillFilesCard household={household} period={period} />
 
       {access.unlocked && (
         <div className="pt-2 no-print">
