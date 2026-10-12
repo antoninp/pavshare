@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, type FormEvent, type PointerEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { closesOnRelease } from '../../domain/dragToClose';
 import { useBackToClose } from '../history';
 
 const WIDTHS = {
@@ -77,7 +78,7 @@ export default function Sheet({
     drag.current = null;
     if (!state || !element) return;
     const offset = Math.max(0, event.clientY - state.startY);
-    if (offset > 120 || (offset > 30 && state.speed > 0.6)) {
+    if (closesOnRelease(offset, state.speed)) {
       element.style.transition = 'transform 180ms ease-in';
       element.style.transform = 'translateY(100%)';
       setTimeout(() => close.current?.(), 170);
