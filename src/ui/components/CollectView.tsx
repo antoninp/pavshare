@@ -429,6 +429,13 @@ export default function CollectView({ household }: { household: Household }) {
             periodLabel={active.label}
             statement={statement}
             payments={recorded.filter((p) => p.roomId === roomOpen)}
+            emptyNote={
+              statement.keptCents === 0
+                ? undefined
+                : statement.roomId === myRoomId
+                  ? 'Nothing to pay. You collect this bill.'
+                  : `Nothing to pay. ${collectorOf(active).name ?? 'The collector'} collects this bill.`
+            }
             symbol={symbol}
             locale={locale}
             canAddProof={access.runBills}
@@ -586,6 +593,7 @@ function RoomPaymentsSheet({
   periodLabel,
   statement,
   payments,
+  emptyNote = 'No payments yet.',
   symbol,
   locale,
   canAddProof,
@@ -605,6 +613,7 @@ function RoomPaymentsSheet({
   periodLabel: string;
   statement: RoomStatement;
   payments: Payment[];
+  emptyNote?: string;
   symbol: string;
   locale: string;
   canAddProof: boolean;
@@ -672,7 +681,7 @@ function RoomPaymentsSheet({
       )}
 
       {payments.length === 0 ? (
-        <p className="mt-6 text-center text-sm text-ink-500">No payments yet.</p>
+        <p className="mt-6 text-center text-sm text-ink-500">{emptyNote}</p>
       ) : (
         <ul className="-mx-5 mt-4 divide-y divide-ink-100 border-t border-ink-100">
           {payments.map((payment) => {
