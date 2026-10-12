@@ -2,6 +2,10 @@
 
 import { DEFAULT_SETTINGS } from '../domain/seed';
 import type { HouseholdData } from '../domain/types';
+import { isZip, listZip, readZipEntry } from './zip';
+
+const NOT_A_COPY =
+  'That file is not a copy from the app. Choose a nightly backup zip, or the file Settings → Download a copy saves on the live app.';
 
 export interface Snapshot {
   data: HouseholdData;
@@ -14,15 +18,26 @@ export function snapshotJson(data: HouseholdData, files: Record<string, string>)
   return JSON.stringify({ ...data, files }, null, 2);
 }
 
+export async function readSnapshotFile(file: Blob): Promise<Snapshot> {
+  if (!(await isZip(file))) return parseSnapshot(await file.text());
+  const entry = (await listZip(file))
+    .filter((e) => e.name === 'data.json' || e.name.endsWith('/data.json'))
+    .sort((a, b) => a.name.length - b.name.length)[0];
+  if (!entry) {
+    throw new Error('That zip has no data.json in it. Choose one of the nightly backups, named like bill-split-2026-10-12.zip.');
+  }
+  return parseSnapshot(new TextDecoder().decode(await readZipEntry(file, entry)));
+}
+
 export function parseSnapshot(text: string): Snapshot {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
-    throw new Error('That file is not a copy from the app. Use Settings → Download a copy on the live app.');
+    throw new Error(NOT_A_COPY);
   }
   if (!data || typeof data !== 'object') {
-    throw new Error('That file is not a copy from the app. Use Settings → Download a copy on the live app.');
+    throw new Error(NOT_A_COPY);
   }
   const record = data as Record<string, unknown>;
   const missing = LISTS.filter((key) => !Array.isArray(record[key]));
