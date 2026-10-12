@@ -63,20 +63,22 @@ export default function RoomView({
 
   const open = useMemo(() => bills.filter((b) => b.statement.balanceCents > 0), [bills]);
 
-  const myPaymentIds = useMemo(
-    () => new Set(data.payments.filter((p) => p.roomId === myRoomId).map((p) => p.id)),
-    [data.payments, myRoomId],
-  );
-
   const notReceivedFor = (periodId: string) =>
     data.payments.filter(
       (p) => p.periodId === periodId && p.roomId === myRoomId && p.status === 'rejected',
     );
 
-  const filesFor = (periodId: string) =>
+  const paymentsFor = (periodId: string) =>
+    data.payments
+      .filter((p) => p.periodId === periodId && p.roomId === myRoomId)
+      .sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.recordedAt.localeCompare(a.recordedAt));
+
+  const invoicesFor = (periodId: string) =>
     data.attachments
-      .filter((a) => a.periodId === periodId && (!a.paymentId || myPaymentIds.has(a.paymentId)))
+      .filter((a) => a.periodId === periodId && !a.paymentId && !a.receipt)
       .sort((a, b) => a.uploadedAt.localeCompare(b.uploadedAt));
+
+  const proofFor = (paymentId: string) => data.attachments.find((a) => a.paymentId === paymentId);
 
   if (!room || !myRoomId) {
     return (
@@ -149,17 +151,16 @@ export default function RoomView({
       symbol={symbol}
       locale={locale}
       collector={collectorOf(bill.period).name}
-      notReceived={notReceivedFor(bill.period.id)}
+      notReceived={detail ? [] : notReceivedFor(bill.period.id)}
       receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
-      files={filesFor(bill.period.id).filter((file) => !file.receipt)}
+      invoices={invoicesFor(bill.period.id)}
       onPay={() => setPaying(bill.period.id)}
       onView={setPreview}
     />
   );
 
-  const invoices = opened
-    ? filesFor(opened.period.id).filter((file) => !file.paymentId && !file.receipt)
-    : [];
+  const invoices = opened ? invoicesFor(opened.period.id) : [];
+  const myPayments = opened ? paymentsFor(opened.period.id) : [];
 
   const openedView = opened && (
     <>
@@ -168,7 +169,19 @@ export default function RoomView({
         My share
       </Button>
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0">
-        {billCardFor(opened, true)}
+        <div className="space-y-4">
+          {billCardFor(opened, true)}
+          {myPayments.length > 0 && (
+            <YourPayments
+              payments={myPayments}
+              proofFor={proofFor}
+              collector={collectorOf(opened.period).name}
+              symbol={symbol}
+              locale={locale}
+              onView={setPreview}
+            />
+          )}
+        </div>
         <AboutBill
           period={opened.period}
           statement={opened.statement}
@@ -393,6 +406,60 @@ function InvoiceChips({ files, onOpen }: { files: Attachment[]; onOpen: (file: A
   );
 }
 
+function YourPayments({
+  payments,
+  proofFor,
+  collector,
+  symbol,
+  locale,
+  onView,
+}: {
+  payments: Payment[];
+  proofFor: (paymentId: string) => Attachment | undefined;
+  collector: string | null;
+  symbol: string;
+  locale: string;
+  onView: (file: Attachment) => void;
+}) {
+  return (
+    <Card title="Your payments">
+      <ul className="divide-y divide-ink-100">
+        {payments.map((payment) => {
+          const proof = proofFor(payment.id);
+          return (
+            <li key={payment.id} className="px-4 py-3 sm:px-5">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-baseline gap-x-2">
+                    <span className="font-display font-semibold tabular text-ink-900">
+                      {formatMoney(payment.amountCents, symbol)}
+                    </span>
+                    <span className="text-xs text-ink-500">
+                      {formatDate(payment.paidOn, locale)}
+                      {payment.method && `, ${payment.method}`}
+                    </span>
+                  </div>
+                  {payment.note && <p className="mt-0.5 text-xs text-ink-500">{payment.note}</p>}
+                </div>
+                {proof && <ProofButton file={proof} onView={onView} />}
+              </div>
+              {payment.status === 'rejected' && (
+                <div className="mt-2.5">
+                  <Banner tone="warn">
+                    {collector ?? 'The manager'} has not received this yet. Check it went to the
+                    right account, and have a word if it did.
+                    {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
+                  </Banner>
+                </div>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+    </Card>
+  );
+}
+
 function PayDetails({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   const copy = async () => {
@@ -481,7 +548,7 @@ function BillCard({
   collector,
   notReceived = [],
   receipt,
-  files = [],
+  invoices = [],
   detail = false,
   onOpen,
   onPay,
@@ -493,7 +560,7 @@ function BillCard({
   collector: string | null;
   notReceived?: Payment[];
   receipt?: Attachment;
-  files?: Attachment[];
+  invoices?: Attachment[];
   detail?: boolean;
   onOpen?: () => void;
   onPay: () => void;
@@ -503,11 +570,6 @@ function BillCard({
   const settlement = period.settlement;
   const owing = statement.balanceCents > 0;
   const [showSplit, setShowSplit] = useState(false);
-  const invoices = files.filter((file) => !file.paymentId);
-  const proofFor = (paymentId: string) => files.find((file) => file.paymentId === paymentId);
-  const countedProofs = files.filter(
-    (file) => file.paymentId && !notReceived.some((payment) => payment.id === file.paymentId),
-  );
 
   return (
     <section className="overflow-hidden rounded-2xl border border-ink-200/80 bg-white">
@@ -538,25 +600,17 @@ function BillCard({
       </header>
 
       <div className="px-4 pb-4 sm:px-5">
-        {notReceived.map((payment) => {
-          const proof = proofFor(payment.id);
-          return (
-            <div key={payment.id} className="mb-3">
-              <Banner tone="warn">
-                {collector ?? 'The manager'} has not received the{' '}
-                {formatMoney(payment.amountCents, symbol)} you recorded on{' '}
-                {formatDate(payment.paidOn, locale)} yet. Check it went to the right account, and
-                have a word if it did.
-                {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
-                {proof && (
-                  <span className="mt-2 flex">
-                    <ProofButton file={proof} onView={onView} />
-                  </span>
-                )}
-              </Banner>
-            </div>
-          );
-        })}
+        {notReceived.map((payment) => (
+          <div key={payment.id} className="mb-3">
+            <Banner tone="warn">
+              {collector ?? 'The manager'} has not received the{' '}
+              {formatMoney(payment.amountCents, symbol)} you recorded on{' '}
+              {formatDate(payment.paidOn, locale)} yet. Check it went to the right account, and
+              have a word if it did.
+              {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
+            </Banner>
+          </div>
+        ))}
 
         {statement.balanceCents <= 0 && statement.paidCents > 0 && (
           <div className="mb-3">
@@ -624,17 +678,8 @@ function BillCard({
             </span>
           </div>
           {statement.paidCents > 0 && (
-            <div className="flex items-center justify-between gap-4 text-sm text-ink-600">
-              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                Paid so far
-                {countedProofs.length > 0 && (
-                  <span className="flex flex-wrap gap-1.5">
-                    {countedProofs.map((file) => (
-                      <ProofButton key={file.id} file={file} onView={onView} />
-                    ))}
-                  </span>
-                )}
-              </span>
+            <div className="flex justify-between gap-4 text-sm text-ink-600">
+              <span>Paid so far</span>
               <span className="tabular">−{formatMoney(statement.paidCents, symbol)}</span>
             </div>
           )}
