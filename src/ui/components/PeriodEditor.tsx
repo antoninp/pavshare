@@ -1,6 +1,7 @@
 /** Admin: everything about one billing period. */
 
 import { useMemo, useRef, useState } from 'react';
+import { billLooks } from '../../domain/billKinds';
 import { daysBetween, occupancyFor } from '../../domain/calc';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
@@ -16,8 +17,8 @@ import { StatusBadge } from './PeriodsView';
 import SplitTable from './SplitTable';
 import { ChevronLeftIcon, DocumentIcon, ImageIcon, PlusIcon, TrashIcon } from './icons';
 import Sheet from './Sheet';
-import { Swatch, utilityColor } from './utilityColors';
-import { Badge, Banner, Button, Card, Empty, Field, formatDate, formatDateRange, IconButton, inputClass } from './primitives';
+import { BillMark, Swatch, utilityColor } from './utilityColors';
+import { Badge, Banner, BillName, Button, Card, Empty, Field, formatDate, formatDateRange, IconButton, inputClass } from './primitives';
 
 export default function PeriodEditor({
   household,
@@ -28,7 +29,13 @@ export default function PeriodEditor({
   period: BillPeriod;
   onClose: () => void;
 }) {
-  const { data, resultsById, backend, access, enterAdminMode, canEdit, collectorOf } = household;
+  const { data, resultsById, backend, access, enterAdminMode, canEdit, collectorOf, lookOf } = household;
+  const kinds = data.settings.billKinds ?? [];
+  const automaticKind = useMemo(() => {
+    if (kinds.length === 0) return null;
+    const unpicked = data.periods.map((p) => (p.id === period.id ? { ...p, kindId: undefined } : p));
+    return billLooks(unpicked, kinds).get(period.id)?.kind ?? null;
+  }, [data.periods, kinds, period.id]);
   const [editingCharge, setEditingCharge] = useState<Charge | null>(null);
   const [importing, setImporting] = useState(false);
   const [sharing, setSharing] = useState(false);
@@ -99,8 +106,11 @@ export default function PeriodEditor({
         </Button>
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
-            <h2 className="text-[26px] font-semibold leading-tight tracking-tight text-ink-900">
-              {period.label || 'New bill'}
+            <h2 className="flex items-center gap-2.5 text-[26px] font-semibold leading-tight tracking-tight text-ink-900">
+              <BillMark look={lookOf(period)} size="lg" />
+              <span className="min-w-0">
+                {period.label ? <BillName label={period.label} locale={data.settings.locale} /> : 'New bill'}
+              </span>
             </h2>
             <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-ink-500">
               <StatusBadge status={period.status} />
@@ -284,6 +294,26 @@ export default function PeriodEditor({
             <span className="text-ink-800">{collectorOf(period).name ?? 'Any manager'}</span>
           )}
         </div>
+        {kinds.length > 0 && access.runBills && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-ink-100 px-4 py-2.5 text-sm sm:px-5">
+            <label htmlFor="kind" className="text-xs font-medium text-ink-600">
+              Kind
+            </label>
+            <select
+              id="kind"
+              className={`${inputClass} w-auto py-1.5`}
+              value={kinds.some((k) => k.id === period.kindId) ? period.kindId : ''}
+              onChange={(e) => void save({ kindId: e.target.value || undefined })}
+            >
+              <option value="">{automaticKind ? `Automatic: ${automaticKind.name}` : 'Automatic'}</option>
+              {kinds.map((kind) => (
+                <option key={kind.id} value={kind.id}>
+                  {kind.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </Card>
 
       <Card

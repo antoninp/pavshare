@@ -7,6 +7,7 @@ import { DemoBackend } from '../../storage';
 import { encodeBase64 } from '../../storage/fileChunks';
 import { snapshotJson } from '../../storage/snapshot';
 import type { Household } from '../useHousehold';
+import BillKindsCard from './BillKindsCard';
 import { Banner, Button, Card, DownloadIcon, Field, formatDate, inputClass } from './primitives';
 
 const REGIONS = [
@@ -31,7 +32,8 @@ export default function SettingsView({ household }: { household: Household }) {
     REGIONS.find((r) => r.locale === settings.locale && r.currencySymbol === settings.currencySymbol)
       ?.id ?? CUSTOM;
   const [custom, setCustom] = useState(region === CUSTOM);
-  const changed = JSON.stringify(settings) !== JSON.stringify(data.settings);
+  const ownFields = (s: Settings) => JSON.stringify({ ...s, billKinds: undefined });
+  const changed = ownFields(settings) !== ownFields(data.settings);
 
   const patch = (next: Partial<Settings>) => {
     setSettings((s) => ({ ...s, ...next }));
@@ -39,7 +41,7 @@ export default function SettingsView({ household }: { household: Household }) {
   };
 
   const save = async () => {
-    await backend?.saveSettings(settings);
+    await backend?.saveSettings({ ...settings, billKinds: data.settings.billKinds });
     setSaved(true);
   };
 
@@ -146,6 +148,8 @@ export default function SettingsView({ household }: { household: Household }) {
           </Button>
         </div>
       </Card>
+
+      <BillKindsCard household={household} />
 
       <Card title="Your data" subtitle="Everything in the app, as one file, for safe keeping.">
         <div className="space-y-3 px-4 py-4 sm:px-5">
