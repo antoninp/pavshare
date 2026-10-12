@@ -650,7 +650,7 @@ function RoomPaymentsSheet({
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">{statement.keptCents > 0 ? 'Kept' : 'Paid'}</dt>
+          <dt className="text-xs text-ink-500">Paid</dt>
           <dd className="mt-0.5 font-display font-semibold tabular text-ink-900">
             {formatMoney(statement.paidCents + statement.keptCents, symbol)}
           </dd>

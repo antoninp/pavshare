@@ -614,7 +614,7 @@ function BillCard({
           })}
         </ul>
 
-        {(statement.paidCents > 0 || statement.directDueCents > 0) && (
+        {(statement.paidCents > 0 || statement.directDueCents > 0 || statement.keptCents > 0) && (
         <div className="space-y-1 border-t border-ink-200 pt-3">
           <div className="flex items-baseline justify-between gap-4 font-semibold text-ink-900">
             <span>Your share</span>
