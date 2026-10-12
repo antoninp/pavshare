@@ -1,6 +1,6 @@
 /** What a room sees. */
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import type { PeriodResult, RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
@@ -9,19 +9,12 @@ import { billFileName } from '../../storage/fileChunks';
 import { closeInTab, openInTab, useRoute } from '../history';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
+import InlineFile from './InlineFile';
 import PaymentDialog from './PaymentDialog';
 import { moneyFor } from '../../domain/whatFor';
-import { LandlordRow } from './proof';
+import { LandlordRow, ProofButton } from './proof';
 import SplitTable from './SplitTable';
-import {
-  CheckIcon,
-  ChevronLeftIcon,
-  ChevronRightIcon,
-  CopyIcon,
-  DocumentIcon,
-  HouseIcon,
-  ReceiptIcon,
-} from './icons';
+import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DocumentIcon } from './icons';
 import { Badge, Banner, Button, Card, Empty, formatDate, formatDateRange } from './primitives';
 import { Swatch, utilityColor } from './utilityColors';
 
@@ -164,6 +157,10 @@ export default function RoomView({
     />
   );
 
+  const invoices = opened
+    ? filesFor(opened.period.id).filter((file) => !file.paymentId && !file.receipt)
+    : [];
+
   const openedView = opened && (
     <>
       <Button variant="ghost" className="-ml-2" onClick={() => setOpenId(null)}>
@@ -187,6 +184,15 @@ export default function RoomView({
           highlightRoomId={opened.statement.roomId}
         />
       </Card>
+      {invoices.length > 0 && backend && (
+        <Card title={invoices.length === 1 ? 'The invoice' : 'The invoices'} className="overflow-hidden">
+          <div className="divide-y divide-ink-100">
+            {invoices.map((file) => (
+              <InlineFile key={file.id} backend={backend} file={file} />
+            ))}
+          </div>
+        </Card>
+      )}
     </>
   );
 
@@ -368,41 +374,23 @@ function roomTitle(name: string, houseId: string): string {
     : `${title} · house ${houseId}`;
 }
 
-type ChipKind = 'Invoice' | 'Your payment' | 'Paid to landlord';
-
-const CHIP_ICONS: Record<ChipKind, ReactNode> = {
-  Invoice: <DocumentIcon className="size-3.5" />,
-  'Your payment': <ReceiptIcon className="size-3.5" />,
-  'Paid to landlord': <HouseIcon className="size-3.5" />,
-};
-
-function FileChips({ files, onOpen }: { files: Attachment[]; onOpen: (file: Attachment) => void }) {
+function InvoiceChips({ files, onOpen }: { files: Attachment[]; onOpen: (file: Attachment) => void }) {
   return (
     <div className="flex flex-wrap items-center gap-1.5">
-      {files.map((file, _index, all) => {
-        const kind = chipKind(file);
-        const sameKind = all.filter((other) => chipKind(other) === kind);
-        const label = sameKind.length > 1 ? `${kind} ${sameKind.indexOf(file) + 1}` : kind;
-        return (
-          <button
-            key={file.id}
-            type="button"
-            title={file.name}
-            onClick={() => onOpen(file)}
-            className="inline-flex items-center gap-1 rounded-lg bg-ink-100 px-2 py-1 text-[11px] font-semibold text-ink-600 transition hover:bg-ink-200 hover:text-ink-900"
-          >
-            {CHIP_ICONS[kind]}
-            {label}
-          </button>
-        );
-      })}
+      {files.map((file, index) => (
+        <button
+          key={file.id}
+          type="button"
+          title={file.name}
+          onClick={() => onOpen(file)}
+          className="inline-flex items-center gap-1 rounded-lg bg-ink-100 px-2 py-1 text-[11px] font-semibold text-ink-600 transition hover:bg-ink-200 hover:text-ink-900"
+        >
+          <DocumentIcon className="size-3.5" />
+          {files.length > 1 ? `Invoice ${index + 1}` : 'Invoice'}
+        </button>
+      ))}
     </div>
   );
-}
-
-function chipKind(file: Attachment): ChipKind {
-  if (file.receipt) return 'Paid to landlord';
-  return file.paymentId ? 'Your payment' : 'Invoice';
 }
 
 function PayDetails({ text }: { text: string }) {
@@ -515,6 +503,11 @@ function BillCard({
   const settlement = period.settlement;
   const owing = statement.balanceCents > 0;
   const [showSplit, setShowSplit] = useState(false);
+  const invoices = files.filter((file) => !file.paymentId);
+  const proofFor = (paymentId: string) => files.find((file) => file.paymentId === paymentId);
+  const countedProofs = files.filter(
+    (file) => file.paymentId && !notReceived.some((payment) => payment.id === file.paymentId),
+  );
 
   return (
     <section className="overflow-hidden rounded-2xl border border-ink-200/80 bg-white">
@@ -545,17 +538,25 @@ function BillCard({
       </header>
 
       <div className="px-4 pb-4 sm:px-5">
-        {notReceived.map((payment) => (
-          <div key={payment.id} className="mb-3">
-            <Banner tone="warn">
-              {collector ?? 'The manager'} has not received the{' '}
-              {formatMoney(payment.amountCents, symbol)} you recorded on{' '}
-              {formatDate(payment.paidOn, locale)} yet. Check it went to the right account, and
-              have a word if it did.
-              {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
-            </Banner>
-          </div>
-        ))}
+        {notReceived.map((payment) => {
+          const proof = proofFor(payment.id);
+          return (
+            <div key={payment.id} className="mb-3">
+              <Banner tone="warn">
+                {collector ?? 'The manager'} has not received the{' '}
+                {formatMoney(payment.amountCents, symbol)} you recorded on{' '}
+                {formatDate(payment.paidOn, locale)} yet. Check it went to the right account, and
+                have a word if it did.
+                {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
+                {proof && (
+                  <span className="mt-2 flex">
+                    <ProofButton file={proof} onView={onView} />
+                  </span>
+                )}
+              </Banner>
+            </div>
+          );
+        })}
 
         {statement.balanceCents <= 0 && statement.paidCents > 0 && (
           <div className="mb-3">
@@ -623,8 +624,17 @@ function BillCard({
             </span>
           </div>
           {statement.paidCents > 0 && (
-            <div className="flex justify-between gap-4 text-sm text-ink-600">
-              <span>Paid so far</span>
+            <div className="flex items-center justify-between gap-4 text-sm text-ink-600">
+              <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                Paid so far
+                {countedProofs.length > 0 && (
+                  <span className="flex flex-wrap gap-1.5">
+                    {countedProofs.map((file) => (
+                      <ProofButton key={file.id} file={file} onView={onView} />
+                    ))}
+                  </span>
+                )}
+              </span>
               <span className="tabular">−{formatMoney(statement.paidCents, symbol)}</span>
             </div>
           )}
@@ -663,9 +673,9 @@ function BillCard({
           </p>
         )}
 
-        {files.length > 0 && (
+        {invoices.length > 0 && !detail && (
           <div className="mt-4">
-            <FileChips files={files} onOpen={onView} />
+            <InvoiceChips files={invoices} onOpen={onView} />
           </div>
         )}
 

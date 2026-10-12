@@ -8,25 +8,18 @@ import { useBackToClose } from '../history';
 import PdfPages from './PdfPages';
 import { Banner, Button, DownloadIcon } from './primitives';
 
-export default function FilePreview({
-  backend,
-  file,
-  onClose,
-}: {
-  backend: Backend;
-  file: Attachment;
-  onClose: () => void;
-}) {
+export function useFileBytes(backend: Backend, fileId: string, enabled = true) {
   const [url, setUrl] = useState<string | null>(null);
   const [blob, setBlob] = useState<Blob | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!enabled) return;
     let cancelled = false;
     let objectUrl: string | undefined;
 
     void backend
-      .readAttachment(file.id)
+      .readAttachment(fileId)
       .then((blob) => {
         if (cancelled) return;
         objectUrl = URL.createObjectURL(blob);
@@ -41,7 +34,21 @@ export default function FilePreview({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [backend, file.id]);
+  }, [backend, fileId, enabled]);
+
+  return { url, blob, error };
+}
+
+export default function FilePreview({
+  backend,
+  file,
+  onClose,
+}: {
+  backend: Backend;
+  file: Attachment;
+  onClose: () => void;
+}) {
+  const { url, blob, error } = useFileBytes(backend, file.id);
 
   useBackToClose(onClose);
 
