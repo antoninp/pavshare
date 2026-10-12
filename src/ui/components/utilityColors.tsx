@@ -5,9 +5,10 @@ export const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
   { match: /water/i, color: '#2a78d6' },
   { match: /broadband|internet|fibre|wi-?fi/i, color: '#1baf7a' },
   { match: /router|router|modem/i, color: '#4a3aa7' },
+  { match: /late\s*payment|\bfees?\b|penalt/i, color: '#eb6834' },
 ];
 
-export const SPARE_COLORS = ['#eb6834', '#e87ba4', '#008300', '#e34948'];
+export const SPARE_COLORS = ['#e87ba4', '#008300', '#e34948'];
 export const OTHER_COLOR = '#898781';
 
 export function utilityColor(label: string): string {
