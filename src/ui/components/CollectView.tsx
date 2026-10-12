@@ -22,7 +22,7 @@ const CHIP = 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] fo
 const ADD_PROOF_CHIP = `${CHIP} cursor-pointer bg-ink-100 text-ink-600 hover:bg-ink-200 hover:text-ink-900`;
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, access, collects } = household;
+  const { data, periods, resultsById, backend, auth, access, collects, collectorOf, myRoomId } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
   const collectable = useMemo(
@@ -282,7 +282,7 @@ export default function CollectView({ household }: { household: Household }) {
                       {result.statements
                         .filter((s) => s.totalDueCents > 0)
                         .map((s) => {
-                          const paid = Math.min(s.paidCents, s.totalDueCents);
+                          const paid = Math.min(s.paidCents + s.keptCents, s.totalDueCents);
                           const checked = Math.max(0, paid - s.uncheckedCents);
                           return (
                             <span
@@ -352,6 +352,14 @@ export default function CollectView({ household }: { household: Household }) {
                                       {formatMoney(statement.paidCents, symbol)}
                                     </span>
                                     , not checked yet
+                                  </span>
+                                ) : statement.keptCents > 0 ? (
+                                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                                    <CheckIcon className="size-4" />
+                                    {statement.roomId === myRoomId
+                                      ? 'Your own share'
+                                      : `${collectorOf(active).name ?? 'The collector'}'s own share`}{' '}
+                                    <span className="tabular">{formatMoney(statement.totalDueCents, symbol)}</span>
                                   </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
@@ -642,9 +650,9 @@ function RoomPaymentsSheet({
           </dd>
         </div>
         <div>
-          <dt className="text-xs text-ink-500">Paid</dt>
+          <dt className="text-xs text-ink-500">{statement.keptCents > 0 ? 'Kept' : 'Paid'}</dt>
           <dd className="mt-0.5 font-display font-semibold tabular text-ink-900">
-            {formatMoney(statement.paidCents, symbol)}
+            {formatMoney(statement.paidCents + statement.keptCents, symbol)}
           </dd>
         </div>
         <div>

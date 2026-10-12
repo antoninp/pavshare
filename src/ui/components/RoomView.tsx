@@ -294,7 +294,13 @@ export default function RoomView({
                           <div className="min-w-0 flex-1">
                             <div className="font-semibold text-ink-900">{entry.label}</div>
                             <div className="mt-1 text-xs text-ink-500">
-                              <span className="tabular">{formatMoney(entry.paidCents, symbol)}</span> paid
+                              {entry.keptCents > 0 ? (
+                                'You collected this'
+                              ) : (
+                                <>
+                                  <span className="tabular">{formatMoney(entry.paidCents, symbol)}</span> paid
+                                </>
+                              )}
                               {settlement && `, landlord paid`}
                             </div>
                           </div>
@@ -532,7 +538,7 @@ function BillCard({
           ) : (
             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
               <CheckIcon className="size-4" />
-              Paid
+              {statement.keptCents > 0 ? 'You collect this' : 'Paid'}
             </span>
           )}
         </div>
@@ -631,7 +637,7 @@ function BillCard({
         </div>
         )}
 
-        {(settlement || statement.paidCents > 0) && (
+        {(settlement || statement.paidCents > 0 || statement.keptCents > 0) && (
           <div className="mt-4">
             <LandlordRow
               paid={!!settlement}

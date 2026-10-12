@@ -87,17 +87,23 @@ export function useHousehold(): Household {
     [data.rooms],
   );
 
+  const collectorRoomOf = useCallback(
+    (period: Pick<BillPeriod, 'collectorUid'>) =>
+      period.collectorUid ? data.users.find((u) => u.uid === period.collectorUid)?.roomId : undefined,
+    [data.users],
+  );
+
   const resultsById = useMemo(() => {
     const map = new Map<string, PeriodResult>();
     for (const period of data.periods) {
-      map.set(period.id, computePeriod(period, rooms, data.payments));
+      map.set(period.id, computePeriod(period, rooms, data.payments, collectorRoomOf(period)));
     }
     return map;
-  }, [data.periods, rooms, data.payments]);
+  }, [data.periods, rooms, data.payments, collectorRoomOf]);
 
   const ledgerFor = useCallback(
-    (roomId: string) => buildLedger(roomId, data.periods, rooms, data.payments),
-    [data.periods, rooms, data.payments],
+    (roomId: string) => buildLedger(roomId, data.periods, rooms, data.payments, collectorRoomOf),
+    [data.periods, rooms, data.payments, collectorRoomOf],
   );
 
   const liveMe = auth.user ? data.users.find((u) => u.uid === auth.user!.uid) : undefined;

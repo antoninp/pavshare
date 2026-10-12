@@ -289,6 +289,36 @@ describe('payments and balances', () => {
     const result = computePeriod(period([c]), rooms, [payment({ periodId: 'other' })]);
     expect(result.collectedCents).toBe(0);
   });
+
+  it("never asks the collector's own room to pay the collector", () => {
+    const result = computePeriod(period([c]), rooms, [], 'r3');
+
+    const ruby = result.statements.find((s) => s.roomId === 'r3')!;
+    expect(ruby.totalDueCents).toBe(3_000);
+    expect(ruby.paidCents).toBe(0);
+    expect(ruby.keptCents).toBe(3_000);
+    expect(ruby.balanceCents).toBe(0);
+
+    expect(result.statements.find((s) => s.roomId === 'r1')!.keptCents).toBe(0);
+    expect(result.statements.find((s) => s.roomId === 'r1')!.balanceCents).toBe(2_000);
+    expect(result.collectedCents).toBe(3_000);
+    expect(result.outstandingCents).toBe(13_000);
+  });
+
+  it('keeps a payment the collector already recorded for their own room', () => {
+    const result = computePeriod(
+      period([c]),
+      rooms,
+      [payment({ roomId: 'r3', amountCents: 1_000 })],
+      'r3',
+    );
+
+    const ruby = result.statements.find((s) => s.roomId === 'r3')!;
+    expect(ruby.paidCents).toBe(1_000);
+    expect(ruby.keptCents).toBe(2_000);
+    expect(ruby.balanceCents).toBe(0);
+    expect(result.collectedCents).toBe(3_000);
+  });
 });
 
 describe('ledger', () => {
@@ -365,6 +395,21 @@ describe('ledger', () => {
   it('leaves draft periods out of the balance', () => {
     const draft = period([charge({ amountCents: 16_000 })], { id: 'd', status: 'draft' });
     expect(buildLedger('r1', [draft], rooms, []).balanceCents).toBe(0);
+  });
+
+  it("carries nothing forward for the bills a room's collector kept", () => {
+    const july = period([charge({ amountCents: 16_000 })], { id: 'p1', label: 'July' });
+    const august = period([charge({ amountCents: 16_000 })], {
+      id: 'p2',
+      label: 'August',
+      startDate: '2026-08-01',
+    });
+
+    const ledger = buildLedger('r3', [july, august], rooms, [], (p) => (p.id === 'p1' ? 'r3' : undefined));
+    expect(ledger.entries[0]!.keptCents).toBe(3_000);
+    expect(ledger.entries[0]!.balanceCents).toBe(0);
+    expect(ledger.entries[1]!.balanceCents).toBe(3_000);
+    expect(ledger.balanceCents).toBe(3_000);
   });
 });
 
