@@ -22,7 +22,7 @@ const CHIP = 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] fo
 const ADD_PROOF_CHIP = `${CHIP} cursor-pointer bg-ink-100 text-ink-600 hover:bg-ink-200 hover:text-ink-900`;
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, access, collects } = household;
+  const { data, periods, resultsById, backend, auth, access, collects, collectorOf, myRoomId } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
   const collectable = useMemo(
@@ -282,7 +282,7 @@ export default function CollectView({ household }: { household: Household }) {
                       {result.statements
                         .filter((s) => s.totalDueCents > 0)
                         .map((s) => {
-                          const paid = Math.min(s.paidCents, s.totalDueCents);
+                          const paid = Math.min(s.paidCents + s.keptCents, s.totalDueCents);
                           const checked = Math.max(0, paid - s.uncheckedCents);
                           return (
                             <span
@@ -353,6 +353,14 @@ export default function CollectView({ household }: { household: Household }) {
                                     </span>
                                     , not checked yet
                                   </span>
+                                ) : statement.keptCents > 0 ? (
+                                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                                    <CheckIcon className="size-4" />
+                                    {statement.roomId === myRoomId
+                                      ? 'Your own share'
+                                      : `${collectorOf(active).name ?? 'The collector'}'s own share`}{' '}
+                                    <span className="tabular">{formatMoney(statement.totalDueCents, symbol)}</span>
+                                  </span>
                                 ) : (
                                   <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
                                     <CheckIcon className="size-4" />
@@ -421,6 +429,13 @@ export default function CollectView({ household }: { household: Household }) {
             periodLabel={active.label}
             statement={statement}
             payments={recorded.filter((p) => p.roomId === roomOpen)}
+            emptyNote={
+              statement.keptCents === 0
+                ? undefined
+                : statement.roomId === myRoomId
+                  ? 'Nothing to pay. You collect this bill.'
+                  : `Nothing to pay. ${collectorOf(active).name ?? 'The collector'} collects this bill.`
+            }
             symbol={symbol}
             locale={locale}
             canAddProof={access.runBills}
@@ -578,6 +593,7 @@ function RoomPaymentsSheet({
   periodLabel,
   statement,
   payments,
+  emptyNote = 'No payments yet.',
   symbol,
   locale,
   canAddProof,
@@ -597,6 +613,7 @@ function RoomPaymentsSheet({
   periodLabel: string;
   statement: RoomStatement;
   payments: Payment[];
+  emptyNote?: string;
   symbol: string;
   locale: string;
   canAddProof: boolean;
@@ -644,7 +661,7 @@ function RoomPaymentsSheet({
         <div>
           <dt className="text-xs text-ink-500">Paid</dt>
           <dd className="mt-0.5 font-display font-semibold tabular text-ink-900">
-            {formatMoney(statement.paidCents, symbol)}
+            {formatMoney(statement.paidCents + statement.keptCents, symbol)}
           </dd>
         </div>
         <div>
@@ -664,7 +681,7 @@ function RoomPaymentsSheet({
       )}
 
       {payments.length === 0 ? (
-        <p className="mt-6 text-center text-sm text-ink-500">No payments yet.</p>
+        <p className="mt-6 text-center text-sm text-ink-500">{emptyNote}</p>
       ) : (
         <ul className="-mx-5 mt-4 divide-y divide-ink-100 border-t border-ink-100">
           {payments.map((payment) => {

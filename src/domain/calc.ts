@@ -33,6 +33,7 @@ export interface RoomStatement {
   directDueCents: number;
   paidCents: number;
   uncheckedCents: number;
+  keptCents: number;
   balanceCents: number;
   occupancy: Occupancy;
 }
@@ -117,6 +118,7 @@ export function computePeriod(
   period: BillPeriod,
   rooms: Room[],
   payments: Payment[],
+  collectorRoomId?: string,
 ): PeriodResult {
   const charges = period.charges.map((charge) => splitCharge(charge, rooms, period));
   const byRoom = new Map<string, ChargeShare[]>();
@@ -146,6 +148,7 @@ export function computePeriod(
       const uncheckedCents = sum(
         mine.filter((p) => p.status === 'claimed').map((p) => p.amountCents),
       );
+      const keptCents = room.id === collectorRoomId ? Math.max(0, totalDueCents - paidCents) : 0;
       return {
         roomId: room.id,
         roomName: room.name,
@@ -155,14 +158,15 @@ export function computePeriod(
         directDueCents,
         paidCents,
         uncheckedCents,
-        balanceCents: totalDueCents - paidCents,
+        keptCents,
+        balanceCents: totalDueCents - paidCents - keptCents,
         occupancy: occupancyFor(period, room),
       };
     });
 
   const billedCents = sum(period.charges.map((c) => c.amountCents));
   const collectibleCents = sum(statements.map((s) => s.totalDueCents));
-  const collectedCents = sum(statements.map((s) => s.paidCents));
+  const collectedCents = sum(statements.map((s) => s.paidCents + s.keptCents));
   const uncheckedCents = sum(statements.map((s) => s.uncheckedCents));
 
   return {
@@ -208,6 +212,7 @@ export interface LedgerEntry {
   label: string;
   dueCents: number;
   paidCents: number;
+  keptCents: number;
   balanceCents: number;
   runningBalanceCents: number;
 }
@@ -223,6 +228,7 @@ export function buildLedger(
   periods: BillPeriod[],
   rooms: Room[],
   payments: Payment[],
+  collectorRoomOf: (period: BillPeriod) => string | undefined = () => undefined,
 ): RoomLedger {
   const ordered = [...periods]
     .filter((p) => p.status !== 'draft')
@@ -231,7 +237,7 @@ export function buildLedger(
   const entries: LedgerEntry[] = [];
   let running = 0;
   for (const period of ordered) {
-    const result = computePeriod(period, rooms, payments);
+    const result = computePeriod(period, rooms, payments, collectorRoomOf(period));
     const statement = result.statements.find((s) => s.roomId === roomId);
     if (!statement) continue;
     running += statement.balanceCents;
@@ -240,6 +246,7 @@ export function buildLedger(
       label: period.label,
       dueCents: statement.totalDueCents,
       paidCents: statement.paidCents,
+      keptCents: statement.keptCents,
       balanceCents: statement.balanceCents,
       runningBalanceCents: running,
     });
