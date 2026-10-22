@@ -173,10 +173,18 @@ export default function RoomView({
         <ChevronLeftIcon className="size-[18px]" />
         My share
       </Button>
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0">
-        <div className="space-y-4">
-          {billCardFor(opened, true)}
-          {everyone.length > 0 && backend && (
+      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0 lg:[grid-template-areas:'bill_about'_'split_split'_'payments_.']">
+        <div className="lg:[grid-area:bill]">{billCardFor(opened, true)}</div>
+        <Card title="The whole house's split" className="lg:[grid-area:split]">
+          <SplitTable
+            period={opened.period}
+            result={opened.result}
+            symbol={symbol}
+            highlightRoomId={opened.statement.roomId}
+          />
+        </Card>
+        {everyone.length > 0 && backend && (
+          <div className="lg:[grid-area:payments]">
             <PaymentsCard
               rooms={everyone}
               backend={backend}
@@ -186,23 +194,17 @@ export default function RoomView({
               locale={locale}
               onView={setPreview}
             />
-          )}
+          </div>
+        )}
+        <div className="lg:[grid-area:about]">
+          <AboutBill
+            period={opened.period}
+            statement={opened.statement}
+            collector={collectorOf(opened.period).name}
+            locale={locale}
+          />
         </div>
-        <AboutBill
-          period={opened.period}
-          statement={opened.statement}
-          collector={collectorOf(opened.period).name}
-          locale={locale}
-        />
       </div>
-      <Card title="The whole house's split">
-        <SplitTable
-          period={opened.period}
-          result={opened.result}
-          symbol={symbol}
-          highlightRoomId={opened.statement.roomId}
-        />
-      </Card>
       {invoices.length > 0 && backend && (
         <Card title={invoices.length === 1 ? 'The invoice' : 'The invoices'} className="overflow-hidden">
           <div className="divide-y divide-ink-100">
