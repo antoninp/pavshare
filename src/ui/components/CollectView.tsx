@@ -1,26 +1,34 @@
 /** Chasing the money, both ways round. */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import type { RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
+import type { Backend } from '../../storage/backend';
 import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaymentDialog from './PaymentDialog';
-import { LandlordRow, ProofButton } from './proof';
+import PaymentRow from './PaymentRow';
+import { AddProofTile, LandlordRow, ProofThumb } from './proof';
 import ShareButtons from './ShareButtons';
 import Sheet, { focusOnOpen } from './Sheet';
 import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMessage';
-import { CheckIcon, ChevronRightIcon, HouseIcon, PlusIcon } from './icons';
-import { Badge, Banner, BillName, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
+import {
+  AlertIcon,
+  CheckCircleIcon,
+  CheckIcon,
+  ChevronRightIcon,
+  HouseIcon,
+  MoreIcon,
+  TrashIcon,
+  UndoIcon,
+} from './icons';
+import { Banner, BillName, Button, Card, Empty, Field, formatDate, IconButton, inputClass } from './primitives';
 import { BillMark } from './utilityColors';
 
 const DEFAULT_PAYEE = 'Example Property';
-
-const CHIP = 'inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-semibold transition';
-const ADD_PROOF_CHIP = `${CHIP} cursor-pointer bg-ink-100 text-ink-600 hover:bg-ink-200 hover:text-ink-900`;
 
 export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, access, collects, collectorOf, myRoomId, lookOf } = household;
@@ -39,6 +47,7 @@ export default function CollectView({ household }: { household: Household }) {
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
   const [roomOpen, setRoomOpen] = useState<string | null>(null);
+  const [acting, setActing] = useState<Payment | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
@@ -87,6 +96,12 @@ export default function CollectView({ household }: { household: Household }) {
     setNotReceiving(null);
   };
 
+  const backToRoom = (payment: Payment) => {
+    setActing(null);
+    setNotReceiving(null);
+    setRoomOpen(payment.roomId);
+  };
+
   const putBackToUnchecked = async (payment: Payment) => {
     if (!backend) return;
     const { reviewedBy: _by, reviewedAt: _at, reviewNote: _note, ...rest } = payment;
@@ -103,7 +118,7 @@ export default function CollectView({ household }: { household: Household }) {
     const room = data.rooms.find((r) => r.id === payment.roomId)?.name ?? 'the room';
     if (
       !confirm(
-        `Delete ${room}'s payment of ${formatMoney(payment.amountCents, symbol)}?\n\nNothing will show they ever said they paid it. To say it never arrived, use "Not received" instead.`,
+        `Delete ${room}'s payment of ${formatMoney(payment.amountCents, symbol)}?\n\nNothing will show they ever said they paid it. To say it never arrived, choose "Not received" instead.`,
       )
     ) {
       return;
@@ -275,7 +290,7 @@ export default function CollectView({ household }: { household: Household }) {
                   {uncheckedHere.length > 1 && (
                     <Button onClick={() => void markReceived(uncheckedHere)}>
                       <CheckIcon className="size-[18px]" />
-                      Confirm all
+                      All received
                     </Button>
                   )}
                 </header>
@@ -389,7 +404,7 @@ export default function CollectView({ household }: { household: Household }) {
                               </Button>
                             ) : theirs.length > 0 ? (
                               <Button variant="primary" className="w-full" onClick={() => void markReceived(theirs)}>
-                                Confirm
+                                Received
                               </Button>
                             ) : null}
                           </div>
@@ -424,7 +439,7 @@ export default function CollectView({ household }: { household: Household }) {
 
       {!active && access.runBills && <PayMeCard household={household} />}
 
-      {roomOpen && active && result && (() => {
+      {roomOpen && active && result && backend && (() => {
         const statement = result.statements.find((s) => s.roomId === roomOpen);
         if (!statement) return null;
         return (
@@ -445,19 +460,17 @@ export default function CollectView({ household }: { household: Household }) {
             }
             symbol={symbol}
             locale={locale}
+            backend={backend}
             canAddProof={access.runBills}
-            canChange={access.unlocked}
             proofFor={proofFor}
             proofError={proofError}
             onAddProof={(payment, file) => void addProof(payment, file)}
             onView={setPreview}
-            onConfirmOne={(payment) => void review(payment, 'confirmed')}
-            onNotReceived={(payment) => {
+            onReceived={(payment) => void review(payment, 'confirmed')}
+            onMore={(payment) => {
               setRoomOpen(null);
-              setNotReceiving(payment);
+              setActing(payment);
             }}
-            onUndo={(payment) => void putBackToUnchecked(payment)}
-            onDelete={(payment) => void deletePayment(payment)}
             onMarkPaid={() => {
               setRoomOpen(null);
               setRecordingFor(roomOpen);
@@ -508,14 +521,32 @@ export default function CollectView({ household }: { household: Household }) {
         />
       )}
 
+      {acting && (
+        <PaymentActionsSheet
+          payment={acting}
+          roomName={data.rooms.find((r) => r.id === acting.roomId)?.name ?? 'The room'}
+          symbol={symbol}
+          locale={locale}
+          canDelete={access.unlocked}
+          onReceived={() => void review(acting, 'confirmed').then(() => backToRoom(acting))}
+          onNotReceived={() => {
+            setActing(null);
+            setNotReceiving(acting);
+          }}
+          onNotChecked={() => void putBackToUnchecked(acting).then(() => backToRoom(acting))}
+          onDelete={() => void deletePayment(acting).then(() => backToRoom(acting))}
+          onClose={() => backToRoom(acting)}
+        />
+      )}
+
       {notReceiving && (
         <NotReceivedDialog
           payment={notReceiving}
           roomName={data.rooms.find((r) => r.id === notReceiving.roomId)?.name ?? 'the room'}
           periodLabel={periods.find((p) => p.id === notReceiving.periodId)?.label ?? 'this bill'}
           symbol={symbol}
-          onCancel={() => setNotReceiving(null)}
-          onConfirm={(note) => review(notReceiving, 'rejected', note)}
+          onCancel={() => backToRoom(notReceiving)}
+          onConfirm={(note) => review(notReceiving, 'rejected', note).then(() => backToRoom(notReceiving))}
         />
       )}
 
@@ -579,7 +610,7 @@ function NotReceivedDialog({
       <div className="space-y-3">
         <p className="text-sm text-ink-600">
           {roomName} will be told the money has not arrived, and this bill goes back to unpaid for
-          them. You can put it back to not checked later if it turns up.
+          them. If it turns up, you can still mark it received.
         </p>
         <Field label="Anything to tell them (optional)">
           <input
@@ -596,6 +627,7 @@ function NotReceivedDialog({
 }
 
 function RoomPaymentsSheet({
+  backend,
   roomName,
   periodLabel,
   statement,
@@ -604,18 +636,16 @@ function RoomPaymentsSheet({
   symbol,
   locale,
   canAddProof,
-  canChange,
   proofFor,
   proofError,
   onAddProof,
   onView,
-  onConfirmOne,
-  onNotReceived,
-  onUndo,
-  onDelete,
+  onReceived,
+  onMore,
   onMarkPaid,
   onClose,
 }: {
+  backend: Backend;
   roomName: string;
   periodLabel: string;
   statement: RoomStatement;
@@ -624,15 +654,12 @@ function RoomPaymentsSheet({
   symbol: string;
   locale: string;
   canAddProof: boolean;
-  canChange: boolean;
   proofFor: (paymentId: string) => Attachment | undefined;
   proofError: string | null;
   onAddProof: (payment: Payment, file: File) => void;
   onView: (file: Attachment) => void;
-  onConfirmOne: (payment: Payment) => void;
-  onNotReceived: (payment: Payment) => void;
-  onUndo: (payment: Payment) => void;
-  onDelete: (payment: Payment) => void;
+  onReceived: (payment: Payment) => void;
+  onMore: (payment: Payment) => void;
   onMarkPaid: () => void;
   onClose: () => void;
 }) {
@@ -694,80 +721,145 @@ function RoomPaymentsSheet({
           {payments.map((payment) => {
             const proof = proofFor(payment.id);
             return (
-              <li key={payment.id} className="flex items-start justify-between gap-2 px-5 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-display font-semibold tabular text-ink-900">
-                      {formatMoney(payment.amountCents, symbol)}
-                    </span>
-                    <span className="text-xs text-ink-500">
-                      {formatDate(payment.paidOn, locale)}
-                      {payment.method && `, ${payment.method}`}
-                    </span>
-                  </div>
-                  {payment.note && <p className="mt-0.5 text-xs text-ink-500">{payment.note}</p>}
-                  {payment.reviewNote && (
-                    <p className="mt-0.5 text-xs text-ink-500">You told them: “{payment.reviewNote}”</p>
-                  )}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                    {payment.status === 'confirmed' && <Badge tone="green">received</Badge>}
-                    {payment.status === 'claimed' && <Badge tone="neutral">not checked yet</Badge>}
-                    {payment.status === 'rejected' && <Badge tone="amber">not received</Badge>}
-                    {payment.status !== 'claimed' && (
-                      <button
-                        type="button"
-                        onClick={() => onUndo(payment)}
-                        className="text-xs font-semibold text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
-                      >
-                        Undo
-                      </button>
-                    )}
-                    {proof ? (
-                      <ProofButton file={proof} onView={onView} />
+              <li key={payment.id} className="px-5 py-4">
+                <PaymentRow
+                  payment={payment}
+                  symbol={symbol}
+                  locale={locale}
+                  proof={
+                    proof ? (
+                      <ProofThumb backend={backend} file={proof} onView={onView} />
                     ) : (
-                      canAddProof && (
-                        <label title="Keep a screenshot of this payment" className={ADD_PROOF_CHIP}>
-                          <PlusIcon className="size-3.5" />
-                          Add proof
-                          <input
-                            type="file"
-                            accept="image/*,application/pdf"
-                            className="sr-only"
-                            onChange={(event) => {
-                              const file = event.target.files?.[0];
-                              event.target.value = '';
-                              if (file) onAddProof(payment, file);
-                            }}
-                          />
-                        </label>
-                      )
-                    )}
-                  </div>
-                  {payment.status === 'claimed' && (
-                    <div className="mt-2.5 flex gap-2">
-                      <Button variant="primary" className="flex-1" onClick={() => onConfirmOne(payment)}>
+                      canAddProof && <AddProofTile onFile={(file) => onAddProof(payment, file)} />
+                    )
+                  }
+                >
+                  <div className="flex items-center gap-2">
+                    {payment.status === 'claimed' ? (
+                      <Button variant="primary" className="flex-1" onClick={() => onReceived(payment)}>
                         <CheckIcon className="size-[18px]" />
-                        Confirm
+                        Received
                       </Button>
-                      <Button className="flex-1" onClick={() => onNotReceived(payment)}>
-                        Not received
-                      </Button>
-                    </div>
-                  )}
-                  {canChange && (
-                    <button
-                      type="button"
-                      onClick={() => onDelete(payment)}
-                      className="mt-2 text-xs font-semibold text-red-700 underline-offset-2 hover:underline"
+                    ) : payment.status === 'confirmed' ? (
+                      <p className="flex flex-1 items-center gap-1.5 text-sm font-semibold text-emerald-700">
+                        <CheckCircleIcon className="size-[18px]" />
+                        Received
+                      </p>
+                    ) : (
+                      <div className="min-w-0 flex-1">
+                        <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700">
+                          <AlertIcon className="size-[18px]" />
+                          Not received
+                        </p>
+                        {payment.reviewNote && (
+                          <p className="mt-0.5 text-xs text-ink-500">You told them: “{payment.reviewNote}”</p>
+                        )}
+                      </div>
+                    )}
+                    <IconButton
+                      label="More for this payment"
+                      onClick={() => onMore(payment)}
+                      className="ring-1 ring-inset ring-ink-200"
                     >
-                      Delete payment
-                    </button>
-                  )}
-                </div>
+                      <MoreIcon className="size-5" />
+                    </IconButton>
+                  </div>
+                </PaymentRow>
               </li>
             );
           })}
         </ul>
+      )}
+    </Sheet>
+  );
+}
+
+type Choice = { label: string; hint: string; icon: ReactNode; onChoose: () => void };
+
+function PaymentActionsSheet({
+  payment,
+  roomName,
+  symbol,
+  locale,
+  canDelete,
+  onReceived,
+  onNotReceived,
+  onNotChecked,
+  onDelete,
+  onClose,
+}: {
+  payment: Payment;
+  roomName: string;
+  symbol: string;
+  locale: string;
+  canDelete: boolean;
+  onReceived: () => void;
+  onNotReceived: () => void;
+  onNotChecked: () => void;
+  onDelete: () => void;
+  onClose: () => void;
+}) {
+  const offered: Array<Choice | false> = [
+    payment.status !== 'confirmed' && {
+      label: 'Received',
+      hint: 'It is in your account.',
+      icon: <CheckIcon className="size-5" />,
+      onChoose: onReceived,
+    },
+    payment.status !== 'rejected' && {
+      label: 'Not received…',
+      hint: `Tell ${roomName} it has not arrived.`,
+      icon: <AlertIcon className="size-5" />,
+      onChoose: onNotReceived,
+    },
+    payment.status !== 'claimed' && {
+      label: 'Not checked yet',
+      hint: 'Back to waiting for a look.',
+      icon: <UndoIcon className="size-5" />,
+      onChoose: onNotChecked,
+    },
+  ];
+  const choices = offered.filter((choice): choice is Choice => choice !== false);
+
+  return (
+    <Sheet
+      onClose={onClose}
+      header={
+        <>
+          <div className="min-w-0">
+            <h2 className="truncate text-lg font-semibold leading-snug text-ink-900">
+              {roomName}, {formatMoney(payment.amountCents, symbol)}
+            </h2>
+            <p className="mt-0.5 text-xs text-ink-500">Paid {formatDate(payment.paidOn, locale)}</p>
+          </div>
+          <Button onClick={onClose}>Cancel</Button>
+        </>
+      }
+    >
+      <ul className="-mx-5 -mt-1 divide-y divide-ink-100">
+        {choices.map((choice) => (
+          <li key={choice.label}>
+            <button
+              type="button"
+              onClick={choice.onChoose}
+              className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-ink-50"
+            >
+              <span className="text-ink-500">{choice.icon}</span>
+              <span className="min-w-0">
+                <span className="block font-semibold text-ink-900">{choice.label}</span>
+                <span className="block text-xs text-ink-500">{choice.hint}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {canDelete && (
+        <div className="mt-6 border-t border-ink-100 pt-4">
+          <Button variant="danger" className="w-full" onClick={onDelete}>
+            <TrashIcon className="size-[18px]" />
+            Delete payment
+          </Button>
+        </div>
       )}
     </Sheet>
   );

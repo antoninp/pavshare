@@ -1,8 +1,88 @@
 /** Proof that money moved. */
 
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Attachment } from '../../domain/types';
-import { HouseIcon, ImageIcon } from './icons';
+import type { Backend } from '../../storage/backend';
+import { useFileBytes } from './FilePreview';
+import { DocumentIcon, HouseIcon, ImageIcon, PlusIcon } from './icons';
+
+const THUMB = 'h-20 w-16 shrink-0 rounded-lg';
+const SMALL_THUMB = 'h-16 w-12 shrink-0 rounded-lg';
+
+export function ProofThumb({
+  backend,
+  file,
+  small = false,
+  onView,
+}: {
+  backend: Backend;
+  file: Attachment;
+  small?: boolean;
+  onView: (file: Attachment) => void;
+}) {
+  const holder = useRef<HTMLButtonElement>(null);
+  const [near, setNear] = useState(false);
+  const picture = file.contentType.startsWith('image/');
+  const { url, error } = useFileBytes(backend, file.id, near && picture);
+
+  useEffect(() => {
+    const element = holder.current;
+    if (!element || near) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      setNear(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) setNear(true);
+      },
+      { rootMargin: '50% 0px' },
+    );
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [near]);
+
+  return (
+    <button
+      ref={holder}
+      type="button"
+      onClick={() => onView(file)}
+      aria-label="See the proof"
+      title={file.name}
+      className={`${small ? SMALL_THUMB : THUMB} relative flex items-center justify-center overflow-hidden bg-ink-50 ring-1 ring-ink-200 transition hover:ring-ink-400 active:scale-[0.97]`}
+    >
+      {picture && url && !error ? (
+        <img src={url} alt="" className="size-full object-cover object-top" />
+      ) : picture ? (
+        <ImageIcon className="size-6 text-ink-400" />
+      ) : (
+        <DocumentIcon className="size-6 text-ink-400" />
+      )}
+    </button>
+  );
+}
+
+export function AddProofTile({ onFile }: { onFile: (file: File) => void }) {
+  return (
+    <label
+      title="Keep a screenshot of this payment"
+      className={`${THUMB} flex cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-ink-300 text-center text-[11px] font-medium leading-tight text-ink-500 transition hover:border-ink-400 hover:bg-ink-50 hover:text-ink-900`}
+    >
+      <PlusIcon className="size-5" />
+      Add proof
+      <input
+        type="file"
+        accept="image/*,application/pdf"
+        className="sr-only"
+        onChange={(event) => {
+          const file = event.target.files?.[0];
+          event.target.value = '';
+          if (file) onFile(file);
+        }}
+      />
+    </label>
+  );
+}
 
 const CHIP = 'inline-flex shrink-0 items-center gap-1 rounded-lg bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-800';
 
