@@ -5,7 +5,9 @@ import type { PeriodResult, RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
+import { everyonesPayments, type RoomPayments, type RoomStanding } from '../../domain/everyonesPayments';
 import { newId } from '../../storage';
+import type { Backend } from '../../storage/backend';
 import { billFileName } from '../../storage/fileChunks';
 import { closeInTab, openInTab, useRoute } from '../history';
 import type { Household } from '../useHousehold';
@@ -13,7 +15,8 @@ import FilePreview from './FilePreview';
 import InlineFile from './InlineFile';
 import PaymentDialog from './PaymentDialog';
 import { moneyFor } from '../../domain/whatFor';
-import { LandlordRow, ProofButton } from './proof';
+import PaymentRow from './PaymentRow';
+import { LandlordRow, ProofThumb } from './proof';
 import SplitTable from './SplitTable';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DocumentIcon } from './icons';
 import { Badge, Banner, BillName, Button, Card, Empty, formatDate, formatDateRange } from './primitives';
@@ -69,10 +72,6 @@ export default function RoomView({
       (p) => p.periodId === periodId && p.roomId === myRoomId && p.status === 'rejected',
     );
 
-  const paymentsFor = (periodId: string) =>
-    data.payments
-      .filter((p) => p.periodId === periodId && p.roomId === myRoomId)
-      .sort((a, b) => b.paidOn.localeCompare(a.paidOn) || b.recordedAt.localeCompare(a.recordedAt));
 
   const invoicesFor = (periodId: string) =>
     data.attachments
@@ -162,7 +161,11 @@ export default function RoomView({
   );
 
   const invoices = opened ? invoicesFor(opened.period.id) : [];
-  const myPayments = opened ? paymentsFor(opened.period.id) : [];
+  const everyone = opened
+    ? everyonesPayments(opened.result.statements, data.payments, opened.period.id, myRoomId).filter(
+        (room) => !room.mine || room.payments.length > 0,
+      )
+    : [];
 
   const openedView = opened && (
     <>
@@ -173,9 +176,10 @@ export default function RoomView({
       <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0">
         <div className="space-y-4">
           {billCardFor(opened, true)}
-          {myPayments.length > 0 && (
-            <YourPayments
-              payments={myPayments}
+          {everyone.length > 0 && backend && (
+            <PaymentsCard
+              rooms={everyone}
+              backend={backend}
               proofFor={proofFor}
               collector={collectorOf(opened.period).name}
               symbol={symbol}
@@ -412,15 +416,17 @@ function InvoiceChips({ files, onOpen }: { files: Attachment[]; onOpen: (file: A
   );
 }
 
-function YourPayments({
-  payments,
+function PaymentsCard({
+  rooms,
+  backend,
   proofFor,
   collector,
   symbol,
   locale,
   onView,
 }: {
-  payments: Payment[];
+  rooms: RoomPayments[];
+  backend: Backend;
   proofFor: (paymentId: string) => Attachment | undefined;
   collector: string | null;
   symbol: string;
@@ -428,41 +434,70 @@ function YourPayments({
   onView: (file: Attachment) => void;
 }) {
   return (
-    <Card title="Your payments">
-      <ul className="divide-y divide-ink-100">
-        {payments.map((payment) => {
-          const proof = proofFor(payment.id);
-          return (
-            <li key={payment.id} className="px-4 py-3 sm:px-5">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-baseline gap-x-2">
-                    <span className="font-display font-semibold tabular text-ink-900">
-                      {formatMoney(payment.amountCents, symbol)}
-                    </span>
-                    <span className="text-xs text-ink-500">
-                      {formatDate(payment.paidOn, locale)}
-                      {payment.method && `, ${payment.method}`}
-                    </span>
-                  </div>
-                  {payment.note && <p className="mt-0.5 text-xs text-ink-500">{payment.note}</p>}
-                </div>
-                {proof && <ProofButton file={proof} onView={onView} />}
-              </div>
-              {payment.status === 'rejected' && (
-                <div className="mt-2.5">
-                  <Banner tone="warn">
-                    {collector ?? 'The manager'} has not received this yet. Check it went to the
-                    right account, and have a word if it did.
-                    {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
-                  </Banner>
-                </div>
-              )}
-            </li>
-          );
-        })}
-      </ul>
+    <Card title="Payments">
+      <div className="divide-y divide-ink-100">
+        {rooms.map((room) => (
+          <section key={room.roomId} className="px-4 py-3.5 sm:px-5">
+            <header className="flex items-baseline justify-between gap-3">
+              <h3 className="min-w-0 font-semibold text-ink-900">
+                {room.roomName}
+                {room.mine && (
+                  <span className="ml-1.5 rounded bg-ink-900 px-1 py-px align-middle text-[10px] font-medium text-white">
+                    you
+                  </span>
+                )}
+              </h3>
+              {!room.mine && <Standing standing={room.standing} symbol={symbol} />}
+            </header>
+            {room.payments.length > 0 && (
+              <ul className="mt-2 space-y-3">
+                {room.payments.map((payment) => {
+                  const proof = proofFor(payment.id);
+                  return (
+                    <li key={payment.id}>
+                      <PaymentRow
+                        payment={payment}
+                        symbol={symbol}
+                        locale={locale}
+                        compact
+                        proof={proof && <ProofThumb backend={backend} file={proof} small onView={onView} />}
+                      >
+                        {payment.status === 'rejected' && (
+                          <Banner tone="warn">
+                            {collector ?? 'The manager'} has not received this yet. Check it went to
+                            the right account, and have a word if it did.
+                            {payment.reviewNote && <> They said: “{payment.reviewNote}”</>}
+                          </Banner>
+                        )}
+                      </PaymentRow>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </section>
+        ))}
+      </div>
     </Card>
+  );
+}
+
+function Standing({ standing, symbol }: { standing: RoomStanding; symbol: string }) {
+  if (standing.kind === 'owes') {
+    return (
+      <span className="shrink-0 whitespace-nowrap text-sm text-ink-500">
+        <span className="font-semibold tabular text-ink-900">{formatMoney(standing.cents, symbol)}</span> to pay
+      </span>
+    );
+  }
+  if (standing.kind === 'collects') {
+    return <span className="shrink-0 whitespace-nowrap text-sm text-ink-500">Collects this bill</span>;
+  }
+  return (
+    <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-emerald-700">
+      <CheckIcon className="size-4" />
+      Paid
+    </span>
   );
 }
 
