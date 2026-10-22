@@ -290,7 +290,7 @@ export default function CollectView({ household }: { household: Household }) {
                   {uncheckedHere.length > 1 && (
                     <Button onClick={() => void markReceived(uncheckedHere)}>
                       <CheckIcon className="size-[18px]" />
-                      All received
+                      Confirm all
                     </Button>
                   )}
                 </header>
@@ -404,7 +404,7 @@ export default function CollectView({ household }: { household: Household }) {
                               </Button>
                             ) : theirs.length > 0 ? (
                               <Button variant="primary" className="w-full" onClick={() => void markReceived(theirs)}>
-                                Received
+                                Confirm
                               </Button>
                             ) : null}
                           </div>
@@ -738,7 +738,7 @@ function RoomPaymentsSheet({
                     {payment.status === 'claimed' ? (
                       <Button variant="primary" className="flex-1" onClick={() => onReceived(payment)}>
                         <CheckIcon className="size-[18px]" />
-                        Received
+                        Confirm
                       </Button>
                     ) : payment.status === 'confirmed' ? (
                       <p className="flex flex-1 items-center gap-1.5 text-sm font-semibold text-emerald-700">
@@ -801,7 +801,7 @@ function PaymentActionsSheet({
 }) {
   const offered: Array<Choice | false> = [
     payment.status !== 'confirmed' && {
-      label: 'Received',
+      label: 'Confirm',
       hint: 'It is in your account.',
       icon: <CheckIcon className="size-5" />,
       onChoose: onReceived,
