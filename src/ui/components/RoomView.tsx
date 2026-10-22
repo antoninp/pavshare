@@ -162,9 +162,7 @@ export default function RoomView({
 
   const invoices = opened ? invoicesFor(opened.period.id) : [];
   const everyone = opened
-    ? everyonesPayments(opened.result.statements, data.payments, opened.period.id, myRoomId).filter(
-        (room) => !room.mine || room.payments.length > 0,
-      )
+    ? everyonesPayments(opened.result.statements, data.payments, opened.period.id, myRoomId)
     : [];
 
   const openedView = opened && (
@@ -449,7 +447,7 @@ function PaymentsCard({
                   </span>
                 )}
               </h3>
-              {!room.mine && <Standing standing={room.standing} symbol={symbol} />}
+              <Standing standing={room.standing} mine={room.mine} symbol={symbol} />
             </header>
             {room.payments.length > 0 && (
               <ul className="mt-2 space-y-3">
@@ -484,7 +482,7 @@ function PaymentsCard({
   );
 }
 
-function Standing({ standing, symbol }: { standing: RoomStanding; symbol: string }) {
+function Standing({ standing, mine, symbol }: { standing: RoomStanding; mine: boolean; symbol: string }) {
   if (standing.kind === 'owes') {
     return (
       <span className="shrink-0 whitespace-nowrap text-sm text-ink-500">
@@ -493,7 +491,11 @@ function Standing({ standing, symbol }: { standing: RoomStanding; symbol: string
     );
   }
   if (standing.kind === 'collects') {
-    return <span className="shrink-0 whitespace-nowrap text-sm text-ink-500">Collects this bill</span>;
+    return (
+      <span className="shrink-0 whitespace-nowrap text-sm text-ink-500">
+        {mine ? 'You collect this' : 'Collects this bill'}
+      </span>
+    );
   }
   return (
     <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-emerald-700">
