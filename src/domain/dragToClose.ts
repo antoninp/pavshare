@@ -8,16 +8,21 @@ export function startsDragToClose({
   fingers,
   scrollTop,
   zoomed,
+  onHandle = false,
+  holdsTyping = false,
 }: {
   dx: number;
   dy: number;
   fingers: number;
   scrollTop: number;
   zoomed: boolean;
+  onHandle?: boolean;
+  holdsTyping?: boolean;
 }): boolean | null {
   if (fingers !== 1 || zoomed) return false;
+  if (holdsTyping && !onHandle) return false;
   if (Math.max(Math.abs(dx), Math.abs(dy)) < DECIDE_AFTER) return null;
-  if (scrollTop > 0) return false;
+  if (scrollTop > 0 && !onHandle) return false;
   return dy > Math.abs(dx);
 }
 
