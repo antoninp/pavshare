@@ -177,38 +177,35 @@ function KindSheet({
       onClose={busy ? undefined : onCancel}
       onSubmit={submit}
       header={
-        <>
-          <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold leading-snug text-ink-900">
-            <BillMark look={kind} />
-            <span className="truncate">{name || (isNew ? 'New kind of bill' : 'Kind of bill')}</span>
-          </h2>
-          <div className="flex gap-2">
-            <Button onClick={onCancel} disabled={busy}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="primary" disabled={busy || !name || !!clash}>
-              {busy ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
-        </>
+        <h2 className="flex min-w-0 items-center gap-2.5 text-lg font-semibold leading-snug text-ink-900">
+          <BillMark look={kind} />
+          <span className="truncate">{name || (isNew ? 'New kind of bill' : 'Kind of bill')}</span>
+        </h2>
       }
       footer={
-        !isNew && (
-          <Button
-            variant="danger"
-            className="w-full"
-            disabled={busy}
-            onClick={() => {
-              const covered = bills > 0 ? ` Its ${billCount(bills)} go back to the colour of what they are for.` : '';
-              if (confirm(`Delete ${initial.name}?${covered}`)) {
-                setBusy(true);
-                void onDelete().finally(() => setBusy(false));
-              }
-            }}
-          >
-            Delete this kind
+        <div className="flex gap-2">
+          {!isNew && (
+            <Button
+              variant="danger"
+              disabled={busy}
+              onClick={() => {
+                const covered = bills > 0 ? ` Its ${billCount(bills)} go back to the colour of what they are for.` : '';
+                if (confirm(`Delete ${initial.name}?${covered}`)) {
+                  setBusy(true);
+                  void onDelete().finally(() => setBusy(false));
+                }
+              }}
+            >
+              Delete
+            </Button>
+          )}
+          <Button className="ml-auto" onClick={onCancel} disabled={busy}>
+            Cancel
           </Button>
-        )
+          <Button type="submit" variant="primary" disabled={busy || !name || !!clash}>
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
       }
     >
       <div className="space-y-5">
