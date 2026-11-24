@@ -30,6 +30,17 @@ describe('startsDragToClose', () => {
     expect(startsDragToClose({ ...straightDown, fingers: 2 })).toBe(false);
     expect(startsDragToClose({ ...straightDown, zoomed: true })).toBe(false);
   });
+
+  it('pulls a sheet with something typed in it by its top only', () => {
+    expect(startsDragToClose({ ...straightDown, holdsTyping: true })).toBe(false);
+    expect(startsDragToClose({ ...straightDown, holdsTyping: true, onHandle: true })).toBe(true);
+  });
+
+  it('pulls by the top however far the content is scrolled', () => {
+    expect(startsDragToClose({ ...straightDown, scrollTop: 640, onHandle: true })).toBe(true);
+    expect(startsDragToClose({ ...straightDown, dy: -20, onHandle: true })).toBe(false);
+    expect(startsDragToClose({ ...straightDown, fingers: 2, onHandle: true })).toBe(false);
+  });
 });
 
 describe('closesOnRelease', () => {

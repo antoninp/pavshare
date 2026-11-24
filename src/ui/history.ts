@@ -52,7 +52,7 @@ export function closeInTab(to: Route): void {
   else switchTo(to);
 }
 
-export function useBackToClose(onClose: (() => void) | undefined): void {
+export function useBackAndEscapeToClose(onClose: (() => void) | undefined): void {
   const latest = useRef(onClose);
   latest.current = onClose;
 
@@ -68,10 +68,17 @@ export function useBackToClose(onClose: (() => void) | undefined): void {
     const onBack = () => {
       if (currentStep()?.sheet !== id) latest.current?.();
     };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !latest.current || id !== Math.max(...openSheets)) return;
+      event.preventDefault();
+      latest.current();
+    };
     window.addEventListener('popstate', onBack);
+    document.addEventListener('keydown', onKey);
     return () => {
       openSheets.delete(id);
       window.removeEventListener('popstate', onBack);
+      document.removeEventListener('keydown', onKey);
       setTimeout(() => {
         if (currentStep()?.sheet === id) window.history.back();
       }, 0);

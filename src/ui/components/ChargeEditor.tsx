@@ -2,10 +2,10 @@
 
 import { useState } from 'react';
 import { daysBetween } from '../../domain/calc';
-import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
+import { parseAmount, toDecimal } from '../../domain/money';
 import type { Charge, SplitBasis } from '../../domain/types';
 import type { Household } from '../useHousehold';
-import { Badge, Button, Field, inputClass } from './primitives';
+import { Button, Field, inputClass } from './primitives';
 import Sheet, { focusOnOpen } from './Sheet';
 
 const BASIS_LABELS: Record<SplitBasis, { label: string; hint: string }> = {
@@ -72,19 +72,24 @@ export default function ChargeEditor({
       width="2xl"
       onSubmit={submit}
       header={
-        <>
-          <h2 className="text-lg font-semibold leading-snug text-ink-900">
-            {onDelete ? 'Edit charge' : 'Add charge'}
-          </h2>
-          <div className="flex gap-2">
-            <Button onClick={onCancel} disabled={busy}>
-              Cancel
+        <h2 className="text-lg font-semibold leading-snug text-ink-900">
+          {onDelete ? 'Edit charge' : 'Add charge'}
+        </h2>
+      }
+      footer={
+        <div className="flex gap-2">
+          {onDelete && (
+            <Button variant="danger" onClick={onDelete} disabled={busy}>
+              Delete
             </Button>
-            <Button type="submit" variant="primary" disabled={busy || !charge.label.trim()}>
-              {busy ? 'Saving…' : 'Save'}
-            </Button>
-          </div>
-        </>
+          )}
+          <Button className="ml-auto" onClick={onCancel} disabled={busy}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="primary" disabled={busy || !charge.label.trim()}>
+            {busy ? 'Saving…' : 'Save'}
+          </Button>
+        </div>
       }
     >
       <div className="space-y-5">
@@ -267,21 +272,6 @@ export default function ChargeEditor({
           )}
         </div>
 
-        <div className="flex items-center justify-between border-t border-ink-100 pt-4">
-          <span className="text-sm text-ink-500">
-            {formatMoney(parseAmount(amount), symbol)}
-            {charge.houseIds.length > 1 ? (
-              <Badge tone="night">
-                <span className="ml-1">shared</span>
-              </Badge>
-            ) : null}
-          </span>
-          {onDelete && (
-            <Button variant="danger" onClick={onDelete} disabled={busy}>
-              Delete charge
-            </Button>
-          )}
-        </div>
       </div>
     </Sheet>
   );
