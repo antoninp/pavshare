@@ -1,6 +1,6 @@
 /** Proof that money moved. */
 
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
 import { useFileBytes } from './FilePreview';
@@ -18,9 +18,9 @@ export function ProofThumb({
   backend: Backend;
   file: Attachment;
   small?: boolean;
-  onView: (file: Attachment) => void;
+  onView?: (file: Attachment) => void;
 }) {
-  const holder = useRef<HTMLButtonElement>(null);
+  const holder = useRef<HTMLElement>(null);
   const [near, setNear] = useState(false);
   const picture = file.contentType.startsWith('image/');
   const { url, error } = useFileBytes(backend, file.id, near && picture);
@@ -42,22 +42,36 @@ export function ProofThumb({
     return () => observer.disconnect();
   }, [near]);
 
+  const thumbnail =
+    picture && url && !error ? (
+      <img src={url} alt="" className="size-full object-cover object-top" />
+    ) : picture ? (
+      <ImageIcon className="size-6 text-ink-400" />
+    ) : (
+      <DocumentIcon className="size-6 text-ink-400" />
+    );
+  const frame = `${small ? SMALL_THUMB : THUMB} relative flex items-center justify-center overflow-hidden bg-ink-50 ring-1 ring-ink-200 transition`;
+
+  if (!onView) {
+    return (
+      <span
+        ref={holder as RefObject<HTMLSpanElement>}
+        className={`${frame} group-hover:ring-ink-400 group-active:scale-[0.97]`}
+      >
+        {thumbnail}
+      </span>
+    );
+  }
   return (
     <button
-      ref={holder}
+      ref={holder as RefObject<HTMLButtonElement>}
       type="button"
       onClick={() => onView(file)}
       aria-label="See the proof"
       title={file.name}
-      className={`${small ? SMALL_THUMB : THUMB} relative flex items-center justify-center overflow-hidden bg-ink-50 ring-1 ring-ink-200 transition hover:ring-ink-400 active:scale-[0.97]`}
+      className={`${frame} hover:ring-ink-400 active:scale-[0.97]`}
     >
-      {picture && url && !error ? (
-        <img src={url} alt="" className="size-full object-cover object-top" />
-      ) : picture ? (
-        <ImageIcon className="size-6 text-ink-400" />
-      ) : (
-        <DocumentIcon className="size-6 text-ink-400" />
-      )}
+      {thumbnail}
     </button>
   );
 }

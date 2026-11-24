@@ -460,7 +460,8 @@ function PaymentsCard({
                         symbol={symbol}
                         locale={locale}
                         compact
-                        proof={proof && <ProofThumb backend={backend} file={proof} small onView={onView} />}
+                        proof={proof && <ProofThumb backend={backend} file={proof} small />}
+                        onOpenProof={proof && (() => onView(proof))}
                       >
                         {payment.status === 'rejected' && (
                           <Banner tone="warn">
