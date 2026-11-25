@@ -35,7 +35,22 @@ export interface RoomStatement {
   uncheckedCents: number;
   keptCents: number;
   balanceCents: number;
+  settled: boolean;
+  shortCents: number;
   occupancy: Occupancy;
+}
+
+export const NEAR_ENOUGH_CENTS = 100;
+
+export function paidEnough(
+  balanceCents: number,
+  paidCents: number,
+): { settled: boolean; shortCents: number } {
+  if (balanceCents <= 0) return { settled: true, shortCents: 0 };
+  if (paidCents > 0 && balanceCents <= NEAR_ENOUGH_CENTS) {
+    return { settled: true, shortCents: balanceCents };
+  }
+  return { settled: false, shortCents: 0 };
 }
 
 export interface PeriodResult {
@@ -149,6 +164,7 @@ export function computePeriod(
         mine.filter((p) => p.status === 'claimed').map((p) => p.amountCents),
       );
       const keptCents = room.id === collectorRoomId ? Math.max(0, totalDueCents - paidCents) : 0;
+      const balanceCents = totalDueCents - paidCents - keptCents;
       return {
         roomId: room.id,
         roomName: room.name,
@@ -159,7 +175,8 @@ export function computePeriod(
         paidCents,
         uncheckedCents,
         keptCents,
-        balanceCents: totalDueCents - paidCents - keptCents,
+        balanceCents,
+        ...paidEnough(balanceCents, paidCents),
         occupancy: occupancyFor(period, room),
       };
     });
@@ -179,7 +196,7 @@ export function computePeriod(
     collectibleCents,
     collectedCents,
     uncheckedCents,
-    outstandingCents: collectibleCents - collectedCents,
+    outstandingCents: sum(statements.filter((s) => !s.settled).map((s) => s.balanceCents)),
     warnings: warningsFor(period, charges),
   };
 }
@@ -214,6 +231,8 @@ export interface LedgerEntry {
   paidCents: number;
   keptCents: number;
   balanceCents: number;
+  settled: boolean;
+  shortCents: number;
   runningBalanceCents: number;
 }
 
@@ -248,10 +267,21 @@ export function buildLedger(
       paidCents: statement.paidCents,
       keptCents: statement.keptCents,
       balanceCents: statement.balanceCents,
+      settled: statement.settled,
+      shortCents: statement.shortCents,
       runningBalanceCents: running,
     });
   }
   return { roomId, entries, balanceCents: running };
+}
+
+export type AcrossBills = { kind: 'credit' | 'short' | 'net'; cents: number };
+
+export function acrossBills(ledgerBalanceCents: number, owedCents: number): AcrossBills | null {
+  if (ledgerBalanceCents === owedCents) return null;
+  if (ledgerBalanceCents < 0) return { kind: 'credit', cents: -ledgerBalanceCents };
+  if (ledgerBalanceCents > owedCents) return { kind: 'short', cents: ledgerBalanceCents - owedCents };
+  return { kind: 'net', cents: ledgerBalanceCents };
 }
 
 function stableNumber(text: string): number {

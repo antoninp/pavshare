@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RoomStatement } from '../calc';
+import { paidEnough, type RoomStatement } from '../calc';
 import { everyonesPayments, standingOf } from '../everyonesPayments';
 import type { Payment } from '../types';
 
@@ -15,6 +15,7 @@ function statement(roomId: string, due: number, paid = 0, kept = 0): RoomStateme
     uncheckedCents: 0,
     keptCents: kept,
     balanceCents: due - paid - kept,
+    ...paidEnough(due - paid - kept, paid),
     occupancy: { persons: 1, occupiedDays: 30 },
   };
 }
