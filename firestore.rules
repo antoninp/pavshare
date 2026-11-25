@@ -129,13 +129,15 @@ service cloud.firestore {
       allow read: if isMember();
       allow write: if runsBills();
 
-      allow create: if signedIn()
+      allow create: if isMember()
                     && request.resource.data.uploadedBy == request.auth.uid
-                    && request.resource.data.paymentId is string;
+                    && request.resource.data.paymentId is string
+                    && request.resource.data.get('receipt', false) == false
+                    && get(/databases/$(database)/documents/payments/$(request.resource.data.paymentId)).data.roomId == myRoomId();
 
       match /chunks/{index} {
         allow read: if isMember();
-        allow create: if signedIn();
+        allow create: if isMember();
         allow update, delete: if runsBills();
       }
     }
