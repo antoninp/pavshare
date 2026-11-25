@@ -134,18 +134,8 @@ export default function PeriodEditor({
                 Publish to housemates
               </Button>
             )}
-            {period.status === 'published' && (
-              <>
-                {access.unlocked && (
-                  <Button onClick={() => void save({ status: 'draft' })}>Unpublish</Button>
-                )}
-                <Button variant="primary" onClick={() => void save({ status: 'closed' })}>
-                  Close bill
-                </Button>
-              </>
-            )}
-            {period.status === 'closed' && (
-              <Button onClick={() => void save({ status: 'published' })}>Reopen</Button>
+            {period.status !== 'draft' && access.unlocked && (
+              <Button onClick={() => void save({ status: 'draft' })}>Unpublish</Button>
             )}
           </div>
         </div>
@@ -173,7 +163,7 @@ export default function PeriodEditor({
 
       {!editable && (
         <Banner tone="info">
-          {period.status === 'closed' ? 'Closed' : 'Published'}, so it's locked.
+          Published, so it's locked.
           {access.hasAdminMode && (
             <>
               {' '}
