@@ -1,7 +1,7 @@
 /** What a room sees. */
 
 import { useMemo, useState } from 'react';
-import type { PeriodResult, RoomStatement } from '../../domain/calc';
+import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
@@ -65,7 +65,7 @@ export default function RoomView({
       .filter((bill): bill is Bill => !!bill.statement && !!bill.result);
   }, [visible, resultsById, myRoomId]);
 
-  const open = useMemo(() => bills.filter((b) => b.statement.balanceCents > 0), [bills]);
+  const open = useMemo(() => bills.filter((b) => !b.statement.settled), [bills]);
 
   const notReceivedFor = (periodId: string) =>
     data.payments.filter(
@@ -219,6 +219,7 @@ export default function RoomView({
     open.map((bill) => ({ charges: bill.period.charges, lines: bill.statement.lines })),
   );
   const paidTowardsOpen = open.reduce((a, b) => a + b.statement.paidCents, 0);
+  const across = ledger ? acrossBills(ledger.balanceCents, owed) : null;
 
   return (
     <div className="space-y-4">
@@ -243,11 +244,13 @@ export default function RoomView({
                       : ''
                   }.`}
             </p>
-            {ledger && ledger.balanceCents !== owed && (
+            {across && (
               <p className="mt-1 text-xs text-glass">
-                {ledger.balanceCents < 0
-                  ? `${formatMoney(-ledger.balanceCents, symbol)} in credit across every month. You have paid a little over.`
-                  : `${formatMoney(ledger.balanceCents, symbol)} across every month, counting what you have already paid.`}
+                {across.kind === 'credit'
+                  ? `${formatMoney(across.cents, symbol)} in credit across every month. You have paid a little over.`
+                  : across.kind === 'short'
+                    ? `${formatMoney(across.cents, symbol)} short across your bills.`
+                    : `${formatMoney(across.cents, symbol)} across every month, counting what you have already paid.`}
               </p>
             )}
 
@@ -328,13 +331,14 @@ export default function RoomView({
                               ) : (
                                 <>
                                   <span className="tabular">{formatMoney(entry.paidCents, symbol)}</span> paid
+                                  {entry.shortCents > 0 && `, ${formatMoney(entry.shortCents, symbol)} short`}
                                 </>
                               )}
                               {settlement && `, landlord paid`}
                             </div>
                           </div>
                           <div className="flex shrink-0 items-center gap-2">
-                            {entry.balanceCents <= 0 ? (
+                            {entry.settled ? (
                               <Badge tone="green">settled</Badge>
                             ) : (
                               <span className="text-right">
@@ -501,7 +505,12 @@ function Standing({ standing, mine, symbol }: { standing: RoomStanding; mine: bo
   return (
     <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-sm font-semibold text-emerald-700">
       <CheckIcon className="size-4" />
-      Paid
+      <span>
+        Paid
+        {standing.shortCents ? (
+          <span className="text-amber-700">, {formatMoney(standing.shortCents, symbol)} short</span>
+        ) : null}
+      </span>
     </span>
   );
 }
@@ -616,7 +625,7 @@ function BillCard({
 }) {
   const { period, statement } = bill;
   const settlement = period.settlement;
-  const owing = statement.balanceCents > 0;
+  const owing = !statement.settled;
   const [showSplit, setShowSplit] = useState(false);
 
   return (
@@ -644,9 +653,13 @@ function BillCard({
               <p className="text-xs text-ink-500">{collector ? `to pay ${collector}` : 'to pay'}</p>
             </>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
+            <span className="inline-flex items-center gap-1 whitespace-nowrap rounded-full bg-emerald-50 px-2.5 py-1 text-[13px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-600/20">
               <CheckIcon className="size-4" />
-              {statement.keptCents > 0 ? 'You collect this' : 'Paid'}
+              {statement.keptCents > 0
+                ? 'You collect this'
+                : statement.shortCents > 0
+                  ? `Paid, ${formatMoney(statement.shortCents, symbol)} short`
+                  : 'Paid'}
             </span>
           )}
         </div>
@@ -665,7 +678,7 @@ function BillCard({
           </div>
         ))}
 
-        {statement.balanceCents <= 0 && statement.paidCents > 0 && (
+        {statement.settled && statement.paidCents > 0 && (
           <div className="mb-3">
             <Banner tone="success">
               Nothing more to do. {collector ?? 'Whoever collects this'} will let you know if it
