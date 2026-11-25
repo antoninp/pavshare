@@ -32,10 +32,24 @@ export interface RoomStatement {
   totalDueCents: number;
   directDueCents: number;
   paidCents: number;
-  uncheckedCents: number;
   keptCents: number;
   balanceCents: number;
+  settled: boolean;
+  shortCents: number;
   occupancy: Occupancy;
+}
+
+export const NEAR_ENOUGH_CENTS = 100;
+
+export function paidEnough(
+  balanceCents: number,
+  paidCents: number,
+): { settled: boolean; shortCents: number } {
+  if (balanceCents <= 0) return { settled: true, shortCents: 0 };
+  if (paidCents > 0 && balanceCents <= NEAR_ENOUGH_CENTS) {
+    return { settled: true, shortCents: balanceCents };
+  }
+  return { settled: false, shortCents: 0 };
 }
 
 export interface PeriodResult {
@@ -47,7 +61,6 @@ export interface PeriodResult {
   billedCents: number;
   collectibleCents: number;
   collectedCents: number;
-  uncheckedCents: number;
   outstandingCents: number;
   warnings: string[];
 }
@@ -145,10 +158,8 @@ export function computePeriod(
       }
       const mine = periodPayments.filter((p) => p.roomId === room.id);
       const paidCents = sum(mine.filter((p) => p.status !== 'rejected').map((p) => p.amountCents));
-      const uncheckedCents = sum(
-        mine.filter((p) => p.status === 'claimed').map((p) => p.amountCents),
-      );
       const keptCents = room.id === collectorRoomId ? Math.max(0, totalDueCents - paidCents) : 0;
+      const balanceCents = totalDueCents - paidCents - keptCents;
       return {
         roomId: room.id,
         roomName: room.name,
@@ -157,9 +168,9 @@ export function computePeriod(
         totalDueCents,
         directDueCents,
         paidCents,
-        uncheckedCents,
         keptCents,
-        balanceCents: totalDueCents - paidCents - keptCents,
+        balanceCents,
+        ...paidEnough(balanceCents, paidCents),
         occupancy: occupancyFor(period, room),
       };
     });
@@ -167,7 +178,6 @@ export function computePeriod(
   const billedCents = sum(period.charges.map((c) => c.amountCents));
   const collectibleCents = sum(statements.map((s) => s.totalDueCents));
   const collectedCents = sum(statements.map((s) => s.paidCents + s.keptCents));
-  const uncheckedCents = sum(statements.map((s) => s.uncheckedCents));
 
   return {
     periodId: period.id,
@@ -178,8 +188,7 @@ export function computePeriod(
     billedCents,
     collectibleCents,
     collectedCents,
-    uncheckedCents,
-    outstandingCents: collectibleCents - collectedCents,
+    outstandingCents: sum(statements.filter((s) => !s.settled).map((s) => s.balanceCents)),
     warnings: warningsFor(period, charges),
   };
 }
@@ -214,6 +223,8 @@ export interface LedgerEntry {
   paidCents: number;
   keptCents: number;
   balanceCents: number;
+  settled: boolean;
+  shortCents: number;
   runningBalanceCents: number;
 }
 
@@ -248,10 +259,36 @@ export function buildLedger(
       paidCents: statement.paidCents,
       keptCents: statement.keptCents,
       balanceCents: statement.balanceCents,
+      settled: statement.settled,
+      shortCents: statement.shortCents,
       runningBalanceCents: running,
     });
   }
   return { roomId, entries, balanceCents: running };
+}
+
+export function paidOnGap(
+  paidOnCents: number,
+  collectibleCents: number,
+  collectedCents: number,
+  outstandingCents: number,
+): { overCents: number; toComeInCents: number } {
+  return {
+    overCents: Math.max(0, paidOnCents - collectibleCents),
+    toComeInCents: Math.max(
+      0,
+      Math.min(Math.min(paidOnCents, collectibleCents) - collectedCents, outstandingCents),
+    ),
+  };
+}
+
+export type AcrossBills = { kind: 'credit' | 'short' | 'net'; cents: number };
+
+export function acrossBills(ledgerBalanceCents: number, owedCents: number): AcrossBills | null {
+  if (ledgerBalanceCents === owedCents) return null;
+  if (ledgerBalanceCents < 0) return { kind: 'credit', cents: -ledgerBalanceCents };
+  if (ledgerBalanceCents > owedCents) return { kind: 'short', cents: ledgerBalanceCents - owedCents };
+  return { kind: 'net', cents: ledgerBalanceCents };
 }
 
 function stableNumber(text: string): number {

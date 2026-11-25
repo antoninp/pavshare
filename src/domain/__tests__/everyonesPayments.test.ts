@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { RoomStatement } from '../calc';
+import { paidEnough, type RoomStatement } from '../calc';
 import { everyonesPayments, standingOf } from '../everyonesPayments';
 import type { Payment } from '../types';
 
@@ -12,9 +12,9 @@ function statement(roomId: string, due: number, paid = 0, kept = 0): RoomStateme
     totalDueCents: due,
     directDueCents: 0,
     paidCents: paid,
-    uncheckedCents: 0,
     keptCents: kept,
     balanceCents: due - paid - kept,
+    ...paidEnough(due - paid - kept, paid),
     occupancy: { persons: 1, occupiedDays: 30 },
   };
 }
@@ -42,6 +42,11 @@ describe('standingOf', () => {
 
   it('counts a room that paid more than its share as paid', () => {
     expect(standingOf(statement('tessa', 5000, 6000))).toEqual({ kind: 'paid' });
+  });
+
+  it('counts a room within a dollar as paid, and says how short', () => {
+    expect(standingOf(statement('tessa', 5000, 4981))).toEqual({ kind: 'paid', shortCents: 19 });
+    expect(standingOf(statement('tessa', 5000, 3900))).toEqual({ kind: 'owes', cents: 1100 });
   });
 });
 

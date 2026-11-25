@@ -133,7 +133,7 @@ export default function PeriodsView({ household }: { household: Household }) {
                             <span className="tabular">{formatMoney(result.outstandingCents, symbol)}</span> to collect
                           </>
                         ) : (
-                          <span className="font-medium text-emerald-700">all collected</span>
+                          <span className="font-medium text-emerald-700">Everyone's paid</span>
                         )}
                       </div>
                     )}
@@ -182,7 +182,5 @@ export default function PeriodsView({ household }: { household: Household }) {
 }
 
 export function StatusBadge({ status }: { status: BillPeriod['status'] }) {
-  if (status === 'draft') return <Badge tone="amber">draft</Badge>;
-  if (status === 'published') return <Badge tone="night">published</Badge>;
-  return <Badge tone="green">closed</Badge>;
+  return status === 'draft' ? <Badge tone="amber">draft</Badge> : null;
 }

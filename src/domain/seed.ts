@@ -43,11 +43,11 @@ export function buildSeedData(): HouseholdData {
         startDate: '2026-06-06',
         endDate: '2026-07-07',
         daysInPeriod: 32,
-        status: 'closed',
+        status: 'published',
         createdAt: now,
         updatedAt: now,
         occupancy: {},
-        notes: 'Example of a month that has been collected and closed.',
+        notes: 'Example of a month that has been collected.',
         charges: [
           {
             id: 'charge-2026-07-elec',

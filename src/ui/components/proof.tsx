@@ -127,11 +127,13 @@ export function LandlordRow({
   paid,
   text,
   receipt,
+  action,
   onView,
 }: {
   paid: boolean;
   text: ReactNode;
   receipt?: Attachment;
+  action?: ReactNode;
   onView: (file: Attachment) => void;
 }) {
   const body = (
@@ -140,7 +142,7 @@ export function LandlordRow({
         <HouseIcon className={`size-[18px] shrink-0 ${paid ? 'text-emerald-600' : 'text-ink-400'}`} />
         <span className="min-w-0">{text}</span>
       </span>
-      {receipt && <ProofLabel />}
+      {receipt ? <ProofLabel /> : action && <span className="shrink-0">{action}</span>}
     </>
   );
   const className = 'flex w-full items-center justify-between gap-3 rounded-xl bg-ink-50 px-3.5 py-2.5 text-left text-sm';

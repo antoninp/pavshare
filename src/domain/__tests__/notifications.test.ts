@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computePeriod, type PeriodResult } from '../calc';
-import { buildNotifications, unseenCount, type NotificationInput } from '../notifications';
+import { buildNotifications, unseenCount, whereTo, type Notification, type NotificationInput } from '../notifications';
 import type { BillPeriod, Payment, Room, UserProfile } from '../types';
 
 const rooms: Room[] = [
@@ -60,8 +60,71 @@ function input(periods: BillPeriod[], payments: Payment[], who: 'otis' | 'ruby')
     roomId: who === 'otis' ? 'otis' : 'ruby-room',
     collects: (p) => p.collectorUid === (who === 'otis' ? 'otis-login' : 'ruby'),
     symbol: '$',
+    landlord: 'Example Property',
   };
 }
+
+describe('whereTo', () => {
+  const note = (kind: Notification['kind']): Notification => ({ id: 'x', kind, at: '', text: '', periodId: 'water-aug' });
+
+  it('opens the bill on My share for the landlord nudge, where the screenshot is added', () => {
+    expect(whereTo(note('payLandlord'), true)).toEqual({ tab: 'mine', id: 'water-aug' });
+  });
+
+  it('takes a payment to Collect, and anything else to the bills', () => {
+    expect(whereTo(note('claim'), true)).toEqual({ tab: 'collect', id: null });
+    expect(whereTo(note('bill'), true)).toEqual({ tab: 'bills', id: null });
+    expect(whereTo(note('bill'), false)).toEqual({ tab: 'mine', id: null });
+  });
+});
+
+describe('the landlord nudge', () => {
+  const everyone = [
+    payment({ id: 'a' }),
+    payment({ id: 'b', roomId: 'ruby-room', recordedBy: 'ruby', recordedAt: '2026-08-27T10:00:00Z' }),
+  ];
+  const nudges = (periods: BillPeriod[], payments: Payment[], who: 'otis' | 'ruby') =>
+    buildNotifications(input(periods, payments, who)).filter((n) => n.kind === 'payLandlord');
+
+  it('tells the collector once everyone has paid and the landlord has not been', () => {
+    expect(nudges([bill()], everyone, 'ruby')).toEqual([
+      {
+        id: 'payLandlord:water-aug',
+        kind: 'payLandlord',
+        at: '2026-08-27T10:00:00Z',
+        text: 'Everyone has paid Water August 2026. Add your screenshot of paying Example Property.',
+        periodId: 'water-aug',
+      },
+    ]);
+  });
+
+  it('says nothing while someone still owes', () => {
+    expect(nudges([bill()], [everyone[0]!], 'ruby')).toEqual([]);
+  });
+
+  it('takes it back when a payment turns out never to have arrived', () => {
+    const bounced = [everyone[0]!, { ...everyone[1]!, status: 'rejected' as const }];
+    expect(nudges([bill()], bounced, 'ruby')).toEqual([]);
+  });
+
+  it('says nothing once the landlord payment is recorded', () => {
+    const paid = bill({
+      settlement: { paidTo: 'Example Property', amountCents: 40_000, paidOn: '2026-09-01', recordedBy: 'wren', recordedAt: '2026-09-01T12:00:00Z' },
+    });
+    expect(nudges([paid], everyone, 'ruby')).toEqual([]);
+  });
+
+  it('is only for whoever collects the bill', () => {
+    expect(nudges([bill()], everyone, 'otis')).toEqual([]);
+  });
+
+  it('says nothing about a bill from before bills named a collector', () => {
+    const input_ = input([bill({ collectorUid: undefined })], everyone, 'ruby');
+    expect(
+      buildNotifications({ ...input_, collects: () => true }).filter((n) => n.kind === 'payLandlord'),
+    ).toEqual([]);
+  });
+});
 
 describe('buildNotifications', () => {
   it('tells a housemate about a new bill, with their share', () => {
@@ -138,7 +201,7 @@ describe('buildNotifications', () => {
     const forRuby = buildNotifications(input([bill()], [claim], 'ruby'));
     expect(forRuby.map((n) => n.kind)).toContain('claim');
     expect(forRuby.find((n) => n.kind === 'claim')!.text).toBe(
-      'Otis says they paid $200.00 for Water August 2026.',
+      'Otis paid $200.00 for Water August 2026.',
     );
 
     const wrensBill = bill({ collectorUid: 'wren' });

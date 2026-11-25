@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { buildLedger, computePeriod, daysBetween, daysHere, occupancyFor, splitCharge } from '../calc';
+import {
+  NEAR_ENOUGH_CENTS,
+  acrossBills,
+  buildLedger,
+  computePeriod,
+  daysBetween,
+  daysHere,
+  occupancyFor,
+  paidEnough,
+  paidOnGap,
+  splitCharge,
+} from '../calc';
 import { HOUSE_A, HOUSE_B, buildSeedData } from '../seed';
 import type { BillPeriod, Charge, Payment, Room } from '../types';
 
@@ -258,21 +269,17 @@ describe('payments and balances', () => {
 
     const marlo = result.statements.find((s) => s.roomId === 'r1')!;
     expect(marlo.paidCents).toBe(1_500);
-    expect(marlo.uncheckedCents).toBe(0);
     expect(marlo.balanceCents).toBe(500);
 
     const tessa = result.statements.find((s) => s.roomId === 'r2')!;
     expect(tessa.paidCents).toBe(2_000);
-    expect(tessa.uncheckedCents).toBe(2_000);
     expect(tessa.balanceCents).toBe(0);
 
     const third = result.statements.find((s) => s.roomId === 'r3')!;
     expect(third.paidCents).toBe(0);
-    expect(third.uncheckedCents).toBe(0);
     expect(third.balanceCents).toBe(3_000);
 
     expect(result.collectedCents).toBe(3_500);
-    expect(result.uncheckedCents).toBe(2_000);
     expect(result.outstandingCents).toBe(12_500);
   });
 
@@ -424,5 +431,79 @@ describe('daysBetween', () => {
     expect(daysBetween('2028-02-01', '2028-03-01')).toBe(30);
     expect(daysBetween('2026-08-05', '2026-07-08')).toBe(0);
     expect(daysBetween('nonsense', '2026-08-05')).toBe(0);
+  });
+});
+
+describe('near enough', () => {
+  function payment(overrides: Partial<Payment>): Payment {
+    return {
+      id: 'pay1',
+      periodId: 'p1',
+      roomId: 'r1',
+      amountCents: 2_000,
+      paidOn: '2026-08-20',
+      status: 'claimed',
+      recordedBy: 'uid',
+      recordedAt: '',
+      ...overrides,
+    };
+  }
+
+  it('settles a share paid to within $1, and says how short', () => {
+    expect(NEAR_ENOUGH_CENTS).toBe(100);
+    expect(paidEnough(19, 5_000)).toEqual({ settled: true, shortCents: 19 });
+    expect(paidEnough(100, 5_000)).toEqual({ settled: true, shortCents: 100 });
+    expect(paidEnough(101, 5_000)).toEqual({ settled: false, shortCents: 0 });
+    expect(paidEnough(0, 5_000)).toEqual({ settled: true, shortCents: 0 });
+    expect(paidEnough(-81, 5_100)).toEqual({ settled: true, shortCents: 0 });
+  });
+
+  it('never settles a share nothing has been paid towards, however small', () => {
+    expect(paidEnough(80, 0)).toEqual({ settled: false, shortCents: 0 });
+  });
+
+  it('counts a near-enough share as paid on the bill', () => {
+    const result = computePeriod(period([charge({ amountCents: 16_000 })]), rooms, [
+      payment({ roomId: 'r1', amountCents: 1_950 }),
+    ]);
+    const marlo = result.statements.find((s) => s.roomId === 'r1')!;
+    expect(marlo.balanceCents).toBe(50);
+    expect(marlo.settled).toBe(true);
+    expect(marlo.shortCents).toBe(50);
+    expect(result.outstandingCents).toBe(14_000);
+    expect(result.statements.find((s) => s.roomId === 'r2')!.settled).toBe(false);
+  });
+
+  it("does not let one room's overpayment hide another's debt", () => {
+    const result = computePeriod(period([charge({ amountCents: 16_000 })]), rooms, [
+      payment({ id: 'a', roomId: 'r1', amountCents: 4_000 }),
+    ]);
+    expect(result.collectibleCents - result.collectedCents).toBe(12_000);
+    expect(result.outstandingCents).toBe(14_000);
+  });
+
+  it('carries settled and short into the ledger', () => {
+    const p = period([charge({ amountCents: 16_000 })]);
+    const ledger = buildLedger('r1', [p], rooms, [payment({ roomId: 'r1', amountCents: 1_950 })]);
+    expect(ledger.entries[0]).toMatchObject({ settled: true, shortCents: 50, balanceCents: 50 });
+  });
+
+  it('sets what was paid to the landlord against the bill and what came in', () => {
+    expect(paidOnGap(42_000, 40_000, 40_000, 0)).toEqual({ overCents: 2_000, toComeInCents: 0 });
+    expect(paidOnGap(40_000, 40_000, 35_000, 5_000)).toEqual({ overCents: 0, toComeInCents: 5_000 });
+    expect(paidOnGap(42_000, 40_000, 39_000, 1_000)).toEqual({ overCents: 2_000, toComeInCents: 1_000 });
+    expect(paidOnGap(30_000, 40_000, 40_000, 0)).toEqual({ overCents: 0, toComeInCents: 0 });
+  });
+
+  it('counts nothing as still to come in from rooms whose shortfall counted as paid', () => {
+    expect(paidOnGap(40_000, 40_000, 39_810, 0)).toEqual({ overCents: 0, toComeInCents: 0 });
+    expect(paidOnGap(40_000, 40_000, 34_970, 5_000)).toEqual({ overCents: 0, toComeInCents: 5_000 });
+  });
+
+  it('sums what is left across bills', () => {
+    expect(acrossBills(-62, 0)).toEqual({ kind: 'credit', cents: 62 });
+    expect(acrossBills(5_240, 5_000)).toEqual({ kind: 'short', cents: 240 });
+    expect(acrossBills(4_900, 5_000)).toEqual({ kind: 'net', cents: 4_900 });
+    expect(acrossBills(5_000, 5_000)).toBeNull();
   });
 });
