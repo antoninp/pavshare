@@ -268,21 +268,17 @@ describe('payments and balances', () => {
 
     const marlo = result.statements.find((s) => s.roomId === 'r1')!;
     expect(marlo.paidCents).toBe(1_500);
-    expect(marlo.uncheckedCents).toBe(0);
     expect(marlo.balanceCents).toBe(500);
 
     const tessa = result.statements.find((s) => s.roomId === 'r2')!;
     expect(tessa.paidCents).toBe(2_000);
-    expect(tessa.uncheckedCents).toBe(2_000);
     expect(tessa.balanceCents).toBe(0);
 
     const third = result.statements.find((s) => s.roomId === 'r3')!;
     expect(third.paidCents).toBe(0);
-    expect(third.uncheckedCents).toBe(0);
     expect(third.balanceCents).toBe(3_000);
 
     expect(result.collectedCents).toBe(3_500);
-    expect(result.uncheckedCents).toBe(2_000);
     expect(result.outstandingCents).toBe(12_500);
   });
 

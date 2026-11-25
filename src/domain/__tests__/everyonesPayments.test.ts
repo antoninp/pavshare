@@ -12,7 +12,6 @@ function statement(roomId: string, due: number, paid = 0, kept = 0): RoomStateme
     totalDueCents: due,
     directDueCents: 0,
     paidCents: paid,
-    uncheckedCents: 0,
     keptCents: kept,
     balanceCents: due - paid - kept,
     ...paidEnough(due - paid - kept, paid),

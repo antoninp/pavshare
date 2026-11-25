@@ -32,7 +32,6 @@ export interface RoomStatement {
   totalDueCents: number;
   directDueCents: number;
   paidCents: number;
-  uncheckedCents: number;
   keptCents: number;
   balanceCents: number;
   settled: boolean;
@@ -62,7 +61,6 @@ export interface PeriodResult {
   billedCents: number;
   collectibleCents: number;
   collectedCents: number;
-  uncheckedCents: number;
   outstandingCents: number;
   warnings: string[];
 }
@@ -160,9 +158,6 @@ export function computePeriod(
       }
       const mine = periodPayments.filter((p) => p.roomId === room.id);
       const paidCents = sum(mine.filter((p) => p.status !== 'rejected').map((p) => p.amountCents));
-      const uncheckedCents = sum(
-        mine.filter((p) => p.status === 'claimed').map((p) => p.amountCents),
-      );
       const keptCents = room.id === collectorRoomId ? Math.max(0, totalDueCents - paidCents) : 0;
       const balanceCents = totalDueCents - paidCents - keptCents;
       return {
@@ -173,7 +168,6 @@ export function computePeriod(
         totalDueCents,
         directDueCents,
         paidCents,
-        uncheckedCents,
         keptCents,
         balanceCents,
         ...paidEnough(balanceCents, paidCents),
@@ -184,7 +178,6 @@ export function computePeriod(
   const billedCents = sum(period.charges.map((c) => c.amountCents));
   const collectibleCents = sum(statements.map((s) => s.totalDueCents));
   const collectedCents = sum(statements.map((s) => s.paidCents + s.keptCents));
-  const uncheckedCents = sum(statements.map((s) => s.uncheckedCents));
 
   return {
     periodId: period.id,
@@ -195,7 +188,6 @@ export function computePeriod(
     billedCents,
     collectibleCents,
     collectedCents,
-    uncheckedCents,
     outstandingCents: sum(statements.filter((s) => !s.settled).map((s) => s.balanceCents)),
     warnings: warningsFor(period, charges),
   };
