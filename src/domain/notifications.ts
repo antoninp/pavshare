@@ -104,9 +104,9 @@ export function buildNotifications(input: NotificationInput): Notification[] {
   }
 
   for (const period of periods) {
-    if (!awaitsReceipt(period) || !collects(period)) continue;
     const result = resultsById.get(period.id);
-    if (!result || result.collectibleCents === 0 || result.outstandingCents > 0) continue;
+    if (!result || !awaitsReceipt(period, result.collectibleCents) || !collects(period)) continue;
+    if (result.outstandingCents > 0) continue;
     const counted = payments.filter((p) => p.periodId === period.id && p.status !== 'rejected');
     if (counted.length === 0) continue;
     out.push({
@@ -119,6 +119,15 @@ export function buildNotifications(input: NotificationInput): Notification[] {
   }
 
   return out.sort((a, b) => b.at.localeCompare(a.at));
+}
+
+export function whereTo(
+  notification: Notification,
+  runsBills: boolean,
+): { tab: 'collect' | 'bills' | 'mine'; id: string | null } {
+  if (notification.kind === 'claim') return { tab: 'collect', id: null };
+  if (notification.kind === 'payLandlord') return { tab: 'mine', id: notification.periodId };
+  return { tab: runsBills ? 'bills' : 'mine', id: null };
 }
 
 export function unseenCount(notifications: Notification[], seenAt: string | undefined): number {

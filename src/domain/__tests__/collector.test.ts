@@ -88,16 +88,20 @@ describe('awaitsReceipt', () => {
   const paid = { paidTo: 'Example Property', amountCents: 1, paidOn: '2026-09-01', recordedBy: 'ruby', recordedAt: '2026-09-01T00:00:00Z' };
 
   it('wants the receipt for a published bill that names its collector and is not paid on', () => {
-    expect(awaitsReceipt(bill({ collectorUid: 'ruby' }))).toBe(true);
+    expect(awaitsReceipt(bill({ collectorUid: 'ruby' }), 40_000)).toBe(true);
   });
 
   it('wants nothing once it is paid on, or while it is a draft', () => {
-    expect(awaitsReceipt(bill({ collectorUid: 'ruby', settlement: paid }))).toBe(false);
-    expect(awaitsReceipt(bill({ collectorUid: 'ruby', status: 'draft' }))).toBe(false);
+    expect(awaitsReceipt(bill({ collectorUid: 'ruby', settlement: paid }), 40_000)).toBe(false);
+    expect(awaitsReceipt(bill({ collectorUid: 'ruby', status: 'draft' }), 40_000)).toBe(false);
   });
 
   it('leaves bills from before bills named a collector alone: they came before receipts were kept', () => {
-    expect(awaitsReceipt(bill())).toBe(false);
+    expect(awaitsReceipt(bill(), 40_000)).toBe(false);
+  });
+
+  it('wants nothing for a bill with nothing to collect, like one paid straight to the supplier', () => {
+    expect(awaitsReceipt(bill({ collectorUid: 'wren' }), 0)).toBe(false);
   });
 });
 

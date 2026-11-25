@@ -271,10 +271,14 @@ export function paidOnGap(
   paidOnCents: number,
   collectibleCents: number,
   collectedCents: number,
+  outstandingCents: number,
 ): { overCents: number; toComeInCents: number } {
   return {
     overCents: Math.max(0, paidOnCents - collectibleCents),
-    toComeInCents: Math.max(0, Math.min(paidOnCents, collectibleCents) - collectedCents),
+    toComeInCents: Math.max(
+      0,
+      Math.min(Math.min(paidOnCents, collectibleCents) - collectedCents, outstandingCents),
+    ),
   };
 }
 

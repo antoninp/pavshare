@@ -128,7 +128,9 @@ export default function RoomView({
   };
 
   const awaitingReceipt = (bill: Bill) =>
-    access.runBills && awaitsReceipt(bill.period) && bill.period.collectorUid === auth.user?.uid;
+    access.runBills &&
+    awaitsReceipt(bill.period, bill.result.collectibleCents) &&
+    bill.period.collectorUid === auth.user?.uid;
   const current = bills.filter((b) => !b.statement.settled || awaitingReceipt(b));
   const shown = current.length > 0 ? current : bills.slice(-1);
   const owed = open.reduce((a, b) => a + b.statement.balanceCents, 0);

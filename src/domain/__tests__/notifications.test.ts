@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { computePeriod, type PeriodResult } from '../calc';
-import { buildNotifications, unseenCount, type NotificationInput } from '../notifications';
+import { buildNotifications, unseenCount, whereTo, type Notification, type NotificationInput } from '../notifications';
 import type { BillPeriod, Payment, Room, UserProfile } from '../types';
 
 const rooms: Room[] = [
@@ -63,6 +63,20 @@ function input(periods: BillPeriod[], payments: Payment[], who: 'otis' | 'ruby')
     landlord: 'Example Property',
   };
 }
+
+describe('whereTo', () => {
+  const note = (kind: Notification['kind']): Notification => ({ id: 'x', kind, at: '', text: '', periodId: 'water-aug' });
+
+  it('opens the bill on My share for the landlord nudge, where the screenshot is added', () => {
+    expect(whereTo(note('payLandlord'), true)).toEqual({ tab: 'mine', id: 'water-aug' });
+  });
+
+  it('takes a payment to Collect, and anything else to the bills', () => {
+    expect(whereTo(note('claim'), true)).toEqual({ tab: 'collect', id: null });
+    expect(whereTo(note('bill'), true)).toEqual({ tab: 'bills', id: null });
+    expect(whereTo(note('bill'), false)).toEqual({ tab: 'mine', id: null });
+  });
+});
 
 describe('the landlord nudge', () => {
   const everyone = [

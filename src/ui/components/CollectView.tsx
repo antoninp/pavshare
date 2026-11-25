@@ -340,6 +340,7 @@ export default function CollectView({ household }: { household: Household }) {
                 parts={result ? houseParts(result, data.houses) : []}
                 collectedCents={result?.collectedCents ?? 0}
                 collectibleCents={result?.collectibleCents ?? 0}
+                outstandingCents={result?.outstandingCents ?? 0}
                 receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
                 symbol={symbol}
                 locale={locale}
@@ -765,6 +766,7 @@ function PaidOnCard({
   parts,
   collectedCents,
   collectibleCents,
+  outstandingCents,
   receipt,
   symbol,
   locale,
@@ -778,6 +780,7 @@ function PaidOnCard({
   parts: HousePart[];
   collectedCents: number;
   collectibleCents: number;
+  outstandingCents: number;
   receipt?: Attachment;
   symbol: string;
   locale: string;
@@ -788,7 +791,9 @@ function PaidOnCard({
   onView: (file: Attachment) => void;
 }) {
   const settlement = period.settlement;
-  const gap = settlement ? paidOnGap(settlement.amountCents, collectibleCents, collectedCents) : null;
+  const gap = settlement
+    ? paidOnGap(settlement.amountCents, collectibleCents, collectedCents, outstandingCents)
+    : null;
 
   return (
     <Card title="Paid to the landlord">

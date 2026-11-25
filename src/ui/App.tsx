@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { closeInTab, switchTo, useRoute } from './history';
+import { closeInTab, openInTab, switchTo, useRoute } from './history';
+import { whereTo } from '../domain/notifications';
 import { heightInto } from './pinned';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
 import { DemoBackend } from '../storage';
@@ -329,9 +330,11 @@ export default function App() {
               )}
               <NotificationBell
                 household={household}
-                onOpen={(notification) =>
-                  go(notification.kind === 'claim' ? 'collect' : access.runBills ? 'bills' : 'mine')
-                }
+                onOpen={(notification) => {
+                  const to = whereTo(notification, access.runBills);
+                  if (to.id) openInTab(to);
+                  else go(to.tab);
+                }}
               />
               <IconButton onNight label="Your account" onClick={() => setAccountOpen(true)}>
                 <span className="inline-flex size-8 items-center justify-center rounded-full bg-wall font-display text-[13px] font-semibold text-night">

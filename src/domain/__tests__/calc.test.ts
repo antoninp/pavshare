@@ -489,10 +489,15 @@ describe('near enough', () => {
   });
 
   it('sets what was paid to the landlord against the bill and what came in', () => {
-    expect(paidOnGap(42_000, 40_000, 40_000)).toEqual({ overCents: 2_000, toComeInCents: 0 });
-    expect(paidOnGap(40_000, 40_000, 35_000)).toEqual({ overCents: 0, toComeInCents: 5_000 });
-    expect(paidOnGap(42_000, 40_000, 39_000)).toEqual({ overCents: 2_000, toComeInCents: 1_000 });
-    expect(paidOnGap(30_000, 40_000, 40_000)).toEqual({ overCents: 0, toComeInCents: 0 });
+    expect(paidOnGap(42_000, 40_000, 40_000, 0)).toEqual({ overCents: 2_000, toComeInCents: 0 });
+    expect(paidOnGap(40_000, 40_000, 35_000, 5_000)).toEqual({ overCents: 0, toComeInCents: 5_000 });
+    expect(paidOnGap(42_000, 40_000, 39_000, 1_000)).toEqual({ overCents: 2_000, toComeInCents: 1_000 });
+    expect(paidOnGap(30_000, 40_000, 40_000, 0)).toEqual({ overCents: 0, toComeInCents: 0 });
+  });
+
+  it('counts nothing as still to come in from rooms whose shortfall counted as paid', () => {
+    expect(paidOnGap(40_000, 40_000, 39_810, 0)).toEqual({ overCents: 0, toComeInCents: 0 });
+    expect(paidOnGap(40_000, 40_000, 34_970, 5_000)).toEqual({ overCents: 0, toComeInCents: 5_000 });
   });
 
   it('sums what is left across bills', () => {
