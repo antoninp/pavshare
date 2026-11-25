@@ -267,6 +267,17 @@ export function buildLedger(
   return { roomId, entries, balanceCents: running };
 }
 
+export function paidOnGap(
+  paidOnCents: number,
+  collectibleCents: number,
+  collectedCents: number,
+): { overCents: number; toComeInCents: number } {
+  return {
+    overCents: Math.max(0, paidOnCents - collectibleCents),
+    toComeInCents: Math.max(0, Math.min(paidOnCents, collectibleCents) - collectedCents),
+  };
+}
+
 export type AcrossBills = { kind: 'credit' | 'short' | 'net'; cents: number };
 
 export function acrossBills(ledgerBalanceCents: number, owedCents: number): AcrossBills | null {

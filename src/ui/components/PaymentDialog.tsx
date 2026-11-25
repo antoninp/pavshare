@@ -178,13 +178,18 @@ export default function PaymentDialog({
           hint: `The amount and date are read from it, and ${collector ?? 'whoever collects'} sees it beside your payment.`,
         };
 
+  const differs = defaultAmountCents > 0 && cents > 0 && cents !== defaultAmountCents;
   const share =
-    defaultAmountCents > 0 && cents > 0 && cents !== defaultAmountCents
-      ? asksPayee
-        ? `The house's share of this bill is ${formatMoney(defaultAmountCents, symbol)}.`
-        : forSomeoneElse
-          ? `Their share still to pay is ${formatMoney(defaultAmountCents, symbol)}.`
-          : `Your share still to pay is ${formatMoney(defaultAmountCents, symbol)}.`
+    differs && !asksPayee
+      ? forSomeoneElse
+        ? `Their share still to pay is ${formatMoney(defaultAmountCents, symbol)}.`
+        : `Your share still to pay is ${formatMoney(defaultAmountCents, symbol)}.`
+      : undefined;
+  const offBill =
+    differs && asksPayee
+      ? `${formatMoney(Math.abs(cents - defaultAmountCents), symbol)} ${
+          cents > defaultAmountCents ? 'more' : 'less'
+        } than this bill, which is ${formatMoney(defaultAmountCents, symbol)}.`
       : undefined;
 
   const twice = !asksPayee
@@ -334,6 +339,7 @@ export default function PaymentDialog({
           )}
 
           {notice && <Banner tone="warn">{notice}</Banner>}
+          {offBill && <Banner tone="warn">{offBill}</Banner>}
           {asksPayee && (
             <Field label="Paid to">
               <input

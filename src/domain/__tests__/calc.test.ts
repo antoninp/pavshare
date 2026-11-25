@@ -8,6 +8,7 @@ import {
   daysHere,
   occupancyFor,
   paidEnough,
+  paidOnGap,
   splitCharge,
 } from '../calc';
 import { HOUSE_A, HOUSE_B, buildSeedData } from '../seed';
@@ -485,6 +486,13 @@ describe('near enough', () => {
     const p = period([charge({ amountCents: 16_000 })]);
     const ledger = buildLedger('r1', [p], rooms, [payment({ roomId: 'r1', amountCents: 1_950 })]);
     expect(ledger.entries[0]).toMatchObject({ settled: true, shortCents: 50, balanceCents: 50 });
+  });
+
+  it('sets what was paid to the landlord against the bill and what came in', () => {
+    expect(paidOnGap(42_000, 40_000, 40_000)).toEqual({ overCents: 2_000, toComeInCents: 0 });
+    expect(paidOnGap(40_000, 40_000, 35_000)).toEqual({ overCents: 0, toComeInCents: 5_000 });
+    expect(paidOnGap(42_000, 40_000, 39_000)).toEqual({ overCents: 2_000, toComeInCents: 1_000 });
+    expect(paidOnGap(30_000, 40_000, 40_000)).toEqual({ overCents: 0, toComeInCents: 0 });
   });
 
   it('sums what is left across bills', () => {

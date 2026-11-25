@@ -1,7 +1,7 @@
 /** Chasing the money, both ways round. */
 
 import { useMemo, useState, type ReactNode } from 'react';
-import type { RoomStatement } from '../../domain/calc';
+import { paidOnGap, type RoomStatement } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
@@ -9,6 +9,7 @@ import type { Backend } from '../../storage/backend';
 import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
+import PaidOnDialog from './PaidOnDialog';
 import PaymentDialog from './PaymentDialog';
 import PaymentRow from './PaymentRow';
 import { AddProofTile, LandlordRow, ProofThumb } from './proof';
@@ -26,8 +27,6 @@ import {
 } from './icons';
 import { Banner, BillName, Button, Card, Empty, Field, formatDate, IconButton, inputClass } from './primitives';
 import { BillMark } from './utilityColors';
-
-const DEFAULT_PAYEE = 'Example Property';
 
 export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, access, collects, collectorOf, myRoomId, lookOf } = household;
@@ -58,16 +57,6 @@ export default function CollectView({ household }: { household: Household }) {
         .filter((p) => p.periodId === active?.id)
         .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
     [data.payments, active?.id],
-  );
-
-  const lastPayee = useMemo(
-    () =>
-      data.settings.landlord?.trim() ||
-      (periods
-        .flatMap((p) => (p.settlement ? [p.settlement] : []))
-        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]?.paidTo ??
-        DEFAULT_PAYEE),
-    [periods, data.settings.landlord],
   );
 
   const review = async (payment: Payment, status: Payment['status'], reviewNote?: string) => {
@@ -161,39 +150,6 @@ export default function CollectView({ household }: { household: Household }) {
     }
 
     setRecordingFor(null);
-  };
-
-  const recordPaidOn = async (
-    amountCents: number,
-    paidOn: string,
-    method: string,
-    note: string,
-    proof: File | undefined,
-    paidTo: string,
-  ) => {
-    if (!backend || !active) return;
-    if (proof) {
-      const taken = data.attachments.map((a) => a.name);
-      const named = new File([proof], billFileName(`${active.label} paid to ${paidTo}`, proof.name, taken), {
-        type: proof.type,
-      });
-      await backend.addAttachment(active.id, named, { receipt: true });
-    }
-    const now = new Date().toISOString();
-    await backend.savePeriod({
-      ...active,
-      settlement: {
-        paidTo,
-        amountCents,
-        paidOn,
-        method: method || undefined,
-        note: note || undefined,
-        recordedBy: auth.user?.uid ?? 'unknown',
-        recordedAt: now,
-      },
-      updatedAt: now,
-    });
-    setPayingOn(false);
   };
 
   const removePaidOn = async () => {
@@ -383,6 +339,7 @@ export default function CollectView({ household }: { household: Household }) {
                 period={active}
                 parts={result ? houseParts(result, data.houses) : []}
                 collectedCents={result?.collectedCents ?? 0}
+                collectibleCents={result?.collectibleCents ?? 0}
                 receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
                 symbol={symbol}
                 locale={locale}
@@ -474,16 +431,7 @@ export default function CollectView({ household }: { household: Household }) {
       )}
 
       {payingOn && active && (
-        <PaymentDialog
-          symbol={symbol}
-          locale={locale}
-          title="Record paying the bill"
-          periodLabel={active.label}
-          paidTo={lastPayee}
-          defaultAmountCents={result?.collectibleCents ?? 0}
-          onCancel={() => setPayingOn(false)}
-          onSubmit={recordPaidOn}
-        />
+        <PaidOnDialog household={household} period={active} onClose={() => setPayingOn(false)} />
       )}
 
       {acting && (
@@ -816,6 +764,7 @@ function PaidOnCard({
   period,
   parts,
   collectedCents,
+  collectibleCents,
   receipt,
   symbol,
   locale,
@@ -828,6 +777,7 @@ function PaidOnCard({
   period: Household['periods'][number];
   parts: HousePart[];
   collectedCents: number;
+  collectibleCents: number;
   receipt?: Attachment;
   symbol: string;
   locale: string;
@@ -838,6 +788,7 @@ function PaidOnCard({
   onView: (file: Attachment) => void;
 }) {
   const settlement = period.settlement;
+  const gap = settlement ? paidOnGap(settlement.amountCents, collectibleCents, collectedCents) : null;
 
   return (
     <Card title="Paid to the landlord">
@@ -861,10 +812,14 @@ function PaidOnCard({
                 </>
               }
             />
-            {collectedCents < settlement.amountCents && (
+            {gap && gap.overCents > 0 && (
+              <p className="text-xs font-medium text-amber-700">
+                {formatMoney(gap.overCents, symbol)} more than the bill.
+              </p>
+            )}
+            {gap && gap.toComeInCents > 0 && (
               <p className="text-xs text-ink-600">
-                {formatMoney(settlement.amountCents - collectedCents, symbol)} still to come in from
-                the house.
+                {formatMoney(gap.toComeInCents, symbol)} still to come in from the house.
               </p>
             )}
             <div className="flex flex-wrap items-center justify-between gap-2">

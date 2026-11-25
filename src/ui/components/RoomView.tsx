@@ -13,6 +13,7 @@ import { closeInTab, openInTab, useRoute } from '../history';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import InlineFile from './InlineFile';
+import PaidOnDialog from './PaidOnDialog';
 import PaymentDialog from './PaymentDialog';
 import { moneyFor } from '../../domain/whatFor';
 import PaymentRow from './PaymentRow';
@@ -33,8 +34,9 @@ export default function RoomView({
 }: {
   household: Household;
 }) {
-  const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, collectorOf, lookOf } = household;
+  const { data, periods, resultsById, ledgerFor, myRoomId, backend, auth, access, collectorOf, lookOf } = household;
   const [paying, setPaying] = useState<string | null>(null);
+  const [payingOn, setPayingOn] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const route = useRoute();
   const openId = route.tab === 'mine' ? route.id : null;
@@ -142,6 +144,9 @@ export default function RoomView({
   const opened = bills.find((b) => b.period.id === openId);
   const onPage = new Set(shown.map((b) => b.period.id));
   const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
+  const paysOn = (period: BillPeriod) =>
+    period.collectorUid ? period.collectorUid === auth.user?.uid : access.runBills;
+
   const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
       key={bill.period.id}
@@ -156,9 +161,15 @@ export default function RoomView({
       receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
       invoices={invoicesFor(bill.period.id)}
       onPay={() => setPaying(bill.period.id)}
+      onPaidOn={
+        backend && access.runBills && paysOn(bill.period) && !bill.period.settlement
+          ? () => setPayingOn(bill.period.id)
+          : undefined
+      }
       onView={setPreview}
     />
   );
+  const payingOnPeriod = periods.find((p) => p.id === payingOn);
 
   const invoices = opened ? invoicesFor(opened.period.id) : [];
   const everyone = opened
@@ -363,6 +374,10 @@ export default function RoomView({
 
       {preview && backend && (
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
+      )}
+
+      {payingOnPeriod && (
+        <PaidOnDialog household={household} period={payingOnPeriod} onClose={() => setPayingOn(null)} />
       )}
 
       {payingBill && (
@@ -608,6 +623,7 @@ function BillCard({
   detail = false,
   onOpen,
   onPay,
+  onPaidOn,
   onView,
 }: {
   bill: Bill;
@@ -621,6 +637,7 @@ function BillCard({
   detail?: boolean;
   onOpen?: () => void;
   onPay: () => void;
+  onPaidOn?: () => void;
   onView: (file: Attachment) => void;
 }) {
   const { period, statement } = bill;
@@ -764,6 +781,7 @@ function BillCard({
               paid={!!settlement}
               receipt={receipt}
               onView={onView}
+              action={onPaidOn && <Button onClick={onPaidOn}>Add the screenshot</Button>}
               text={
                 settlement ? (
                   <>
