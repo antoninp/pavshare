@@ -5,7 +5,7 @@ import { formatMoney } from './money';
 import { firstName } from './names';
 import type { BillPeriod, Payment, UserProfile } from './types';
 
-export type NotificationKind = 'bill' | 'confirmed' | 'rejected' | 'landlord' | 'claim';
+export type NotificationKind = 'bill' | 'confirmed' | 'rejected' | 'landlord' | 'claim' | 'payLandlord';
 
 export interface Notification {
   id: string;
@@ -24,10 +24,11 @@ export interface NotificationInput {
   roomId: string | null;
   collects: (period: BillPeriod) => boolean;
   symbol: string;
+  landlord: string;
 }
 
 export function buildNotifications(input: NotificationInput): Notification[] {
-  const { periods, payments, users, resultsById, uid, roomId, collects, symbol } = input;
+  const { periods, payments, users, resultsById, uid, roomId, collects, symbol, landlord } = input;
   const nameOf = (id: string | undefined) => {
     const user = users.find((u) => u.uid === id);
     return user ? firstName(user) : 'The manager';
@@ -95,10 +96,25 @@ export function buildNotifications(input: NotificationInput): Notification[] {
         id: `claim:${payment.id}`,
         kind: 'claim',
         at: payment.recordedAt,
-        text: `${room?.roomName ?? 'A room'} says they paid ${formatMoney(payment.amountCents, symbol)} for ${period.label}.`,
+        text: `${room?.roomName ?? 'A room'} paid ${formatMoney(payment.amountCents, symbol)} for ${period.label}.`,
         periodId: period.id,
       });
     }
+  }
+
+  for (const period of periods) {
+    if (period.status === 'draft' || period.settlement || !collects(period)) continue;
+    const result = resultsById.get(period.id);
+    if (!result || result.collectibleCents === 0 || result.outstandingCents > 0) continue;
+    const counted = payments.filter((p) => p.periodId === period.id && p.status !== 'rejected');
+    if (counted.length === 0) continue;
+    out.push({
+      id: `payLandlord:${period.id}`,
+      kind: 'payLandlord',
+      at: counted.map((p) => p.recordedAt).sort().at(-1)!,
+      text: `Everyone has paid ${period.label}. Add your screenshot of paying ${landlord}.`,
+      periodId: period.id,
+    });
   }
 
   return out.sort((a, b) => b.at.localeCompare(a.at));

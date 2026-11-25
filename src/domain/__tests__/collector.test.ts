@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { collectorRoomOf, needsCollectorRoom, withCollectorRoom } from '../collector';
-import type { BillPeriod, UserProfile } from '../types';
+import { collectorRoomOf, landlordOf, needsCollectorRoom, withCollectorRoom } from '../collector';
+import type { BillPeriod, Settings, UserProfile } from '../types';
 
 const ruby: UserProfile = { uid: 'ruby', email: 'ruby@x', displayName: 'Ruby', role: 'manager', roomId: 'room-ruby' };
 const wren: UserProfile = { uid: 'wren', email: 'wren@x', displayName: 'Wren', role: 'manager', roomId: 'room-b' };
@@ -81,5 +81,26 @@ describe('needsCollectorRoom', () => {
     expect(needsCollectorRoom(withCollectorRoom(bill({ collectorUid: 'ruby' }), [ruby]), [ruby])).toBe(false);
     expect(needsCollectorRoom(bill(), [ruby])).toBe(false);
     expect(needsCollectorRoom(bill({ collectorUid: 'gone' }), [ruby])).toBe(false);
+  });
+});
+
+describe('landlordOf', () => {
+  const settings: Settings = { currencySymbol: '$', locale: 'en-NZ', payTo: '', householdName: 'Example Way' };
+  const paidTo = (name: string, recordedAt: string): BillPeriod =>
+    bill({ id: recordedAt, settlement: { paidTo: name, amountCents: 1, paidOn: '2026-09-01', recordedBy: 'ruby', recordedAt } });
+
+  it('is the landlord named in Settings', () => {
+    expect(landlordOf({ ...settings, landlord: '  Example Property  ' }, [paidTo('Someone else', '2026-09-01')])).toBe(
+      'Example Property',
+    );
+  });
+
+  it('is whoever was paid last, when Settings names nobody', () => {
+    const periods = [paidTo('Example Realty', '2026-08-01'), paidTo('Example Property', '2026-09-01')];
+    expect(landlordOf(settings, periods)).toBe('Example Property');
+  });
+
+  it('is Example Property before anything has been paid on', () => {
+    expect(landlordOf({ ...settings, landlord: '  ' }, [bill()])).toBe('Example Property');
   });
 });

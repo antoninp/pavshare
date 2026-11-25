@@ -5,7 +5,7 @@ import type { Payment } from './types';
 
 export type RoomStanding =
   | { kind: 'collects' }
-  | { kind: 'paid' }
+  | { kind: 'paid'; shortCents?: number }
   | { kind: 'owes'; cents: number };
 
 export interface RoomPayments {
@@ -17,9 +17,9 @@ export interface RoomPayments {
 }
 
 export function standingOf(statement: RoomStatement): RoomStanding {
-  if (statement.balanceCents > 0) return { kind: 'owes', cents: statement.balanceCents };
+  if (!statement.settled) return { kind: 'owes', cents: statement.balanceCents };
   if (statement.keptCents > 0) return { kind: 'collects' };
-  return { kind: 'paid' };
+  return statement.shortCents > 0 ? { kind: 'paid', shortCents: statement.shortCents } : { kind: 'paid' };
 }
 
 export function newestFirst(a: Payment, b: Payment): number {

@@ -44,6 +44,11 @@ describe('standingOf', () => {
   it('counts a room that paid more than its share as paid', () => {
     expect(standingOf(statement('tessa', 5000, 6000))).toEqual({ kind: 'paid' });
   });
+
+  it('counts a room within a dollar as paid, and says how short', () => {
+    expect(standingOf(statement('tessa', 5000, 4981))).toEqual({ kind: 'paid', shortCents: 19 });
+    expect(standingOf(statement('tessa', 5000, 3900))).toEqual({ kind: 'owes', cents: 1100 });
+  });
 });
 
 describe('everyonesPayments', () => {

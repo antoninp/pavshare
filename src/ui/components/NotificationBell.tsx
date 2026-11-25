@@ -7,6 +7,7 @@ import {
   type Notification,
   type NotificationKind,
 } from '../../domain/notifications';
+import { landlordOf } from '../../domain/collector';
 import type { Household } from '../useHousehold';
 import { AlertIcon, BanknoteIcon, BellIcon, CheckIcon, DocumentIcon, HouseIcon } from './icons';
 import { Button, formatDate, IconButton } from './primitives';
@@ -18,6 +19,7 @@ const ICONS: Record<NotificationKind, { icon: ReactNode; tone: string }> = {
   rejected: { icon: <AlertIcon className="size-[18px]" />, tone: 'bg-amber-50 text-amber-700' },
   landlord: { icon: <HouseIcon className="size-[18px]" />, tone: 'bg-ink-100 text-ink-700' },
   claim: { icon: <BanknoteIcon className="size-[18px]" />, tone: 'bg-emerald-50 text-emerald-700' },
+  payLandlord: { icon: <HouseIcon className="size-[18px]" />, tone: 'bg-amber-50 text-amber-700' },
 };
 
 export default function NotificationBell({
@@ -43,8 +45,9 @@ export default function NotificationBell({
         roomId: myRoomId,
         collects,
         symbol: data.settings.currencySymbol,
+        landlord: landlordOf(data.settings, data.periods),
       }),
-    [data.periods, data.payments, data.users, data.settings.currencySymbol, resultsById, auth.user?.uid, myRoomId, collects],
+    [data.periods, data.payments, data.users, data.settings, resultsById, auth.user?.uid, myRoomId, collects],
   );
 
   useEffect(() => {

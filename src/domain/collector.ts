@@ -1,6 +1,6 @@
 /** The room a bill's collector lives in. */
 
-import type { BillPeriod, UserProfile } from './types';
+import type { BillPeriod, Settings, UserProfile } from './types';
 
 export function collectorRoomOf(
   period: Pick<BillPeriod, 'collectorUid' | 'collectorRoom'>,
@@ -26,4 +26,16 @@ export function withCollectorRoom(period: BillPeriod, users: UserProfile[]): Bil
 export function needsCollectorRoom(period: BillPeriod, users: UserProfile[]): boolean {
   if (!period.collectorUid || period.collectorRoom?.uid === period.collectorUid) return false;
   return users.some((u) => u.uid === period.collectorUid);
+}
+
+const DEFAULT_LANDLORD = 'Example Property';
+
+export function landlordOf(settings: Settings, periods: BillPeriod[]): string {
+  return (
+    settings.landlord?.trim() ||
+    (periods
+      .flatMap((p) => (p.settlement ? [p.settlement] : []))
+      .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt))[0]?.paidTo ??
+      DEFAULT_LANDLORD)
+  );
 }
