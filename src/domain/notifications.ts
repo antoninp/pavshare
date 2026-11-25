@@ -1,6 +1,7 @@
 /** What has happened that a login would want to hear about. */
 
 import type { PeriodResult } from './calc';
+import { awaitsReceipt } from './collector';
 import { formatMoney } from './money';
 import { firstName } from './names';
 import type { BillPeriod, Payment, UserProfile } from './types';
@@ -103,7 +104,7 @@ export function buildNotifications(input: NotificationInput): Notification[] {
   }
 
   for (const period of periods) {
-    if (period.status === 'draft' || period.settlement || !collects(period)) continue;
+    if (!awaitsReceipt(period) || !collects(period)) continue;
     const result = resultsById.get(period.id);
     if (!result || result.collectibleCents === 0 || result.outstandingCents > 0) continue;
     const counted = payments.filter((p) => p.periodId === period.id && p.status !== 'rejected');

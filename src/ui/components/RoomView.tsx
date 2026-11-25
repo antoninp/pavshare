@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
+import { awaitsReceipt } from '../../domain/collector';
 import { formatMoney } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
@@ -126,7 +127,10 @@ export default function RoomView({
     setPaying(null);
   };
 
-  const shown = open.length > 0 ? open : bills.slice(-1);
+  const awaitingReceipt = (bill: Bill) =>
+    access.runBills && awaitsReceipt(bill.period) && bill.period.collectorUid === auth.user?.uid;
+  const current = bills.filter((b) => !b.statement.settled || awaitingReceipt(b));
+  const shown = current.length > 0 ? current : bills.slice(-1);
   const owed = open.reduce((a, b) => a + b.statement.balanceCents, 0);
   const payingBill = bills.find((b) => b.period.id === paying);
 
@@ -144,8 +148,6 @@ export default function RoomView({
   const opened = bills.find((b) => b.period.id === openId);
   const onPage = new Set(shown.map((b) => b.period.id));
   const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
-  const paysOn = (period: BillPeriod) =>
-    period.collectorUid ? period.collectorUid === auth.user?.uid : access.runBills;
 
   const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
@@ -161,11 +163,7 @@ export default function RoomView({
       receipt={data.attachments.find((a) => a.periodId === bill.period.id && a.receipt)}
       invoices={invoicesFor(bill.period.id)}
       onPay={() => setPaying(bill.period.id)}
-      onPaidOn={
-        backend && access.runBills && paysOn(bill.period) && !bill.period.settlement
-          ? () => setPayingOn(bill.period.id)
-          : undefined
-      }
+      onPaidOn={backend && awaitingReceipt(bill) ? () => setPayingOn(bill.period.id) : undefined}
       onView={setPreview}
     />
   );

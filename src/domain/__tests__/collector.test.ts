@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { collectorRoomOf, landlordOf, needsCollectorRoom, withCollectorRoom } from '../collector';
+import { awaitsReceipt, collectorRoomOf, landlordOf, needsCollectorRoom, withCollectorRoom } from '../collector';
 import type { BillPeriod, Settings, UserProfile } from '../types';
 
 const ruby: UserProfile = { uid: 'ruby', email: 'ruby@x', displayName: 'Ruby', role: 'manager', roomId: 'room-ruby' };
@@ -81,6 +81,23 @@ describe('needsCollectorRoom', () => {
     expect(needsCollectorRoom(withCollectorRoom(bill({ collectorUid: 'ruby' }), [ruby]), [ruby])).toBe(false);
     expect(needsCollectorRoom(bill(), [ruby])).toBe(false);
     expect(needsCollectorRoom(bill({ collectorUid: 'gone' }), [ruby])).toBe(false);
+  });
+});
+
+describe('awaitsReceipt', () => {
+  const paid = { paidTo: 'Example Property', amountCents: 1, paidOn: '2026-09-01', recordedBy: 'ruby', recordedAt: '2026-09-01T00:00:00Z' };
+
+  it('wants the receipt for a published bill that names its collector and is not paid on', () => {
+    expect(awaitsReceipt(bill({ collectorUid: 'ruby' }))).toBe(true);
+  });
+
+  it('wants nothing once it is paid on, or while it is a draft', () => {
+    expect(awaitsReceipt(bill({ collectorUid: 'ruby', settlement: paid }))).toBe(false);
+    expect(awaitsReceipt(bill({ collectorUid: 'ruby', status: 'draft' }))).toBe(false);
+  });
+
+  it('leaves bills from before bills named a collector alone: they came before receipts were kept', () => {
+    expect(awaitsReceipt(bill())).toBe(false);
   });
 });
 

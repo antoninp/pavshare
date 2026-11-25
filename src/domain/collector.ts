@@ -28,6 +28,10 @@ export function needsCollectorRoom(period: BillPeriod, users: UserProfile[]): bo
   return users.some((u) => u.uid === period.collectorUid);
 }
 
+export function awaitsReceipt(period: BillPeriod): boolean {
+  return period.status !== 'draft' && !!period.collectorUid && !period.settlement;
+}
+
 const DEFAULT_LANDLORD = 'Example Property';
 
 export function landlordOf(settings: Settings, periods: BillPeriod[]): string {

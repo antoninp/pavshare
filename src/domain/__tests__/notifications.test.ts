@@ -103,6 +103,13 @@ describe('the landlord nudge', () => {
   it('is only for whoever collects the bill', () => {
     expect(nudges([bill()], everyone, 'otis')).toEqual([]);
   });
+
+  it('says nothing about a bill from before bills named a collector', () => {
+    const input_ = input([bill({ collectorUid: undefined })], everyone, 'ruby');
+    expect(
+      buildNotifications({ ...input_, collects: () => true }).filter((n) => n.kind === 'payLandlord'),
+    ).toEqual([]);
+  });
 });
 
 describe('buildNotifications', () => {
