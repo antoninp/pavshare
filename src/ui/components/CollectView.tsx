@@ -29,16 +29,10 @@ import { Banner, BillName, Button, Card, Empty, Field, formatDate, IconButton, i
 import { BillMark } from './utilityColors';
 
 export default function CollectView({ household }: { household: Household }) {
-  const { data, periods, resultsById, backend, auth, access, collects, collectorOf, myRoomId, lookOf } = household;
+  const { data, periods, resultsById, backend, auth, access, collectorOf, myRoomId, lookOf } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
-  const collectable = useMemo(
-    () =>
-      periods
-        .filter((p) => p.status !== 'draft')
-        .sort((a, b) => Number(collects(b)) - Number(collects(a))),
-    [periods, collects],
-  );
+  const collectable = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
   const [periodId, setPeriodId] = useState<string | null>(null);
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
   const [payingOn, setPayingOn] = useState(false);
