@@ -3,7 +3,10 @@
 import { useMemo, useState } from 'react';
 import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
 import { awaitsReceipt } from '../../domain/collector';
-import { formatMoney } from '../../domain/money';
+import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
+import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
+import MixupNotice, { fixMixup } from './MixupNotice';
+import { formatMoney, toDecimal } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { everyonesPayments, type RoomPayments, type RoomStanding } from '../../domain/everyonesPayments';
@@ -70,6 +73,17 @@ export default function RoomView({
 
   const open = useMemo(() => bills.filter((b) => !b.statement.settled), [bills]);
 
+  const mixups = useMemo(
+    () =>
+      myRoomId
+        ? findMixups(
+            mixupBillsFor(bills),
+            data.payments.filter((p) => p.roomId === myRoomId),
+          )
+        : [],
+    [bills, data.payments, myRoomId],
+  );
+
   const notReceivedFor = (periodId: string) =>
     data.payments.filter(
       (p) => p.periodId === periodId && p.roomId === myRoomId && p.status === 'rejected',
@@ -93,35 +107,40 @@ export default function RoomView({
   }
 
   const recordPayment = async (
-    periodId: string,
+    pickedId: string,
     amountCents: number,
     paidOn: string,
     method: string,
     note: string,
-    proof?: File,
+    proof: File | undefined,
+    parts: Part[] | undefined,
   ) => {
     if (!backend) return;
-    const payment: Payment = {
-      id: newId('pay'),
-      periodId,
-      roomId: myRoomId,
-      amountCents,
-      paidOn,
-      method: method || undefined,
-      note: note || undefined,
-      status: 'claimed',
-      recordedBy: auth.user?.uid ?? 'unknown',
-      recordedAt: new Date().toISOString(),
-    };
-    await backend.savePayment(payment);
+    const payments = paymentsForParts(
+      parts ?? [{ periodId: pickedId, amountCents }],
+      {
+        roomId: myRoomId,
+        paidOn,
+        method: method || undefined,
+        note: note || undefined,
+        status: 'claimed',
+        recordedBy: auth.user?.uid ?? 'unknown',
+        recordedAt: new Date().toISOString(),
+      },
+      () => newId('pay'),
+    );
+    for (const payment of payments) await backend.savePayment(payment);
 
     if (proof) {
-      const label = bills.find((b) => b.period.id === periodId)?.period.label ?? 'payment';
       const taken = data.attachments.map((a) => a.name);
-      const named = new File([proof], billFileName(room.name + ' paid ' + label, proof.name, taken), {
-        type: proof.type,
-      });
-      await backend.addAttachment(periodId, named, { paymentId: payment.id });
+      for (const payment of payments) {
+        const label = periods.find((p) => p.id === payment.periodId)?.label ?? 'payment';
+        const named = new File([proof], billFileName(room.name + ' paid ' + label, proof.name, taken), {
+          type: proof.type,
+        });
+        taken.push(named.name);
+        await backend.addAttachment(payment.periodId, named, { paymentId: payment.id });
+      }
     }
 
     setPaying(null);
@@ -140,19 +159,33 @@ export default function RoomView({
     ...open
       .reduce((groups, bill) => {
         const key = bill.period.collectorUid ?? '';
-        const group = groups.get(key) ?? { key, ...collectorOf(bill.period), cents: 0 };
-        group.cents += bill.statement.balanceCents;
+        const group = groups.get(key) ?? { key, ...collectorOf(bill.period), bills: 0 };
+        group.bills += 1;
         return groups.set(key, group);
-      }, new Map<string, { key: string; name: string | null; payTo: string; cents: number }>())
+      }, new Map<string, { key: string; name: string | null; payTo: string; bills: number }>())
       .values(),
   ];
 
   const opened = bills.find((b) => b.period.id === openId);
   const onPage = new Set(shown.map((b) => b.period.id));
+  const mixupsOn = (periodId: string) =>
+    mixups.filter((mixup) => shown.find((b) => mixup.periodIds.includes(b.period.id))?.period.id === periodId);
   const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
 
   const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
+      notices={mixupsOn(bill.period.id).map((mixup, index) => (
+        <MixupNotice
+          key={index}
+          mixup={mixup}
+          periods={periods}
+          whose="your"
+          symbol={symbol}
+          locale={locale}
+          canFix={!!backend && canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })}
+          onFix={() => (backend ? fixMixup(backend, mixup, data.attachments, periods, room.name) : Promise.resolve())}
+        />
+      ))}
       key={bill.period.id}
       detail={detail}
       onOpen={() => setOpenId(bill.period.id)}
@@ -292,10 +325,8 @@ export default function RoomView({
               <ul className="mt-5 space-y-2">
                 {payees.map((payee) => (
                   <li key={payee.key} className="rounded-2xl bg-snow/[0.06] px-4 py-3 ring-1 ring-inset ring-snow/10">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-semibold">Pay {payee.name ?? 'the house'}</span>
-                      <span className="font-semibold tabular">{formatMoney(payee.cents, symbol)}</span>
-                    </div>
+                    <span className="block font-semibold">Pay {payee.name ?? 'the house'}</span>
+                    {payee.bills > 1 && <span className="block text-xs text-glass">One payment per bill</span>}
                     {payee.payTo && <PayDetails text={payee.payTo} />}
                   </li>
                 ))}
@@ -391,17 +422,19 @@ export default function RoomView({
             .filter((p) => p.roomId === myRoomId && p.status !== 'rejected')
             .map((p) => ({
               amountCents: p.amountCents,
+              transferCents: p.transferCents,
               paidOn: p.paidOn,
               periodLabel: periods.find((x) => x.id === p.periodId)?.label ?? 'another bill',
             }))}
+          matching={{ pickedId: payingBill.period.id, bills: billsToMatch(payingBill.period, bills) }}
           title={
             collectorOf(payingBill.period).name
               ? `Record a payment to ${collectorOf(payingBill.period).name}`
               : undefined
           }
           onCancel={() => setPaying(null)}
-          onSubmit={(amount, paidOn, method, note, proof) =>
-            recordPayment(payingBill.period.id, amount, paidOn, method, note, proof)
+          onSubmit={(amount, paidOn, method, note, proof, _paidTo, parts) =>
+            recordPayment(payingBill.period.id, amount, paidOn, method, note, proof, parts)
           }
         />
       )}
@@ -555,6 +588,29 @@ function PayDetails({ text }: { text: string }) {
   );
 }
 
+function CopyAmount({ cents }: { cents: number }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(toDecimal(cents));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={copied ? 'Copied' : 'Copy the amount'}
+      title="Copy the amount"
+      className="inline-flex size-8 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink-100 hover:text-ink-700 active:scale-95"
+    >
+      {copied ? <CheckIcon className="size-4 text-emerald-600" /> : <CopyIcon className="size-4" />}
+    </button>
+  );
+}
+
 function AboutBill({
   period,
   statement,
@@ -624,6 +680,7 @@ function BillCard({
   onOpen,
   onPay,
   onPaidOn,
+  notices,
   onView,
 }: {
   bill: Bill;
@@ -638,6 +695,7 @@ function BillCard({
   onOpen?: () => void;
   onPay: () => void;
   onPaidOn?: () => void;
+  notices?: React.ReactNode[];
   onView: (file: Attachment) => void;
 }) {
   const { period, statement } = bill;
@@ -664,9 +722,12 @@ function BillCard({
         <div className="shrink-0 text-right">
           {owing ? (
             <>
-              <p className="font-display text-[22px] font-semibold leading-tight tabular text-ink-900">
-                {formatMoney(statement.balanceCents, symbol)}
-              </p>
+              <div className="flex items-center justify-end gap-1">
+                <CopyAmount cents={statement.balanceCents} />
+                <p className="font-display text-[22px] font-semibold leading-tight tabular text-ink-900">
+                  {formatMoney(statement.balanceCents, symbol)}
+                </p>
+              </div>
               <p className="text-xs text-ink-500">{collector ? `to pay ${collector}` : 'to pay'}</p>
             </>
           ) : (
@@ -683,6 +744,11 @@ function BillCard({
       </header>
 
       <div className="px-4 pb-4 sm:px-5">
+        {notices?.map((notice, index) => (
+          <div key={`mixup-${index}`} className="mb-3">
+            {notice}
+          </div>
+        ))}
         {notReceived.map((payment) => (
           <div key={payment.id} className="mb-3">
             <Banner tone="warn">
