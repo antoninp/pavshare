@@ -4,6 +4,8 @@ import { useMemo, useState } from 'react';
 import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
 import { awaitsReceipt } from '../../domain/collector';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
+import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
+import MixupNotice, { fixMixup } from './MixupNotice';
 import { formatMoney } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
@@ -70,6 +72,17 @@ export default function RoomView({
   }, [visible, resultsById, myRoomId]);
 
   const open = useMemo(() => bills.filter((b) => !b.statement.settled), [bills]);
+
+  const mixups = useMemo(
+    () =>
+      myRoomId
+        ? findMixups(
+            mixupBillsFor(bills),
+            data.payments.filter((p) => p.roomId === myRoomId),
+          )
+        : [],
+    [bills, data.payments, myRoomId],
+  );
 
   const notReceivedFor = (periodId: string) =>
     data.payments.filter(
@@ -155,10 +168,24 @@ export default function RoomView({
 
   const opened = bills.find((b) => b.period.id === openId);
   const onPage = new Set(shown.map((b) => b.period.id));
+  const mixupsOn = (periodId: string) =>
+    mixups.filter((mixup) => shown.find((b) => mixup.periodIds.includes(b.period.id))?.period.id === periodId);
   const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
 
   const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
+      notices={mixupsOn(bill.period.id).map((mixup, index) => (
+        <MixupNotice
+          key={index}
+          mixup={mixup}
+          periods={periods}
+          whose="your"
+          symbol={symbol}
+          locale={locale}
+          canFix={!!backend && canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })}
+          onFix={() => (backend ? fixMixup(backend, mixup, data.attachments, periods, room.name) : Promise.resolve())}
+        />
+      ))}
       key={bill.period.id}
       detail={detail}
       onOpen={() => setOpenId(bill.period.id)}
@@ -632,6 +659,7 @@ function BillCard({
   onOpen,
   onPay,
   onPaidOn,
+  notices,
   onView,
 }: {
   bill: Bill;
@@ -646,6 +674,7 @@ function BillCard({
   onOpen?: () => void;
   onPay: () => void;
   onPaidOn?: () => void;
+  notices?: React.ReactNode[];
   onView: (file: Attachment) => void;
 }) {
   const { period, statement } = bill;
@@ -691,6 +720,11 @@ function BillCard({
       </header>
 
       <div className="px-4 pb-4 sm:px-5">
+        {notices?.map((notice, index) => (
+          <div key={`mixup-${index}`} className="mb-3">
+            {notice}
+          </div>
+        ))}
         {notReceived.map((payment) => (
           <div key={payment.id} className="mb-3">
             <Banner tone="warn">

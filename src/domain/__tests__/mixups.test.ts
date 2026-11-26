@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { applyMixup, canFixMixup, findMixups, type Mixup, type MixupBill } from '../mixups';
-import type { Payment } from '../types';
+import type { RoomStatement } from '../calc';
+import { applyMixup, canFixMixup, findMixups, mixupBillsFor, type Mixup, type MixupBill } from '../mixups';
+import type { BillPeriod, Payment } from '../types';
 
 const bills: MixupBill[] = [
   { periodId: 'merc-oct', label: 'Power October 2026', dueCents: 11_890, collectorKey: 'ruby', settled: false, publishedOn: '2026-10-12' },
@@ -114,5 +115,18 @@ describe('canFixMixup', () => {
     expect(canFixMixup(swap, { uid: 'ruby', runsBills: true })).toBe(true);
     const own: Mixup = { kind: 'move', periodIds: ['merc-oct', 'water-oct'], payment: pay({}), toPeriodId: 'water-oct' };
     expect(canFixMixup(own, { uid: 'otis', runsBills: false })).toBe(true);
+  });
+});
+
+describe('mixupBillsFor', () => {
+  it("reads a room's bills as what it pays on each, by collector", () => {
+    const period = { id: 'water-oct', label: 'Water October 2026', status: 'published', collectorUid: 'ruby', publishedAt: '2026-10-20T08:00:00Z' } as BillPeriod;
+    const draft = { ...period, id: 'draft', status: 'draft' } as BillPeriod;
+    const anyone = { ...period, id: 'old', collectorUid: undefined } as BillPeriod;
+    const statement = { totalDueCents: 6_000, keptCents: 1_000, settled: false } as RoomStatement;
+    expect(mixupBillsFor([{ period, statement }, { period: draft, statement }, { period: anyone, statement }])).toEqual([
+      { periodId: 'water-oct', label: 'Water October 2026', dueCents: 5_000, collectorKey: 'ruby', settled: false, publishedOn: '2026-10-20' },
+      { periodId: 'old', label: 'Water October 2026', dueCents: 5_000, collectorKey: '', settled: false, publishedOn: '2026-10-20' },
+    ]);
   });
 });

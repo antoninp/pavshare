@@ -3,6 +3,8 @@
 import { useMemo, useState, type ReactNode } from 'react';
 import { paidOnGap, type RoomStatement } from '../../domain/calc';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
+import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
+import MixupNotice, { fixMixup } from './MixupNotice';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
@@ -376,6 +378,23 @@ export default function CollectView({ household }: { household: Household }) {
         if (!statement) return null;
         return (
           <RoomPaymentsSheet
+            notices={findMixups(
+              mixupBillsFor(billsOf(roomOpen)),
+              data.payments.filter((p) => p.roomId === roomOpen),
+            )
+              .filter((mixup) => mixup.periodIds.includes(active.id))
+              .map((mixup, index) => (
+                <MixupNotice
+                  key={index}
+                  mixup={mixup}
+                  periods={periods}
+                  whose="their"
+                  symbol={symbol}
+                  locale={locale}
+                  canFix={canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })}
+                  onFix={() => fixMixup(backend, mixup, data.attachments, periods, statement.roomName)}
+                />
+              ))}
             roomName={statement.roomName}
             periodLabel={active.label}
             statement={statement}
@@ -568,6 +587,7 @@ function RoomPaymentsSheet({
   onNotReceived,
   onMore,
   onMarkPaid,
+  notices,
   onClose,
 }: {
   backend: Backend;
@@ -587,6 +607,7 @@ function RoomPaymentsSheet({
   onNotReceived: (payment: Payment) => void;
   onMore: (payment: Payment) => void;
   onMarkPaid: () => void;
+  notices?: ReactNode[];
   onClose: () => void;
 }) {
   const owing = !statement.settled;
@@ -636,6 +657,12 @@ function RoomPaymentsSheet({
           </dd>
         </div>
       </dl>
+
+      {notices?.map((notice, index) => (
+        <div key={`mixup-${index}`} className="mt-4">
+          {notice}
+        </div>
+      ))}
 
       {proofError && (
         <div className="mt-4">

@@ -1,7 +1,8 @@
 /** Payments that went on the wrong bills, found after the fact, and what puts them right. */
 
 import { fitsWithin, splitAcross, type Part } from './matchPayment';
-import type { Payment } from './types';
+import type { RoomStatement } from './calc';
+import type { BillPeriod, Payment } from './types';
 
 export interface MixupBill {
   periodId: string;
@@ -130,4 +131,17 @@ function nonEmptySubsets<T>(items: T[], most: number): T[][] {
   };
   walk(0, []);
   return out;
+}
+
+export function mixupBillsFor(bills: Array<{ period: BillPeriod; statement: RoomStatement }>): MixupBill[] {
+  return bills
+    .filter(({ period }) => period.status !== 'draft')
+    .map(({ period, statement }) => ({
+      periodId: period.id,
+      label: period.label,
+      dueCents: statement.totalDueCents - statement.keptCents,
+      collectorKey: period.collectorUid ?? '',
+      settled: statement.settled,
+      publishedOn: period.publishedAt?.slice(0, 10),
+    }));
 }
