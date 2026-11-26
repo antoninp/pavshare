@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { differenceFrom, fitsWithin, matchPayment, splitAcross, type MatchBill } from '../matchPayment';
+import { differenceFrom, fitsWithin, matchPayment, partsFor, splitAcross, type Match, type MatchBill } from '../matchPayment';
 
 const water: MatchBill = { periodId: 'water-oct', label: 'Water October 2026', owedCents: 5_019, publishedOn: '2026-10-20' };
 const power: MatchBill = { periodId: 'merc-oct', label: 'Power October 2026', owedCents: 11_890, publishedOn: '2026-10-12' };
@@ -69,6 +69,20 @@ describe('matchPayment', () => {
     expect(differenceFrom(7_000, 5_019)).toEqual({ kind: 'over', cents: 1_981 });
     expect(differenceFrom(3_519, 5_019)).toEqual({ kind: 'short', cents: 1_500 });
     expect(differenceFrom(5_019, 5_019)).toEqual({ kind: 'exact', cents: 0 });
+  });
+
+  it('turns the choice made in the dialog into what is saved on each bill', () => {
+    const bills = [power, water];
+    expect(partsFor({ kind: 'fits' }, null, 5_100, bills, 'water-oct')).toEqual([{ periodId: 'water-oct', amountCents: 5_100 }]);
+    const other: Match = { kind: 'other', periodId: 'water-oct' };
+    expect(partsFor(other, null, 5_100, bills, 'merc-oct')).toEqual([{ periodId: 'water-oct', amountCents: 5_100 }]);
+    expect(partsFor(other, 'picked', 5_100, bills, 'merc-oct')).toEqual([{ periodId: 'merc-oct', amountCents: 5_100 }]);
+    const several: Match = { kind: 'several', periodIds: ['merc-oct', 'water-oct'] };
+    expect(partsFor(several, null, 17_000, bills, 'merc-oct')).toEqual(splitAcross(17_000, bills, 'merc-oct'));
+    expect(partsFor(several, 'picked', 17_000, bills, 'merc-oct')).toEqual([{ periodId: 'merc-oct', amountCents: 17_000 }]);
+    const which: Match = { kind: 'which', periodIds: ['water-sep', 'water-oct'] };
+    expect(partsFor(which, null, 5_019, [twin, ...bills], 'merc-oct')).toBeNull();
+    expect(partsFor(which, 'water-sep', 5_019, [twin, ...bills], 'merc-oct')).toEqual([{ periodId: 'water-sep', amountCents: 5_019 }]);
   });
 
   it('scales what fits with the bill: $2 or 2%', () => {

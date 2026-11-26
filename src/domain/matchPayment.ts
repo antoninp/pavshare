@@ -84,6 +84,28 @@ export function splitAcross(amountCents: number, bills: MatchBill[], pickedId: s
   return parts;
 }
 
+export function partsFor(
+  match: Match,
+  choice: string | null,
+  amountCents: number,
+  bills: MatchBill[],
+  pickedId: string,
+): Part[] | null {
+  const alone = (periodId: string) => [{ periodId, amountCents }];
+  switch (match.kind) {
+    case 'other':
+      return choice === 'picked' ? alone(pickedId) : alone(match.periodId);
+    case 'several':
+      return choice === 'picked'
+        ? alone(pickedId)
+        : splitAcross(amountCents, bills.filter((bill) => match.periodIds.includes(bill.periodId)), pickedId);
+    case 'which':
+      return choice && match.periodIds.includes(choice) ? alone(choice) : null;
+    default:
+      return alone(pickedId);
+  }
+}
+
 export function differenceFrom(
   amountCents: number,
   targetCents: number,

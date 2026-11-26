@@ -1,11 +1,20 @@
 /** Recording a payment. */
 
 import { useEffect, useRef, useState } from 'react';
+import { NEAR_ENOUGH_CENTS } from '../../domain/calc';
+import {
+  differenceFrom,
+  fitsWithin,
+  matchPayment,
+  partsFor,
+  type MatchBill,
+  type Part,
+} from '../../domain/matchPayment';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import { extractText, isImage, isPdf } from '../../import/extractText';
 import { parsePayment, type ParsedPayment } from '../../import/parsePayment';
 import { DocumentIcon, ImageIcon } from './icons';
-import { Banner, Button, Field, formatDate, inputClass } from './primitives';
+import { Banner, BillName, Button, Field, formatDate, inputClass } from './primitives';
 import Sheet, { focusOnOpen } from './Sheet';
 
 type Filled = 'amount' | 'paidOn' | 'note';
@@ -23,6 +32,7 @@ export default function PaymentDialog({
   forSomeoneElse = false,
   collector,
   recorded = [],
+  matching,
   onCancel,
   onSubmit,
 }: {
@@ -35,7 +45,8 @@ export default function PaymentDialog({
   paidTo?: string;
   forSomeoneElse?: boolean;
   collector?: string | null;
-  recorded?: Array<{ amountCents: number; paidOn: string; periodLabel: string }>;
+  recorded?: Array<{ amountCents: number; paidOn: string; periodLabel: string; transferCents?: number }>;
+  matching?: { pickedId: string; bills: MatchBill[] };
   onCancel: () => void;
   onSubmit: (
     amountCents: number,
@@ -44,6 +55,7 @@ export default function PaymentDialog({
     note: string,
     proof: File | undefined,
     paidTo: string,
+    parts: Part[] | undefined,
   ) => Promise<void>;
 }) {
   const asksPayee = paidTo !== undefined;
@@ -65,6 +77,7 @@ export default function PaymentDialog({
   const [reading, setReading] = useState<{ message: string; ratio: number | null } | null>(null);
   const [scan, setScan] = useState<Scan | null>(null);
   const [busy, setBusy] = useState(false);
+  const [answer, setAnswer] = useState<{ key: string; choice: string | null }>({ key: '', choice: null });
 
   const touched = useRef(new Set<Filled>());
   const readNumber = useRef(0);
@@ -150,14 +163,22 @@ export default function PaymentDialog({
   };
 
   const cents = parseAmount(amount);
-  const ready = cents > 0 && (!asksPayee || payee.trim() !== '') && !reading;
+  const match = matching
+    ? matchPayment({ amountCents: cents, pickedId: matching.pickedId, bills: matching.bills, reference: note, paidOn })
+    : null;
+  const matchKey = JSON.stringify(match);
+  const choice = answer.key === matchKey ? answer.choice : null;
+  const answerWith = (value: string | null) => setAnswer({ key: matchKey, choice: value });
+  const parts = match && matching ? partsFor(match, choice, cents, matching.bills, matching.pickedId) : undefined;
+  const billOf = (periodId: string) => matching?.bills.find((bill) => bill.periodId === periodId);
+  const ready = cents > 0 && (!asksPayee || payee.trim() !== '') && !reading && parts !== null;
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
     if (!ready) return;
     setBusy(true);
     try {
-      await onSubmit(cents, paidOn, method, note, proof ?? undefined, payee.trim());
+      await onSubmit(cents, paidOn, method, note, proof ?? undefined, payee.trim(), parts ?? undefined);
     } finally {
       setBusy(false);
     }
@@ -178,22 +199,30 @@ export default function PaymentDialog({
           hint: `The amount and date are read from it, and ${collector ?? 'whoever collects'} sees it beside your payment.`,
         };
 
-  const differs = defaultAmountCents > 0 && cents > 0 && cents !== defaultAmountCents;
-  const share =
-    differs && !asksPayee
-      ? forSomeoneElse
-        ? `Their share still to pay is ${formatMoney(defaultAmountCents, symbol)}.`
-        : `Your share still to pay is ${formatMoney(defaultAmountCents, symbol)}.`
-      : undefined;
+  const targetCents = parts
+    ? parts.reduce((total, part) => total + (billOf(part.periodId)?.owedCents ?? 0), 0)
+    : defaultAmountCents;
+  const differs = targetCents > 0 && cents > 0 && cents !== targetCents;
+  const whose = forSomeoneElse ? 'their' : 'your';
+  const gap = differenceFrom(cents, targetCents);
+  const share = !differs || asksPayee
+    ? undefined
+    : gap.kind === 'over'
+      ? gap.cents > fitsWithin(targetCents)
+        ? `${formatMoney(gap.cents, symbol)} more than ${whose} share. Paid for something else too?`
+        : undefined
+      : gap.cents > NEAR_ENOUGH_CENTS
+        ? `${formatMoney(gap.cents, symbol)} short of ${whose} share. The rest stays to pay.`
+        : `${formatMoney(gap.cents, symbol)} short, counted as paid.`;
   const offBill =
     differs && asksPayee
-      ? `${formatMoney(Math.abs(cents - defaultAmountCents), symbol)} ${
-          cents > defaultAmountCents ? 'more' : 'less'
-        } than this bill, which is ${formatMoney(defaultAmountCents, symbol)}.`
+      ? `${formatMoney(gap.cents, symbol)} ${gap.kind === 'over' ? 'more' : 'less'} than ${
+          parts && parts.length > 1 ? 'these bills' : 'this bill'
+        }, which ${parts && parts.length > 1 ? 'come to' : 'is'} ${formatMoney(targetCents, symbol)}.`
       : undefined;
 
   const twice = !asksPayee
-    ? recorded.find((p) => p.amountCents === cents && p.paidOn === paidOn)
+    ? recorded.find((p) => (p.transferCents ?? p.amountCents) === cents && p.paidOn === paidOn)
     : undefined;
 
   return (
@@ -339,7 +368,6 @@ export default function PaymentDialog({
           )}
 
           {notice && <Banner tone="warn">{notice}</Banner>}
-          {offBill && <Banner tone="warn">{offBill}</Banner>}
           {asksPayee && (
             <Field label="Paid to">
               <input
@@ -360,6 +388,22 @@ export default function PaymentDialog({
               autoFocus={focusOnOpen && !proof}
             />
           </Field>
+          {match && matching && match.kind !== 'fits' && match.kind !== 'none' && (
+            <Suggestion
+              match={match}
+              choice={choice}
+              onChoose={answerWith}
+              amount={formatMoney(cents, symbol)}
+              picked={billOf(matching.pickedId)}
+              billOf={billOf}
+              parts={parts}
+              symbol={symbol}
+              locale={locale}
+              collector={asksPayee || forSomeoneElse ? null : collector ?? null}
+              whose={asksPayee ? null : whose}
+            />
+          )}
+          {offBill && <Banner tone="warn">{offBill}</Banner>}
           <Field label="Date paid">
             <input
               className={inputClass}
@@ -387,6 +431,113 @@ export default function PaymentDialog({
         </div>
       )}
     </Sheet>
+  );
+}
+
+function Suggestion({
+  match,
+  choice,
+  onChoose,
+  amount,
+  picked,
+  billOf,
+  parts,
+  symbol,
+  locale,
+  collector,
+  whose,
+}: {
+  match: Exclude<ReturnType<typeof matchPayment>, { kind: 'fits' } | { kind: 'none' }>;
+  choice: string | null;
+  onChoose: (choice: string | null) => void;
+  amount: string;
+  picked: MatchBill | undefined;
+  billOf: (periodId: string) => MatchBill | undefined;
+  parts: Part[] | null | undefined;
+  symbol: string;
+  locale: string;
+  collector: string | null;
+  whose: string | null;
+}) {
+  const name = (bill: MatchBill | undefined) =>
+    bill ? <BillName label={bill.label} locale={locale} /> : 'that bill';
+  const options: Array<{ value: string | null; label: React.ReactNode }> = [];
+  let question: React.ReactNode;
+
+  if (match.kind === 'other') {
+    const other = billOf(match.periodId);
+    question = (
+      <>
+        This is {amount}, {whose ? `${whose} ` : 'the '}
+        {name(other)} {whose ? 'share' : 'bill'}. Record it for {name(other)}?
+      </>
+    );
+    options.push({ value: null, label: <>Record it for {name(other)}</> });
+    options.push({ value: 'picked', label: <>Keep it on {name(picked)}</> });
+  } else if (match.kind === 'several') {
+    const bills = match.periodIds.map(billOf);
+    question = (
+      <>
+        {amount} is {whose ? `${whose} ` : 'the '}
+        {bills.map((bill, index) => (
+          <span key={index}>
+            {index > 0 && (index === bills.length - 1 ? ' and ' : ', ')}
+            {name(bill)}
+          </span>
+        ))}{' '}
+        together.
+      </>
+    );
+    options.push({
+      value: null,
+      label: (
+        <span className="block">
+          Record it for {bills.length === 2 ? 'both' : 'all of them'}
+          {choice === null && parts && (
+            <span className="mt-1 block space-y-0.5 text-xs font-normal text-ink-500">
+              {parts.map((part) => (
+                <span key={part.periodId} className="flex justify-between gap-3">
+                  {name(billOf(part.periodId))}
+                  <span className="tabular">{formatMoney(part.amountCents, symbol)}</span>
+                </span>
+              ))}
+            </span>
+          )}
+        </span>
+      ),
+    });
+    options.push({ value: 'picked', label: <>Just {name(picked)}</> });
+  } else {
+    question = 'Which bill is this for?';
+    for (const periodId of match.periodIds) options.push({ value: periodId, label: name(billOf(periodId)) });
+  }
+
+  return (
+    <div className="space-y-2 rounded-xl bg-amber-50 px-4 py-3 ring-1 ring-inset ring-amber-600/20">
+      <p className="text-sm text-ink-800">{question}</p>
+      <div role="radiogroup" aria-label="Which bill" className="space-y-1.5">
+        {options.map((option) => {
+          const on = choice === option.value;
+          return (
+            <label
+              key={option.value ?? 'suggested'}
+              className="flex cursor-pointer items-start gap-2.5 rounded-lg bg-white px-3 py-2 text-sm font-medium text-ink-900 ring-1 ring-inset ring-ink-200"
+            >
+              <input
+                type="radio"
+                className="mt-0.5 size-4 shrink-0 accent-ink-900"
+                checked={on}
+                onChange={() => onChoose(option.value)}
+              />
+              <span className="min-w-0 flex-1">{option.label}</span>
+            </label>
+          );
+        })}
+      </div>
+      {match.kind === 'several' && collector && (
+        <p className="text-xs text-ink-600">Next time, one payment per bill makes it easier for {collector}.</p>
+      )}
+    </div>
   );
 }
 
