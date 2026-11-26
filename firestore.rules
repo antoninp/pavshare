@@ -21,8 +21,8 @@ rules_version = '2';
  *     that guards against slips rather than people, so it does not appear here.
  *   - A room may read everything (they are splitting these bills together, so
  *     they are entitled to check the workings) but may only write one thing:
- *     a payment claim about their own room, which an admin or manager then
- *     confirms.
+ *     a payment about their own room, which counts as soon as it is made, and
+ *     moving or splitting one of their own across their bills to fix a mix-up.
  *   - Nobody can grant themselves a role or change which room they speak for.
  */
 service cloud.firestore {
@@ -123,6 +123,15 @@ service cloud.firestore {
       );
 
       allow update, delete: if runsBills();
+
+      allow update: if signedIn()
+        && resource.data.roomId == myRoomId()
+        && resource.data.recordedBy == request.auth.uid
+        && resource.data.status == 'claimed'
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(['periodId', 'amountCents', 'transferId', 'transferCents'])
+        && request.resource.data.amountCents is number
+        && request.resource.data.amountCents > 0;
     }
 
     match /attachments/{attachmentId} {
