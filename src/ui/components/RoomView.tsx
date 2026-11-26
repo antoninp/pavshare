@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
 import { awaitsReceipt } from '../../domain/collector';
+import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
 import { formatMoney } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
@@ -93,35 +94,40 @@ export default function RoomView({
   }
 
   const recordPayment = async (
-    periodId: string,
+    pickedId: string,
     amountCents: number,
     paidOn: string,
     method: string,
     note: string,
-    proof?: File,
+    proof: File | undefined,
+    parts: Part[] | undefined,
   ) => {
     if (!backend) return;
-    const payment: Payment = {
-      id: newId('pay'),
-      periodId,
-      roomId: myRoomId,
-      amountCents,
-      paidOn,
-      method: method || undefined,
-      note: note || undefined,
-      status: 'claimed',
-      recordedBy: auth.user?.uid ?? 'unknown',
-      recordedAt: new Date().toISOString(),
-    };
-    await backend.savePayment(payment);
+    const payments = paymentsForParts(
+      parts ?? [{ periodId: pickedId, amountCents }],
+      {
+        roomId: myRoomId,
+        paidOn,
+        method: method || undefined,
+        note: note || undefined,
+        status: 'claimed',
+        recordedBy: auth.user?.uid ?? 'unknown',
+        recordedAt: new Date().toISOString(),
+      },
+      () => newId('pay'),
+    );
+    for (const payment of payments) await backend.savePayment(payment);
 
     if (proof) {
-      const label = bills.find((b) => b.period.id === periodId)?.period.label ?? 'payment';
       const taken = data.attachments.map((a) => a.name);
-      const named = new File([proof], billFileName(room.name + ' paid ' + label, proof.name, taken), {
-        type: proof.type,
-      });
-      await backend.addAttachment(periodId, named, { paymentId: payment.id });
+      for (const payment of payments) {
+        const label = periods.find((p) => p.id === payment.periodId)?.label ?? 'payment';
+        const named = new File([proof], billFileName(room.name + ' paid ' + label, proof.name, taken), {
+          type: proof.type,
+        });
+        taken.push(named.name);
+        await backend.addAttachment(payment.periodId, named, { paymentId: payment.id });
+      }
     }
 
     setPaying(null);
@@ -391,17 +397,19 @@ export default function RoomView({
             .filter((p) => p.roomId === myRoomId && p.status !== 'rejected')
             .map((p) => ({
               amountCents: p.amountCents,
+              transferCents: p.transferCents,
               paidOn: p.paidOn,
               periodLabel: periods.find((x) => x.id === p.periodId)?.label ?? 'another bill',
             }))}
+          matching={{ pickedId: payingBill.period.id, bills: billsToMatch(payingBill.period, bills) }}
           title={
             collectorOf(payingBill.period).name
               ? `Record a payment to ${collectorOf(payingBill.period).name}`
               : undefined
           }
           onCancel={() => setPaying(null)}
-          onSubmit={(amount, paidOn, method, note, proof) =>
-            recordPayment(payingBill.period.id, amount, paidOn, method, note, proof)
+          onSubmit={(amount, paidOn, method, note, proof, _paidTo, parts) =>
+            recordPayment(payingBill.period.id, amount, paidOn, method, note, proof, parts)
           }
         />
       )}

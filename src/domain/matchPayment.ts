@@ -1,5 +1,9 @@
 /** Which of a housemate's bills a payment is for, worked out from the amount. */
 
+import type { RoomStatement } from './calc';
+import { awaitsReceipt } from './collector';
+import type { BillPeriod, Payment } from './types';
+
 export interface MatchBill {
   periodId: string;
   label: string;
@@ -147,4 +151,53 @@ function combinations<T>(items: T[], most: number): T[][] {
   };
   walk(0, []);
   return out;
+}
+
+export function billsToMatch(
+  picked: BillPeriod,
+  bills: Array<{ period: BillPeriod; statement: RoomStatement }>,
+): MatchBill[] {
+  return bills
+    .filter(
+      ({ period, statement }) =>
+        period.status !== 'draft' &&
+        (period.collectorUid ?? '') === (picked.collectorUid ?? '') &&
+        (period.id === picked.id || !statement.settled),
+    )
+    .map(({ period, statement }) => ({
+      periodId: period.id,
+      label: period.label,
+      owedCents: Math.max(0, statement.balanceCents),
+      publishedOn: period.publishedAt?.slice(0, 10),
+    }));
+}
+
+export function paymentsForParts(
+  parts: Part[],
+  base: Omit<Payment, 'id' | 'periodId' | 'amountCents' | 'transferId' | 'transferCents'>,
+  newId: () => string,
+): Payment[] {
+  if (parts.length === 1) return [{ ...base, id: newId(), periodId: parts[0]!.periodId, amountCents: parts[0]!.amountCents }];
+  const transferId = newId();
+  const transferCents = parts.reduce((total, part) => total + part.amountCents, 0);
+  return parts.map((part) => ({ ...base, id: newId(), periodId: part.periodId, amountCents: part.amountCents, transferId, transferCents }));
+}
+
+export function landlordBillsToMatch(
+  picked: BillPeriod,
+  periods: BillPeriod[],
+  collectibleOf: (period: BillPeriod) => number,
+): MatchBill[] {
+  return periods
+    .filter(
+      (period) =>
+        period.id === picked.id ||
+        ((period.collectorUid ?? '') === (picked.collectorUid ?? '') && awaitsReceipt(period, collectibleOf(period))),
+    )
+    .map((period) => ({
+      periodId: period.id,
+      label: period.label,
+      owedCents: collectibleOf(period),
+      publishedOn: period.publishedAt?.slice(0, 10),
+    }));
 }

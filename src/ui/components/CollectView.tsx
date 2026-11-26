@@ -2,6 +2,7 @@
 
 import { useMemo, useState, type ReactNode } from 'react';
 import { paidOnGap, type RoomStatement } from '../../domain/calc';
+import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
@@ -113,40 +114,52 @@ export default function CollectView({ household }: { household: Household }) {
     }
   };
 
+  const billsOf = (roomId: string) =>
+    periods.flatMap((period) => {
+      const statement = resultsById.get(period.id)?.statements.find((s) => s.roomId === roomId);
+      return statement ? [{ period, statement }] : [];
+    });
+
   const recordFor = async (
     roomId: string,
     amountCents: number,
     paidOn: string,
     method: string,
     note: string,
-    proof?: File,
+    proof: File | undefined,
+    parts: Part[] | undefined,
   ) => {
     if (!backend || !active) return;
     const now = new Date().toISOString();
     const uid = auth.user?.uid ?? 'unknown';
-    const payment: Payment = {
-      id: newId('pay'),
-      periodId: active.id,
-      roomId,
-      amountCents,
-      paidOn,
-      method: method || undefined,
-      note: note || undefined,
-      status: 'confirmed',
-      recordedBy: uid,
-      recordedAt: now,
-      reviewedBy: uid,
-      reviewedAt: now,
-    };
-    await backend.savePayment(payment);
+    const payments = paymentsForParts(
+      parts ?? [{ periodId: active.id, amountCents }],
+      {
+        roomId,
+        paidOn,
+        method: method || undefined,
+        note: note || undefined,
+        status: 'confirmed',
+        recordedBy: uid,
+        recordedAt: now,
+        reviewedBy: uid,
+        reviewedAt: now,
+      },
+      () => newId('pay'),
+    );
+    for (const payment of payments) await backend.savePayment(payment);
 
     if (proof) {
       const room = data.rooms.find((r) => r.id === roomId)?.name ?? 'Room';
       const taken = data.attachments.map((a) => a.name);
-      const named = new File([proof], billFileName(room + ' paid ' + active.label, proof.name, taken), {
-        type: proof.type,
-      });
-      await backend.addAttachment(active.id, named, { paymentId: payment.id });
+      for (const payment of payments) {
+        const label = periods.find((p) => p.id === payment.periodId)?.label ?? active.label;
+        const named = new File([proof], billFileName(room + ' paid ' + label, proof.name, taken), {
+          type: proof.type,
+        });
+        taken.push(named.name);
+        await backend.addAttachment(payment.periodId, named, { paymentId: payment.id });
+      }
     }
 
     setRecordingFor(null);
@@ -416,17 +429,19 @@ export default function CollectView({ household }: { household: Household }) {
             .filter((p) => p.roomId === recordingFor && p.status !== 'rejected')
             .map((p) => ({
               amountCents: p.amountCents,
+              transferCents: p.transferCents,
               paidOn: p.paidOn,
               periodLabel: periods.find((x) => x.id === p.periodId)?.label ?? 'another bill',
             }))}
+          matching={{ pickedId: active.id, bills: billsToMatch(active, billsOf(recordingFor)) }}
           title={`Record a payment from ${data.rooms.find((r) => r.id === recordingFor)?.name ?? ''}`}
           periodLabel={active.label}
           defaultAmountCents={
             result?.statements.find((s) => s.roomId === recordingFor)?.balanceCents ?? 0
           }
           onCancel={() => setRecordingFor(null)}
-          onSubmit={(amount, paidOn, method, note, proof) =>
-            recordFor(recordingFor, amount, paidOn, method, note, proof)
+          onSubmit={(amount, paidOn, method, note, proof, _paidTo, parts) =>
+            recordFor(recordingFor, amount, paidOn, method, note, proof, parts)
           }
         />
       )}
