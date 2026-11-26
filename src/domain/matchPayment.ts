@@ -73,6 +73,26 @@ export function matchPayment(input: {
   return { kind: 'which', periodIds: [...singles].sort(oldestFirst).map((bill) => bill.periodId) };
 }
 
+export type Part = { periodId: string; amountCents: number };
+
+export function splitAcross(amountCents: number, bills: MatchBill[], pickedId: string): Part[] {
+  const ordered = [...bills].sort(oldestFirst);
+  const parts = ordered.map((bill) => ({ periodId: bill.periodId, amountCents: bill.owedCents }));
+  const difference = amountCents - parts.reduce((total, part) => total + part.amountCents, 0);
+  const takes = parts.find((part) => part.periodId === pickedId) ?? parts[parts.length - 1];
+  if (takes) takes.amountCents += difference;
+  return parts;
+}
+
+export function differenceFrom(
+  amountCents: number,
+  targetCents: number,
+): { kind: 'over' | 'short' | 'exact'; cents: number } {
+  if (amountCents > targetCents) return { kind: 'over', cents: amountCents - targetCents };
+  if (amountCents < targetCents) return { kind: 'short', cents: targetCents - amountCents };
+  return { kind: 'exact', cents: 0 };
+}
+
 function matchOf(candidate: Candidate, pickedId: string): Match {
   if (candidate.bills.length > 1) return { kind: 'several', periodIds: candidate.bills.map((b) => b.periodId) };
   const [bill] = candidate.bills;

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fitsWithin, matchPayment, type MatchBill } from '../matchPayment';
+import { differenceFrom, fitsWithin, matchPayment, splitAcross, type MatchBill } from '../matchPayment';
 
 const water: MatchBill = { periodId: 'water-oct', label: 'Water October 2026', owedCents: 5_019, publishedOn: '2026-10-20' };
 const power: MatchBill = { periodId: 'merc-oct', label: 'Power October 2026', owedCents: 11_890, publishedOn: '2026-10-12' };
@@ -49,6 +49,26 @@ describe('matchPayment', () => {
     expect(
       matchPayment({ amountCents: 5_019, pickedId: 'merc-oct', bills: [twin, water, power], paidOn: '2026-10-01' }),
     ).toEqual({ kind: 'other', periodId: 'water-sep' });
+  });
+
+  it('gives each bill its share and the rounding to the picked one', () => {
+    expect(splitAcross(17_000, [power, water], 'merc-oct')).toEqual([
+      { periodId: 'merc-oct', amountCents: 11_981 },
+      { periodId: 'water-oct', amountCents: 5_019 },
+    ]);
+  });
+
+  it('puts the difference on the newest when the picked bill is not one of them', () => {
+    expect(splitAcross(16_900, [water, power], 'gas-oct')).toEqual([
+      { periodId: 'merc-oct', amountCents: 11_890 },
+      { periodId: 'water-oct', amountCents: 5_010 },
+    ]);
+  });
+
+  it('says how far an amount is from a target', () => {
+    expect(differenceFrom(7_000, 5_019)).toEqual({ kind: 'over', cents: 1_981 });
+    expect(differenceFrom(3_519, 5_019)).toEqual({ kind: 'short', cents: 1_500 });
+    expect(differenceFrom(5_019, 5_019)).toEqual({ kind: 'exact', cents: 0 });
   });
 
   it('scales what fits with the bill: $2 or 2%', () => {
