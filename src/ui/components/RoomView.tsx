@@ -6,7 +6,7 @@ import { awaitsReceipt } from '../../domain/collector';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
 import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
 import MixupNotice, { fixMixup } from './MixupNotice';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, toDecimal } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { everyonesPayments, type RoomPayments, type RoomStanding } from '../../domain/everyonesPayments';
@@ -159,10 +159,10 @@ export default function RoomView({
     ...open
       .reduce((groups, bill) => {
         const key = bill.period.collectorUid ?? '';
-        const group = groups.get(key) ?? { key, ...collectorOf(bill.period), cents: 0 };
-        group.cents += bill.statement.balanceCents;
+        const group = groups.get(key) ?? { key, ...collectorOf(bill.period), bills: 0 };
+        group.bills += 1;
         return groups.set(key, group);
-      }, new Map<string, { key: string; name: string | null; payTo: string; cents: number }>())
+      }, new Map<string, { key: string; name: string | null; payTo: string; bills: number }>())
       .values(),
   ];
 
@@ -325,10 +325,8 @@ export default function RoomView({
               <ul className="mt-5 space-y-2">
                 {payees.map((payee) => (
                   <li key={payee.key} className="rounded-2xl bg-snow/[0.06] px-4 py-3 ring-1 ring-inset ring-snow/10">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="font-semibold">Pay {payee.name ?? 'the house'}</span>
-                      <span className="font-semibold tabular">{formatMoney(payee.cents, symbol)}</span>
-                    </div>
+                    <span className="block font-semibold">Pay {payee.name ?? 'the house'}</span>
+                    {payee.bills > 1 && <span className="block text-xs text-glass">One payment per bill</span>}
                     {payee.payTo && <PayDetails text={payee.payTo} />}
                   </li>
                 ))}
@@ -590,6 +588,29 @@ function PayDetails({ text }: { text: string }) {
   );
 }
 
+function CopyAmount({ cents }: { cents: number }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(toDecimal(cents));
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void copy()}
+      aria-label={copied ? 'Copied' : 'Copy the amount'}
+      title="Copy the amount"
+      className="inline-flex size-8 items-center justify-center rounded-lg text-ink-400 transition hover:bg-ink-100 hover:text-ink-700 active:scale-95"
+    >
+      {copied ? <CheckIcon className="size-4 text-emerald-600" /> : <CopyIcon className="size-4" />}
+    </button>
+  );
+}
+
 function AboutBill({
   period,
   statement,
@@ -701,9 +722,12 @@ function BillCard({
         <div className="shrink-0 text-right">
           {owing ? (
             <>
-              <p className="font-display text-[22px] font-semibold leading-tight tabular text-ink-900">
-                {formatMoney(statement.balanceCents, symbol)}
-              </p>
+              <div className="flex items-center justify-end gap-1">
+                <CopyAmount cents={statement.balanceCents} />
+                <p className="font-display text-[22px] font-semibold leading-tight tabular text-ink-900">
+                  {formatMoney(statement.balanceCents, symbol)}
+                </p>
+              </div>
               <p className="text-xs text-ink-500">{collector ? `to pay ${collector}` : 'to pay'}</p>
             </>
           ) : (
