@@ -25,6 +25,7 @@ import {
   CheckIcon,
   HouseIcon,
   ImageIcon,
+  PlusIcon,
   TrashIcon,
   UndoIcon,
 } from './icons';
@@ -575,13 +576,8 @@ function CollectRowItem({
               </span>
             )}
           </p>
-          {onMarkPaid && (
-            <Button variant="ghost" className="-ml-3.5 mt-0.5" onClick={onMarkPaid}>
-              Mark paid
-            </Button>
-          )}
         </div>
-        {payments.length > 0 && (
+        {(payments.length > 0 || onMarkPaid) && (
           <div className="flex max-w-[10.5rem] shrink-0 flex-wrap items-center justify-end gap-1.5">
             {payments.map((payment) => {
               const proof = proofFor(payment.id);
@@ -596,7 +592,7 @@ function CollectRowItem({
                       type="button"
                       onClick={() => onOpen(payment)}
                       aria-label={`${formatMoney(payment.amountCents, symbol)} paid, no screenshot`}
-                      className="flex h-16 w-12 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-ink-300 text-[11px] font-medium text-ink-500 transition hover:border-ink-400 hover:bg-ink-50 hover:text-ink-900 active:scale-[0.97]"
+                      className="flex h-16 w-12 flex-col items-center justify-center gap-0.5 rounded-lg bg-ink-50 text-[11px] font-medium text-ink-500 ring-1 ring-ink-200 transition hover:text-ink-900 hover:ring-ink-400 active:scale-[0.97]"
                     >
                       <ImageIcon className="size-5" />
                       None
@@ -605,6 +601,18 @@ function CollectRowItem({
                 </span>
               );
             })}
+            {onMarkPaid && (
+              <button
+                type="button"
+                onClick={onMarkPaid}
+                aria-label={`Record a payment from ${statement.roomName}`}
+                title="Record a payment"
+                className="flex h-16 w-12 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-ink-300 text-[11px] font-medium text-ink-500 transition hover:border-ink-400 hover:bg-ink-50 hover:text-ink-900 active:scale-[0.97]"
+              >
+                <PlusIcon className="size-5" />
+                Add
+              </button>
+            )}
           </div>
         )}
       </div>
@@ -770,7 +778,7 @@ function PaidOnCard({
             </div>
             {canRecord && (
               <Button variant="primary" onClick={onRecord}>
-                Add receipt
+                I've paid it
               </Button>
             )}
           </div>

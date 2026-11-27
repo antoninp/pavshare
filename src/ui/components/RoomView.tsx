@@ -851,7 +851,7 @@ function BillCard({
               receipt={receipt}
               backend={backend}
               onView={onView}
-              action={onPaidOn && <Button onClick={onPaidOn}>Add receipt</Button>}
+              action={onPaidOn && <Button onClick={onPaidOn}>I've paid it</Button>}
               text={
                 settlement ? (
                   <>
