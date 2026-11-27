@@ -174,6 +174,7 @@ export default function RoomView({
 
   const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
+      backend={backend}
       notices={mixupsOn(bill.period.id).map((mixup, index) => (
         <MixupNotice
           key={index}
@@ -681,9 +682,11 @@ function BillCard({
   onPay,
   onPaidOn,
   notices,
+  backend,
   onView,
 }: {
   bill: Bill;
+  backend: Backend | null;
   look: BillLook;
   symbol: string;
   locale: string;
@@ -846,8 +849,9 @@ function BillCard({
             <LandlordRow
               paid={!!settlement}
               receipt={receipt}
+              backend={backend}
               onView={onView}
-              action={onPaidOn && <Button onClick={onPaidOn}>Add the screenshot</Button>}
+              action={onPaidOn && <Button onClick={onPaidOn}>I've paid it</Button>}
               text={
                 settlement ? (
                   <>

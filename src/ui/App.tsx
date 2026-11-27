@@ -13,6 +13,7 @@ import PeopleView from './components/PeopleView';
 import SettingsView from './components/SettingsView';
 import StatsView from './components/StatsView';
 import NotificationBell from './components/NotificationBell';
+import PayToField from './components/PayToField';
 import Sheet from './components/Sheet';
 import { Banner, Button, IconButton, Segmented } from './components/primitives';
 import {
@@ -143,6 +144,12 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
           }}
         />
       </div>
+
+      {household.access.runBills && (
+        <div className="mt-6">
+          <PayToField household={household} />
+        </div>
+      )}
 
       {backend?.kind === 'demo' && (
         <div className="mt-5">
