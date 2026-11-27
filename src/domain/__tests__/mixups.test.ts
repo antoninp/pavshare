@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RoomStatement } from '../calc';
-import { applyMixup, canFixMixup, findMixups, mixupBillsFor, type Mixup, type MixupBill } from '../mixups';
+import { applyMixup, canFixMixup, findMixups, mixupBillsFor, previewMixup, type Mixup, type MixupBill } from '../mixups';
 import type { BillPeriod, Payment } from '../types';
 
 const bills: MixupBill[] = [
@@ -128,5 +128,33 @@ describe('mixupBillsFor', () => {
       { periodId: 'water-oct', label: 'Water October 2026', dueCents: 5_000, collectorKey: 'ruby', settled: false, publishedOn: '2026-10-20' },
       { periodId: 'old', label: 'Water October 2026', dueCents: 5_000, collectorKey: '', settled: false, publishedOn: '2026-10-20' },
     ]);
+  });
+});
+
+describe('previewMixup', () => {
+  it('lists what each bill gets from a split', () => {
+    const both = pay({ id: 'a', periodId: 'merc-oct', amountCents: 17_000 });
+    const [mixup] = findMixups(bills, [both]);
+    expect(previewMixup(mixup!)).toEqual([
+      { periodId: 'merc-oct', amountCents: 11_981 },
+      { periodId: 'water-oct', amountCents: 5_019 },
+    ]);
+  });
+
+  it('lists each payment of a swap under the bill it goes to, with the one it leaves', () => {
+    const onPower = pay({ id: 'a', periodId: 'merc-oct', amountCents: 5_100 });
+    const onWater = pay({ id: 'b', periodId: 'water-oct', amountCents: 11_890 });
+    const [mixup] = findMixups(bills, [onPower, onWater]);
+    expect(previewMixup(mixup!)).toEqual([
+      { periodId: 'merc-oct', amountCents: 11_890, fromPeriodId: 'water-oct' },
+      { periodId: 'water-oct', amountCents: 5_100, fromPeriodId: 'merc-oct' },
+    ]);
+  });
+
+  it('lists the one payment a move takes, and where from', () => {
+    const first = pay({ id: 'a', periodId: 'merc-oct', amountCents: 11_890 });
+    const again = pay({ id: 'b', periodId: 'merc-oct', amountCents: 5_019 });
+    const [mixup] = findMixups(bills, [first, again]);
+    expect(previewMixup(mixup!)).toEqual([{ periodId: 'water-oct', amountCents: 5_019, fromPeriodId: 'merc-oct' }]);
   });
 });

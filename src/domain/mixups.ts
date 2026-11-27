@@ -116,6 +116,24 @@ export function applyMixup(mixup: Mixup, newId: () => string): Payment[] {
   return [kept, ...added];
 }
 
+export interface PreviewRow {
+  periodId: string;
+  amountCents: number;
+  fromPeriodId?: string;
+}
+
+export function previewMixup(mixup: Mixup): PreviewRow[] {
+  if (mixup.kind === 'split') return mixup.parts.map((part) => ({ periodId: part.periodId, amountCents: part.amountCents }));
+  if (mixup.kind === 'move') {
+    return [{ periodId: mixup.toPeriodId, amountCents: mixup.payment.amountCents, fromPeriodId: mixup.payment.periodId }];
+  }
+  const [first, second] = mixup.payments;
+  return [
+    { periodId: first.periodId, amountCents: second.amountCents, fromPeriodId: second.periodId },
+    { periodId: second.periodId, amountCents: first.amountCents, fromPeriodId: first.periodId },
+  ];
+}
+
 export function canFixMixup(mixup: Mixup, viewer: { uid: string | undefined; runsBills: boolean }): boolean {
   if (viewer.runsBills) return true;
   const involved = mixup.kind === 'swap' ? mixup.payments : [mixup.payment];

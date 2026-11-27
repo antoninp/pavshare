@@ -11,6 +11,7 @@ export default function PaymentRow({
   locale,
   proof,
   compact = false,
+  under,
   children,
   onOpenProof,
 }: {
@@ -19,6 +20,7 @@ export default function PaymentRow({
   locale: string;
   proof?: ReactNode;
   compact?: boolean;
+  under?: ReactNode;
   children?: ReactNode;
   onOpenProof?: () => void;
 }) {
@@ -50,6 +52,7 @@ export default function PaymentRow({
       ) : (
         <div className={line}>{facts}</div>
       )}
+      {under && <div className="mt-1.5">{under}</div>}
       {children && <div className="mt-3">{children}</div>}
     </div>
   );

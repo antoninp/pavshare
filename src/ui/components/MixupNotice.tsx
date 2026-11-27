@@ -1,13 +1,14 @@
-/** A payment that looks like it went on the wrong bill, said in a line, with the one tap that puts it right. */
+/** A payment that looks like it went on the wrong bill, said in a line, with what puts it right. */
 
 import { useState } from 'react';
-import { applyMixup, type Mixup } from '../../domain/mixups';
+import { applyMixup, previewMixup, type Mixup } from '../../domain/mixups';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import type { Backend } from '../../storage/backend';
 import { billFileName } from '../../storage/fileChunks';
 import { Banner, BillName, Button } from './primitives';
+import Sheet from './Sheet';
 
 export default function MixupNotice({
   mixup,
@@ -16,7 +17,7 @@ export default function MixupNotice({
   symbol,
   locale,
   canFix,
-  onFix,
+  onPreview,
 }: {
   mixup: Mixup;
   periods: BillPeriod[];
@@ -24,12 +25,9 @@ export default function MixupNotice({
   symbol: string;
   locale: string;
   canFix: boolean;
-  onFix: () => Promise<void>;
+  onPreview: () => void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const name = (periodId: string) => (
-    <BillName label={periods.find((p) => p.id === periodId)?.label ?? 'another bill'} locale={locale} />
-  );
+  const name = (periodId: string) => <BillName label={labelOf(periods, periodId)} locale={locale} />;
 
   let line: React.ReactNode;
   let action: string;
@@ -72,18 +70,101 @@ export default function MixupNotice({
       <span className="block">{line}</span>
       {canFix && (
         <span className="mt-2 block">
-          <Button
-            disabled={busy}
-            onClick={() => {
-              setBusy(true);
-              void onFix().finally(() => setBusy(false));
-            }}
-          >
-            {busy ? 'Saving…' : action}
-          </Button>
+          <Button onClick={onPreview}>{action}</Button>
         </span>
       )}
     </Banner>
+  );
+}
+
+function labelOf(periods: BillPeriod[], periodId: string): string {
+  return periods.find((p) => p.id === periodId)?.label ?? 'another bill';
+}
+
+export function MixupPreview({
+  mixup,
+  periods,
+  whose,
+  roomName,
+  hasScreenshot,
+  symbol,
+  locale,
+  onFix,
+  onClose,
+}: {
+  mixup: Mixup;
+  periods: BillPeriod[];
+  whose: 'your' | 'their';
+  roomName: string;
+  hasScreenshot: boolean;
+  symbol: string;
+  locale: string;
+  onFix: () => Promise<void>;
+  onClose: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const name = (periodId: string) => <BillName label={labelOf(periods, periodId)} locale={locale} />;
+  const owner = whose === 'your' ? 'your' : `${roomName}'s`;
+  const amount = mixup.kind === 'swap' ? '' : ` ${formatMoney(mixup.payment.amountCents, symbol)}`;
+  const [title, verb] =
+    mixup.kind === 'swap'
+      ? [`Swap ${owner} payments`, 'Swap']
+      : mixup.kind === 'move'
+        ? [`Move ${owner}${amount}`, 'Move']
+        : [`Split ${owner}${amount}`, 'Split'];
+  const rows = previewMixup(mixup);
+
+  const fix = async () => {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await onFix();
+      onClose();
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Sheet
+      onClose={busy ? undefined : onClose}
+      header={<h2 className="text-lg font-semibold leading-snug text-ink-900">{title}</h2>}
+      footer={
+        <div className="flex gap-2">
+          <Button className="ml-auto" onClick={onClose} disabled={busy}>
+            Cancel
+          </Button>
+          <Button variant="primary" onClick={() => void fix()} disabled={busy}>
+            {busy ? 'Saving…' : verb}
+          </Button>
+        </div>
+      }
+    >
+      <ul className="divide-y divide-ink-100 rounded-xl bg-ink-50 px-3.5">
+        {rows.map((row) => (
+          <li key={`${row.periodId}-${row.fromPeriodId ?? ''}`} className="flex items-start justify-between gap-3 py-2.5">
+            <span className="min-w-0 text-sm text-ink-900">
+              {name(row.periodId)}
+              {row.fromPeriodId && <span className="mt-0.5 block text-xs text-ink-500">from {name(row.fromPeriodId)}</span>}
+            </span>
+            <span className="shrink-0 text-sm font-semibold tabular text-ink-900">{formatMoney(row.amountCents, symbol)}</span>
+          </li>
+        ))}
+      </ul>
+      {mixup.kind === 'split' && hasScreenshot && (
+        <p className="mt-3 text-sm text-ink-600">
+          The screenshot stays on {rows.length === 2 ? 'both' : rows.length === 3 ? 'all three' : 'each of them'}.
+        </p>
+      )}
+      {failed && (
+        <div className="mt-3">
+          <Banner tone="error">That did not save. Check the connection and try again.</Banner>
+        </div>
+      )}
+    </Sheet>
   );
 }
 

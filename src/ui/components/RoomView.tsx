@@ -1,11 +1,13 @@
 /** What a room sees. */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
 import { awaitsReceipt } from '../../domain/collector';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
-import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
-import MixupNotice, { fixMixup } from './MixupNotice';
+import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain/mixups';
+import MixupNotice, { fixMixup, MixupPreview } from './MixupNotice';
+import PaidWith from './PaidWith';
+import { transferOf } from '../../domain/transfers';
 import { formatMoney, toDecimal } from '../../domain/money';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
@@ -42,6 +44,7 @@ export default function RoomView({
   const [paying, setPaying] = useState<string | null>(null);
   const [payingOn, setPayingOn] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
+  const [fixing, setFixing] = useState<Mixup | null>(null);
   const route = useRoute();
   const openId = route.tab === 'mine' ? route.id : null;
   const setOpenId = (id: string | null) =>
@@ -184,7 +187,7 @@ export default function RoomView({
           symbol={symbol}
           locale={locale}
           canFix={!!backend && canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })}
-          onFix={() => (backend ? fixMixup(backend, mixup, data.attachments, periods, room.name) : Promise.resolve())}
+          onPreview={() => setFixing(mixup)}
         />
       ))}
       key={bill.period.id}
@@ -236,6 +239,21 @@ export default function RoomView({
               symbol={symbol}
               locale={locale}
               onView={setPreview}
+              paidWith={(payment) => {
+                const transfer = transferOf(payment, data.payments);
+                return (
+                  transfer && (
+                    <PaidWith
+                      {...transfer}
+                      periods={periods}
+                      symbol={symbol}
+                      locale={locale}
+                      canOpen={(id) => bills.some((b) => b.period.id === id)}
+                      onOpenBill={setOpenId}
+                    />
+                  )
+                );
+              }}
             />
           </div>
         )}
@@ -408,6 +426,20 @@ export default function RoomView({
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
       )}
 
+      {fixing && backend && room && (
+        <MixupPreview
+          mixup={fixing}
+          periods={periods}
+          whose="your"
+          roomName={room.name}
+          hasScreenshot={fixing.kind === 'split' && data.attachments.some((a) => a.paymentId === fixing.payment.id)}
+          symbol={symbol}
+          locale={locale}
+          onFix={() => fixMixup(backend, fixing, data.attachments, periods, room.name)}
+          onClose={() => setFixing(null)}
+        />
+      )}
+
       {payingOnPeriod && (
         <PaidOnDialog household={household} period={payingOnPeriod} onClose={() => setPayingOn(null)} />
       )}
@@ -477,6 +509,7 @@ function PaymentsCard({
   symbol,
   locale,
   onView,
+  paidWith,
 }: {
   rooms: RoomPayments[];
   backend: Backend;
@@ -485,6 +518,7 @@ function PaymentsCard({
   symbol: string;
   locale: string;
   onView: (file: Attachment) => void;
+  paidWith: (payment: Payment) => ReactNode;
 }) {
   return (
     <Card title="Payments">
@@ -506,6 +540,7 @@ function PaymentsCard({
               <ul className="mt-2 space-y-3">
                 {room.payments.map((payment) => {
                   const proof = proofFor(payment.id);
+                  const transfer = paidWith(payment);
                   return (
                     <li key={payment.id}>
                       <PaymentRow
@@ -513,8 +548,9 @@ function PaymentsCard({
                         symbol={symbol}
                         locale={locale}
                         compact
-                        proof={proof && <ProofThumb backend={backend} file={proof} small />}
+                        proof={proof && <ProofThumb backend={backend} file={proof} small linked={!!transfer} />}
                         onOpenProof={proof && (() => onView(proof))}
+                        under={transfer}
                       >
                         {payment.status === 'rejected' && (
                           <Banner tone="warn">

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type ReactNode, type RefObject } from 'rea
 import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
 import { useFileBytes } from './FilePreview';
-import { DocumentIcon, HouseIcon, ImageIcon, PlusIcon } from './icons';
+import { DocumentIcon, HouseIcon, ImageIcon, LinkIcon, PlusIcon } from './icons';
 
 const THUMB = 'h-20 w-16 shrink-0 rounded-lg';
 const SMALL_THUMB = 'h-16 w-12 shrink-0 rounded-lg';
@@ -13,11 +13,13 @@ export function ProofThumb({
   backend,
   file,
   small = false,
+  linked = false,
   onView,
 }: {
   backend: Backend;
   file: Attachment;
   small?: boolean;
+  linked?: boolean;
   onView?: (file: Attachment) => void;
 }) {
   const holder = useRef<HTMLElement>(null);
@@ -50,6 +52,12 @@ export function ProofThumb({
     ) : (
       <DocumentIcon className="size-6 text-ink-400" />
     );
+  const content = (
+    <>
+      {thumbnail}
+      {linked && <LinkMark />}
+    </>
+  );
   const frame = `${small ? SMALL_THUMB : THUMB} relative flex items-center justify-center overflow-hidden bg-ink-50 ring-1 ring-ink-200 transition`;
 
   if (!onView) {
@@ -58,7 +66,7 @@ export function ProofThumb({
         ref={holder as RefObject<HTMLSpanElement>}
         className={`${frame} group-hover:ring-ink-400 group-active:scale-[0.97]`}
       >
-        {thumbnail}
+        {content}
       </span>
     );
   }
@@ -67,12 +75,23 @@ export function ProofThumb({
       ref={holder as RefObject<HTMLButtonElement>}
       type="button"
       onClick={() => onView(file)}
-      aria-label="See the proof"
+      aria-label={linked ? 'See the screenshot, one transfer for several bills' : 'See the proof'}
       title={file.name}
       className={`${frame} hover:ring-ink-400 active:scale-[0.97]`}
     >
-      {thumbnail}
+      {content}
     </button>
+  );
+}
+
+export function LinkMark() {
+  return (
+    <span
+      aria-hidden
+      className="absolute right-0.5 top-0.5 flex size-5 items-center justify-center rounded-full bg-white text-ink-700 shadow-sm ring-1 ring-ink-200"
+    >
+      <LinkIcon className="size-3.5" />
+    </span>
   );
 }
 
