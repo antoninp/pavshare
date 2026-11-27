@@ -323,6 +323,10 @@ export default function CollectView({ household }: { household: Household }) {
                                       mixup={mixup}
                                       periods={periods}
                                       whose="their"
+                                      roomName={row.statement.roomName}
+                                      hasScreenshot={
+                                        mixup.kind === 'split' && !!proofFor(mixup.payment.id)
+                                      }
                                       symbol={symbol}
                                       locale={locale}
                                       canFix={

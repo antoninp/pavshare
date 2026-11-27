@@ -181,6 +181,8 @@ export default function RoomView({
           mixup={mixup}
           periods={periods}
           whose="your"
+          roomName={room.name}
+          hasScreenshot={mixup.kind === 'split' && data.attachments.some((a) => a.paymentId === mixup.payment.id)}
           symbol={symbol}
           locale={locale}
           canFix={!!backend && canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })}
