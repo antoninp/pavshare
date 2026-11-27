@@ -1,7 +1,9 @@
 /** Chasing the money, both ways round. */
 
 import { useMemo, useState, type ReactNode } from 'react';
-import { paidOnGap, type RoomStatement } from '../../domain/calc';
+import { paidOnGap } from '../../domain/calc';
+import { collectRows, type CollectRow } from '../../domain/collectList';
+import { landlordOf } from '../../domain/collector';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
 import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
 import MixupNotice, { fixMixup } from './MixupNotice';
@@ -14,7 +16,6 @@ import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import PaidOnDialog from './PaidOnDialog';
 import PaymentDialog from './PaymentDialog';
-import PaymentRow from './PaymentRow';
 import { AddProofTile, LandlordRow, ProofThumb } from './proof';
 import ShareButtons from './ShareButtons';
 import Sheet, { focusOnOpen } from './Sheet';
@@ -22,13 +23,11 @@ import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMes
 import {
   AlertIcon,
   CheckIcon,
-  ChevronRightIcon,
   HouseIcon,
-  MoreIcon,
   TrashIcon,
   UndoIcon,
 } from './icons';
-import { Banner, BillName, Button, Card, Empty, Field, formatDate, IconButton, inputClass } from './primitives';
+import { Banner, BillName, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
 import { BillMark } from './utilityColors';
 
 export default function CollectView({ household }: { household: Household }) {
@@ -41,20 +40,12 @@ export default function CollectView({ household }: { household: Household }) {
   const [payingOn, setPayingOn] = useState(false);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
-  const [roomOpen, setRoomOpen] = useState<string | null>(null);
-  const [acting, setActing] = useState<Payment | null>(null);
+  const [viewing, setViewing] = useState<Payment | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
-
-  const recorded = useMemo(
-    () =>
-      data.payments
-        .filter((p) => p.periodId === active?.id)
-        .sort((a, b) => b.recordedAt.localeCompare(a.recordedAt)),
-    [data.payments, active?.id],
-  );
+  const groups = result && active ? collectRows(result.statements, data.payments, active.id) : null;
 
   const review = async (payment: Payment, status: Payment['status'], reviewNote?: string) => {
     if (!backend) return;
@@ -68,11 +59,21 @@ export default function CollectView({ household }: { household: Household }) {
     setNotReceiving(null);
   };
 
-  const backToRoom = (payment: Payment) => {
-    setActing(null);
-    setNotReceiving(null);
-    setRoomOpen(payment.roomId);
+  const openPayment = (payment: Payment, file: Attachment) => {
+    setViewing(payment);
+    setPreview(file);
   };
+  const closePreview = () => {
+    setPreview(null);
+    setViewing(null);
+  };
+
+  const mixupsFor = (roomId: string) =>
+    active
+      ? findMixups(mixupBillsFor(billsOf(roomId)), data.payments.filter((p) => p.roomId === roomId)).filter(
+          (mixup) => mixup.periodIds.includes(active.id),
+        )
+      : [];
 
   const takeBackNotReceived = async (payment: Payment) => {
     if (!backend) return;
@@ -220,24 +221,19 @@ export default function CollectView({ household }: { household: Household }) {
           <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0">
             <div className="space-y-4">
               <section className="overflow-hidden rounded-2xl border border-ink-200/80 bg-white">
-                <header className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2.5 px-4 pb-4 pt-4 sm:px-5">
-                  <div className="min-w-0">
-                    <h2 className="text-[17px] font-semibold leading-snug text-ink-900">Who owes what</h2>
-                    {result && (
-                      <p className="mt-0.5 text-[13px] text-ink-500">
-                        <span className="font-display text-[15px] font-semibold tabular text-ink-900">
-                          {formatMoney(result.collectedCents, symbol)}
-                        </span>{' '}
-                        of <span className="tabular">{formatMoney(result.collectibleCents, symbol)}</span>{' '}
-                        in
-                      </p>
-                    )}
-                  </div>
-                </header>
-
-                {result && result.collectibleCents > 0 && (
-                  <div className="px-4 pb-4 sm:px-5" aria-hidden>
-                    <div className="flex h-2.5 gap-[3px]">
+                <header className="px-4 pb-4 pt-4 sm:px-5">
+                  <h2 className="text-[17px] font-semibold leading-snug text-ink-900">Who has paid</h2>
+                  {result && (
+                    <p className="mt-0.5 text-[13px] text-ink-500">
+                      <span className="font-display text-[15px] font-semibold tabular text-ink-900">
+                        {formatMoney(result.collectedCents, symbol)}
+                      </span>{' '}
+                      of <span className="tabular">{formatMoney(result.collectibleCents, symbol)}</span>{' '}
+                      in
+                    </p>
+                  )}
+                  {result && result.collectibleCents > 0 && (
+                    <div className="mt-3 flex h-2.5 gap-[3px]" aria-hidden>
                       {result.statements
                         .filter((s) => s.totalDueCents > 0)
                         .map((s) => {
@@ -254,91 +250,82 @@ export default function CollectView({ household }: { household: Household }) {
                           );
                         })}
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-500">
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-[3px] bg-emerald-600" />
-                        Paid
-                      </span>
-                      <span className="flex items-center gap-1.5">
-                        <span className="size-2.5 rounded-[3px] bg-ink-100 ring-1 ring-inset ring-ink-200" />
-                        Owes
-                      </span>
-                    </div>
+                  )}
+                </header>
+
+                {proofError && (
+                  <div className="px-4 pb-3 sm:px-5">
+                    <Banner tone="error">{proofError}</Banner>
                   </div>
                 )}
 
-                {!result || result.statements.length === 0 ? (
+                {!groups || (groups.owing.length === 0 && groups.paid.length === 0 && !groups.own) ? (
                   <Empty>Nothing to collect for this bill.</Empty>
                 ) : (
-                  <ul className="divide-y divide-ink-100 border-t border-ink-100">
-                    {result.statements.map((statement) => {
-                      const settled = statement.settled;
-                      const notReceived = recorded.filter(
-                        (p) => p.roomId === statement.roomId && p.status === 'rejected',
-                      ).length;
-                      return (
-                        <li key={statement.roomId} className="flex items-center gap-2 pr-4 sm:pr-5">
-                          <button
-                            type="button"
-                            onClick={() => setRoomOpen(statement.roomId)}
-                            className="group flex min-w-0 flex-1 items-center gap-1 py-3 pl-4 text-left sm:pl-5"
-                          >
-                            <span className="min-w-0 flex-1">
-                              <span className="block truncate font-semibold text-ink-900">
-                                {statement.roomName}
-                              </span>
-                              <span className="mt-0.5 block text-[13px]">
-                                {!settled ? (
-                                  <span className="text-ink-600">
-                                    Owes{' '}
-                                    <span className="font-display font-semibold tabular text-ink-900">
-                                      {formatMoney(statement.balanceCents, symbol)}
-                                    </span>
-                                    {statement.paidCents > 0 &&
-                                      `, ${formatMoney(statement.paidCents, symbol)} paid`}
-                                  </span>
-                                ) : statement.keptCents > 0 ? (
-                                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
-                                    <CheckIcon className="size-4" />
-                                    {statement.roomId === myRoomId
-                                      ? 'Your own share'
-                                      : `${collectorOf(active).name ?? 'The collector'}'s own share`}{' '}
-                                    <span className="tabular">{formatMoney(statement.totalDueCents, symbol)}</span>
-                                  </span>
-                                ) : (
-                                  <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
-                                    <CheckIcon className="size-4 shrink-0" />
-                                    <span>
-                                      Paid <span className="tabular">{formatMoney(statement.paidCents, symbol)}</span>
-                                      {statement.shortCents > 0 && (
-                                        <span className="whitespace-nowrap text-amber-700">
-                                          , {formatMoney(statement.shortCents, symbol)} short
-                                        </span>
-                                      )}
-                                    </span>
-                                  </span>
-                                )}
-                                {notReceived > 0 && (
-                                  <span className="block text-xs text-amber-700">
-                                    {notReceived === 1 ? 'A payment' : `${notReceived} payments`} not
-                                    received
-                                  </span>
-                                )}
-                              </span>
-                            </span>
-                            <ChevronRightIcon className="size-[18px] shrink-0 text-ink-300 transition group-hover:text-ink-500" />
-                          </button>
-                          <div className="flex w-[6.5rem] shrink-0 justify-end">
-                            {!settled && (
-                              <Button className="w-full" onClick={() => setRecordingFor(statement.roomId)}>
-                                Mark paid
-                              </Button>
-                            )}
+                  <>
+                    {(
+                      [
+                        ['Still to pay', groups.owing],
+                        ['Paid', groups.paid],
+                      ] as const
+                    ).map(
+                      ([heading, rows]) =>
+                        rows.length > 0 && (
+                          <div key={heading} className="border-t border-ink-100">
+                            <h3 className="px-4 pb-1 pt-3 text-xs font-semibold uppercase tracking-wide text-ink-500 sm:px-5">
+                              {heading}
+                            </h3>
+                            <ul className="divide-y divide-ink-100">
+                              {rows.map((row) => (
+                                <CollectRowItem
+                                  key={row.statement.roomId}
+                                  row={row}
+                                  backend={backend}
+                                  symbol={symbol}
+                                  proofFor={proofFor}
+                                  canAddProof={access.runBills}
+                                  onAddProof={(payment, file) => void addProof(payment, file)}
+                                  onOpen={openPayment}
+                                  onMarkPaid={
+                                    row.statement.settled ? undefined : () => setRecordingFor(row.statement.roomId)
+                                  }
+                                  notices={mixupsFor(row.statement.roomId).map((mixup, index) => (
+                                    <MixupNotice
+                                      key={index}
+                                      mixup={mixup}
+                                      periods={periods}
+                                      whose="their"
+                                      symbol={symbol}
+                                      locale={locale}
+                                      canFix={
+                                        !!backend &&
+                                        canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })
+                                      }
+                                      onFix={() =>
+                                        backend
+                                          ? fixMixup(backend, mixup, data.attachments, periods, row.statement.roomName)
+                                          : Promise.resolve()
+                                      }
+                                    />
+                                  ))}
+                                />
+                              ))}
+                            </ul>
                           </div>
-                        </li>
-                      );
-                    })}
-                  </ul>
+                        ),
+                    )}
+                    {groups.own && (
+                      <p className="border-t border-ink-100 px-4 py-3 text-[13px] text-ink-500 sm:px-5">
+                        {groups.own.roomId === myRoomId
+                          ? 'Your share'
+                          : `${collectorOf(active).name ?? 'The collector'}'s share`}{' '}
+                        <span className="tabular font-medium text-ink-700">
+                          {formatMoney(groups.own.totalDueCents, symbol)}
+                        </span>{' '}
+                        is already with {groups.own.roomId === myRoomId ? 'you' : 'them'}.
+                      </p>
+                    )}
+                  </>
                 )}
               </section>
             </div>
@@ -350,6 +337,7 @@ export default function CollectView({ household }: { household: Household }) {
                 collectedCents={result?.collectedCents ?? 0}
                 collectibleCents={result?.collectibleCents ?? 0}
                 outstandingCents={result?.outstandingCents ?? 0}
+                landlord={landlordOf(data.settings, periods)}
                 backend={backend}
                 receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
                 symbol={symbol}
@@ -360,78 +348,34 @@ export default function CollectView({ household }: { household: Household }) {
                 onRemove={() => void removePaidOn()}
                 onView={setPreview}
               />
-              {access.runBills && <PayMeCard household={household} />}
             </div>
           </div>
         </>
       )}
 
-      {!active && access.runBills && <PayMeCard household={household} />}
-
-      {roomOpen && active && result && backend && (() => {
-        const statement = result.statements.find((s) => s.roomId === roomOpen);
-        if (!statement) return null;
-        return (
-          <RoomPaymentsSheet
-            notices={findMixups(
-              mixupBillsFor(billsOf(roomOpen)),
-              data.payments.filter((p) => p.roomId === roomOpen),
-            )
-              .filter((mixup) => mixup.periodIds.includes(active.id))
-              .map((mixup, index) => (
-                <MixupNotice
-                  key={index}
-                  mixup={mixup}
-                  periods={periods}
-                  whose="their"
-                  symbol={symbol}
-                  locale={locale}
-                  canFix={canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })}
-                  onFix={() => fixMixup(backend, mixup, data.attachments, periods, statement.roomName)}
-                />
-              ))}
-            roomName={statement.roomName}
-            periodLabel={active.label}
-            statement={statement}
-            payments={recorded.filter((p) => p.roomId === roomOpen)}
-            emptyNote={
-              statement.keptCents === 0
-                ? undefined
-                : statement.roomId === myRoomId
-                  ? 'Nothing to pay. You collect this bill.'
-                  : collectorOf(active).name
-                    ? `Nothing to pay. ${collectorOf(active).name} collects this bill.`
-                    :
-                      'Nothing to pay.'
-            }
-            symbol={symbol}
-            locale={locale}
-            backend={backend}
-            canAddProof={access.runBills}
-            proofFor={proofFor}
-            proofError={proofError}
-            onAddProof={(payment, file) => void addProof(payment, file)}
-            onView={setPreview}
-            canDelete={access.unlocked}
-            onNotReceived={(payment) => {
-              setRoomOpen(null);
-              setNotReceiving(payment);
-            }}
-            onMore={(payment) => {
-              setRoomOpen(null);
-              setActing(payment);
-            }}
-            onMarkPaid={() => {
-              setRoomOpen(null);
-              setRecordingFor(roomOpen);
-            }}
-            onClose={() => setRoomOpen(null)}
-          />
-        );
-      })()}
-
       {preview && backend && (
-        <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
+        <FilePreview
+          backend={backend}
+          file={preview}
+          onClose={closePreview}
+          footer={
+            viewing && (
+              <PaymentFooter
+                payment={viewing}
+                roomName={data.rooms.find((r) => r.id === viewing.roomId)?.name ?? 'A room'}
+                symbol={symbol}
+                locale={locale}
+                canDelete={access.unlocked}
+                onNotReceived={() => {
+                  closePreview();
+                  setNotReceiving(viewing);
+                }}
+                onArrived={() => void takeBackNotReceived(viewing).then(closePreview)}
+                onDelete={() => void deletePayment(viewing).then(closePreview)}
+              />
+            )
+          }
+        />
       )}
 
       {recordingFor && active && (
@@ -464,27 +408,14 @@ export default function CollectView({ household }: { household: Household }) {
         <PaidOnDialog household={household} period={active} onClose={() => setPayingOn(false)} />
       )}
 
-      {acting && (
-        <PaymentActionsSheet
-          payment={acting}
-          roomName={data.rooms.find((r) => r.id === acting.roomId)?.name ?? 'The room'}
-          symbol={symbol}
-          locale={locale}
-          canDelete={access.unlocked}
-          onArrived={() => void takeBackNotReceived(acting).then(() => backToRoom(acting))}
-          onDelete={() => void deletePayment(acting).then(() => backToRoom(acting))}
-          onClose={() => backToRoom(acting)}
-        />
-      )}
-
       {notReceiving && (
         <NotReceivedDialog
           payment={notReceiving}
           roomName={data.rooms.find((r) => r.id === notReceiving.roomId)?.name ?? 'the room'}
           periodLabel={periods.find((p) => p.id === notReceiving.periodId)?.label ?? 'this bill'}
           symbol={symbol}
-          onCancel={() => backToRoom(notReceiving)}
-          onConfirm={(note) => review(notReceiving, 'rejected', note).then(() => backToRoom(notReceiving))}
+          onCancel={() => setNotReceiving(null)}
+          onConfirm={(note) => review(notReceiving, 'rejected', note)}
         />
       )}
 
@@ -564,237 +495,143 @@ function NotReceivedDialog({
   );
 }
 
-function RoomPaymentsSheet({
+function CollectRowItem({
+  row,
   backend,
-  roomName,
-  periodLabel,
-  statement,
-  payments,
-  emptyNote = 'No payments yet.',
   symbol,
-  locale,
-  canAddProof,
   proofFor,
-  proofError,
+  canAddProof,
   onAddProof,
-  onView,
-  canDelete,
-  onNotReceived,
-  onMore,
+  onOpen,
   onMarkPaid,
   notices,
-  onClose,
 }: {
-  backend: Backend;
-  roomName: string;
-  periodLabel: string;
-  statement: RoomStatement;
-  payments: Payment[];
-  emptyNote?: string;
+  row: CollectRow;
+  backend: Backend | null;
   symbol: string;
-  locale: string;
-  canAddProof: boolean;
   proofFor: (paymentId: string) => Attachment | undefined;
-  proofError: string | null;
+  canAddProof: boolean;
   onAddProof: (payment: Payment, file: File) => void;
-  onView: (file: Attachment) => void;
-  canDelete: boolean;
-  onNotReceived: (payment: Payment) => void;
-  onMore: (payment: Payment) => void;
-  onMarkPaid: () => void;
-  notices?: ReactNode[];
-  onClose: () => void;
+  onOpen: (payment: Payment, file: Attachment) => void;
+  onMarkPaid?: () => void;
+  notices: ReactNode[];
 }) {
-  const owing = !statement.settled;
-  const short = statement.shortCents > 0;
+  const { statement, payments } = row;
+  const shown = payments.slice(0, 2);
+  const more = payments.length - shown.length;
+  const notReceived = payments.some((p) => p.status === 'rejected');
 
   return (
-    <Sheet
-      onClose={onClose}
-      header={
-        <>
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold leading-snug text-ink-900">{roomName}</h2>
-            <p className="mt-0.5 text-xs text-ink-500">{periodLabel}</p>
+    <li className="px-4 py-3 sm:px-5">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-semibold text-ink-900">{statement.roomName}</p>
+          <p className="mt-0.5 text-[13px]">
+            {statement.settled ? (
+              <span className="inline-flex items-center gap-1 font-medium text-emerald-700">
+                <CheckIcon className="size-4 shrink-0" />
+                <span>
+                  Paid <span className="tabular">{formatMoney(statement.paidCents, symbol)}</span>
+                  {statement.shortCents > 0 && (
+                    <span className="whitespace-nowrap text-amber-700">
+                      , {formatMoney(statement.shortCents, symbol)} short
+                    </span>
+                  )}
+                </span>
+              </span>
+            ) : (
+              <span className="text-ink-600">
+                <span className="font-display font-semibold tabular text-ink-900">
+                  {formatMoney(statement.balanceCents, symbol)}
+                </span>{' '}
+                to pay
+                {notReceived && <span className="text-amber-700">, not received</span>}
+              </span>
+            )}
+          </p>
+          {onMarkPaid && (
+            <Button variant="ghost" className="-ml-3.5 mt-0.5" onClick={onMarkPaid}>
+              Mark paid
+            </Button>
+          )}
+        </div>
+        {payments.length > 0 && (
+          <div className="flex shrink-0 items-center gap-1.5">
+            {shown.map((payment) => {
+              const proof = proofFor(payment.id);
+              const ring = payment.status === 'rejected' ? 'rounded-lg ring-2 ring-amber-500 ring-offset-1' : '';
+              return (
+                <span key={payment.id} className={ring}>
+                  {proof && backend ? (
+                    <ProofThumb backend={backend} file={proof} small onView={(file) => onOpen(payment, file)} />
+                  ) : canAddProof ? (
+                    <AddProofTile small onFile={(file) => onAddProof(payment, file)} />
+                  ) : null}
+                </span>
+              );
+            })}
+            {more > 0 && (
+              <span className="inline-flex h-16 w-8 items-center justify-center rounded-lg bg-ink-50 text-xs font-semibold text-ink-600 ring-1 ring-ink-200">
+                +{more}
+              </span>
+            )}
           </div>
-          <Button onClick={onClose}>Close</Button>
-        </>
-      }
-      footer={
-        owing ? (
-          <Button variant="primary" className="w-full" onClick={onMarkPaid}>
-            Mark paid
-          </Button>
-        ) : undefined
-      }
-    >
-      <dl className="grid grid-cols-3 gap-3 text-sm">
-        <div>
-          <dt className="text-xs text-ink-500">Their share</dt>
-          <dd className="mt-0.5 font-display font-semibold tabular text-ink-900">
-            {formatMoney(statement.totalDueCents, symbol)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-500">Paid</dt>
-          <dd className="mt-0.5 font-display font-semibold tabular text-ink-900">
-            {formatMoney(statement.paidCents + statement.keptCents, symbol)}
-          </dd>
-        </div>
-        <div>
-          <dt className="text-xs text-ink-500">{short ? 'Short' : 'Owes'}</dt>
-          <dd
-            className={`mt-0.5 font-display font-semibold tabular ${
-              owing ? 'text-ink-900' : short ? 'text-amber-700' : 'text-emerald-700'
-            }`}
-          >
-            {formatMoney(Math.max(0, statement.balanceCents), symbol)}
-          </dd>
-        </div>
-      </dl>
-
-      {notices?.map((notice, index) => (
-        <div key={`mixup-${index}`} className="mt-4">
-          {notice}
-        </div>
-      ))}
-
-      {proofError && (
-        <div className="mt-4">
-          <Banner tone="error">{proofError}</Banner>
-        </div>
-      )}
-
-      {payments.length === 0 ? (
-        <p className="mt-6 text-center text-sm text-ink-500">{emptyNote}</p>
-      ) : (
-        <ul className="-mx-5 mt-4 divide-y divide-ink-100 border-t border-ink-100">
-          {payments.map((payment) => {
-            const proof = proofFor(payment.id);
-            return (
-              <li key={payment.id} className="px-5 py-4">
-                <PaymentRow
-                  payment={payment}
-                  symbol={symbol}
-                  locale={locale}
-                  proof={
-                    proof ? (
-                      <ProofThumb backend={backend} file={proof} onView={onView} />
-                    ) : (
-                      canAddProof && <AddProofTile onFile={(file) => onAddProof(payment, file)} />
-                    )
-                  }
-                >
-                  <div className="flex items-center gap-2">
-                    {payment.status !== 'rejected' ? (
-                      <div className="flex-1">
-                        <Button variant="ghost" onClick={() => onNotReceived(payment)}>
-                          Not received…
-                        </Button>
-                      </div>
-                    ) : (
-                      <div className="min-w-0 flex-1">
-                        <p className="flex items-center gap-1.5 text-sm font-semibold text-amber-700">
-                          <AlertIcon className="size-[18px]" />
-                          Not received
-                        </p>
-                        {payment.reviewNote && (
-                          <p className="mt-0.5 text-xs text-ink-500">You told them: “{payment.reviewNote}”</p>
-                        )}
-                      </div>
-                    )}
-                    {(payment.status === 'rejected' || canDelete) && (
-                      <IconButton
-                        label="More for this payment"
-                        onClick={() => onMore(payment)}
-                        className="ring-1 ring-inset ring-ink-200"
-                      >
-                        <MoreIcon className="size-5" />
-                      </IconButton>
-                    )}
-                  </div>
-                </PaymentRow>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </Sheet>
+        )}
+      </div>
+      {notices.length > 0 && <div className="mt-2 space-y-2">{notices}</div>}
+    </li>
   );
 }
 
-type Choice = { label: string; hint: string; icon: ReactNode; onChoose: () => void };
-
-function PaymentActionsSheet({
+function PaymentFooter({
   payment,
   roomName,
   symbol,
   locale,
   canDelete,
+  onNotReceived,
   onArrived,
   onDelete,
-  onClose,
 }: {
   payment: Payment;
   roomName: string;
   symbol: string;
   locale: string;
   canDelete: boolean;
+  onNotReceived: () => void;
   onArrived: () => void;
   onDelete: () => void;
-  onClose: () => void;
 }) {
-  const offered: Array<Choice | false> = [
-    payment.status === 'rejected' && {
-      label: 'It arrived after all',
-      hint: `It counts towards ${roomName}'s share again.`,
-      icon: <UndoIcon className="size-5" />,
-      onChoose: onArrived,
-    },
-  ];
-  const choices = offered.filter((choice): choice is Choice => choice !== false);
-
+  const rejected = payment.status === 'rejected';
   return (
-    <Sheet
-      onClose={onClose}
-      header={
-        <>
-          <div className="min-w-0">
-            <h2 className="truncate text-lg font-semibold leading-snug text-ink-900">
-              {roomName}, {formatMoney(payment.amountCents, symbol)}
-            </h2>
-            <p className="mt-0.5 text-xs text-ink-500">Paid {formatDate(payment.paidOn, locale)}</p>
-          </div>
-          <Button onClick={onClose}>Cancel</Button>
-        </>
-      }
-    >
-      <ul className="-mx-5 -mt-1 divide-y divide-ink-100">
-        {choices.map((choice) => (
-          <li key={choice.label}>
-            <button
-              type="button"
-              onClick={choice.onChoose}
-              className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition hover:bg-ink-50"
-            >
-              <span className="text-ink-500">{choice.icon}</span>
-              <span className="min-w-0">
-                <span className="block font-semibold text-ink-900">{choice.label}</span>
-                <span className="block text-xs text-ink-500">{choice.hint}</span>
-              </span>
-            </button>
-          </li>
-        ))}
-      </ul>
-      {canDelete && (
-        <div className="mt-6 border-t border-ink-100 pt-4">
-          <Button variant="danger" className="w-full" onClick={onDelete}>
+    <div className="space-y-2">
+      <p className="text-xs text-ink-500">
+        {roomName} · <span className="tabular">{formatMoney(payment.amountCents, symbol)}</span> ·{' '}
+        {formatDate(payment.paidOn, locale)}
+        {rejected && <span className="font-medium text-amber-700"> · Not received</span>}
+      </p>
+      <div className="flex items-center justify-between gap-2">
+        {canDelete ? (
+          <Button variant="danger" onClick={onDelete}>
             <TrashIcon className="size-[18px]" />
-            Delete payment
+            Delete
           </Button>
-        </div>
-      )}
-    </Sheet>
+        ) : (
+          <span />
+        )}
+        {rejected ? (
+          <Button onClick={onArrived}>
+            <UndoIcon className="size-[18px]" />
+            It arrived
+          </Button>
+        ) : (
+          <Button onClick={onNotReceived}>
+            <AlertIcon className="size-[18px]" />
+            Not received…
+          </Button>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -804,6 +641,7 @@ function PaidOnCard({
   collectedCents,
   collectibleCents,
   outstandingCents,
+  landlord,
   receipt,
   backend,
   symbol,
@@ -819,6 +657,7 @@ function PaidOnCard({
   collectedCents: number;
   collectibleCents: number;
   outstandingCents: number;
+  landlord: string;
   receipt?: Attachment;
   backend: Backend | null;
   symbol: string;
@@ -835,7 +674,7 @@ function PaidOnCard({
     : null;
 
   return (
-    <Card title="Paid to the landlord">
+    <Card title={landlord}>
       <div className="space-y-3 px-4 py-4 sm:px-5">
         {settlement ? (
           <>
@@ -895,49 +734,11 @@ function PaidOnCard({
             </div>
             {canRecord && (
               <Button variant="primary" onClick={onRecord}>
-                Record paying it
+                Add receipt
               </Button>
             )}
           </div>
         )}
-      </div>
-    </Card>
-  );
-}
-
-function PayMeCard({ household }: { household: Household }) {
-  const { data, auth, backend } = household;
-  const me = data.users.find((u) => u.uid === auth.user?.uid) ?? auth.user;
-  const [text, setText] = useState(me?.payTo ?? '');
-  const [saved, setSaved] = useState(false);
-  if (!me || !backend) return null;
-
-  const save = async () => {
-    await backend.saveUser({ ...me, payTo: text.trim() || undefined });
-    setSaved(true);
-  };
-
-  return (
-    <Card
-      title="How housemates pay you"
-      subtitle="Shown on the bills you collect. Leave it empty to use the house's details."
-    >
-      <div className="space-y-2 px-4 py-4 sm:px-5">
-        <textarea
-          className={`${inputClass} min-h-20`}
-          value={text}
-          placeholder={data.settings.payTo || 'Bank account, reference to use…'}
-          onChange={(e) => {
-            setText(e.target.value);
-            setSaved(false);
-          }}
-        />
-        <div className="flex items-center gap-3">
-          <Button onClick={() => void save()} disabled={text.trim() === (me.payTo ?? '')}>
-            Save
-          </Button>
-          {saved && <span className="text-xs text-ink-500">Saved.</span>}
-        </div>
       </div>
     </Card>
   );

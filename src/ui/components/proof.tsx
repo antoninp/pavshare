@@ -76,14 +76,15 @@ export function ProofThumb({
   );
 }
 
-export function AddProofTile({ onFile }: { onFile: (file: File) => void }) {
+export function AddProofTile({ onFile, small = false }: { onFile: (file: File) => void; small?: boolean }) {
   return (
     <label
-      title="Keep a screenshot of this payment"
-      className={`${THUMB} flex cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-ink-300 text-center text-[11px] font-medium leading-tight text-ink-500 transition hover:border-ink-400 hover:bg-ink-50 hover:text-ink-900`}
+      title="Add a screenshot of this payment"
+      aria-label="Add screenshot"
+      className={`${small ? SMALL_THUMB : THUMB} flex cursor-pointer flex-col items-center justify-center gap-1 border border-dashed border-ink-300 text-center text-[11px] font-medium leading-tight text-ink-500 transition hover:border-ink-400 hover:bg-ink-50 hover:text-ink-900`}
     >
       <PlusIcon className="size-5" />
-      Add proof
+      {small ? 'Add' : 'Add screenshot'}
       <input
         type="file"
         accept="image/*,application/pdf"
