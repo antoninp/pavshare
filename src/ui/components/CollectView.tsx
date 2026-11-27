@@ -5,9 +5,9 @@ import { paidOnGap } from '../../domain/calc';
 import { collectRows, type CollectRow } from '../../domain/collectList';
 import { landlordOf } from '../../domain/collector';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
-import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
+import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain/mixups';
 import { transferOf } from '../../domain/transfers';
-import MixupNotice, { fixMixup } from './MixupNotice';
+import MixupNotice, { fixMixup, MixupPreview } from './MixupNotice';
 import { formatMoney } from '../../domain/money';
 import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
@@ -46,6 +46,7 @@ export default function CollectView({ household }: { household: Household }) {
   const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
   const [viewingId, setViewingId] = useState<string | null>(null);
   const [plainId, setPlainId] = useState<string | null>(null);
+  const [fixing, setFixing] = useState<{ mixup: Mixup; roomName: string } | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
@@ -344,21 +345,13 @@ export default function CollectView({ household }: { household: Household }) {
                                       mixup={mixup}
                                       periods={periods}
                                       whose="their"
-                                      roomName={row.statement.roomName}
-                                      hasScreenshot={
-                                        mixup.kind === 'split' && !!proofFor(mixup.payment.id)
-                                      }
                                       symbol={symbol}
                                       locale={locale}
                                       canFix={
                                         !!backend &&
                                         canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })
                                       }
-                                      onFix={() =>
-                                        backend
-                                          ? fixMixup(backend, mixup, data.attachments, periods, row.statement.roomName)
-                                          : Promise.resolve()
-                                      }
+                                      onPreview={() => setFixing({ mixup, roomName: row.statement.roomName })}
                                     />
                                   ))}
                                 />
@@ -433,6 +426,20 @@ export default function CollectView({ household }: { household: Household }) {
             <p className="text-sm text-ink-600">No screenshot was kept with this payment.</p>
           </div>
         </Sheet>
+      )}
+
+      {fixing && backend && (
+        <MixupPreview
+          mixup={fixing.mixup}
+          periods={periods}
+          whose="their"
+          roomName={fixing.roomName}
+          hasScreenshot={fixing.mixup.kind === 'split' && !!proofFor(fixing.mixup.payment.id)}
+          symbol={symbol}
+          locale={locale}
+          onFix={() => fixMixup(backend, fixing.mixup, data.attachments, periods, fixing.roomName)}
+          onClose={() => setFixing(null)}
+        />
       )}
 
       {recordingFor && active && (
@@ -624,7 +631,7 @@ function CollectRowItem({
                     <button
                       type="button"
                       onClick={() => onOpen(payment)}
-                      aria-label={`${formatMoney(payment.amountCents, symbol)} paid, no screenshot`}
+                      aria-label={`${formatMoney(payment.amountCents, symbol)} paid, no screenshot${linked(payment) ? ', one transfer for several bills' : ''}`}
                       className="relative flex h-16 w-12 flex-col items-center justify-center gap-0.5 rounded-lg bg-ink-50 text-[11px] font-medium text-ink-500 ring-1 ring-ink-200 transition hover:text-ink-900 hover:ring-ink-400 active:scale-[0.97]"
                     >
                       <ImageIcon className="size-5" />

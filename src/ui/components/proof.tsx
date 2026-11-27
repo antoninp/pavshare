@@ -75,7 +75,7 @@ export function ProofThumb({
       ref={holder as RefObject<HTMLButtonElement>}
       type="button"
       onClick={() => onView(file)}
-      aria-label={linked ? 'See the proof, one transfer for more than this bill' : 'See the proof'}
+      aria-label={linked ? 'See the screenshot, one transfer for several bills' : 'See the proof'}
       title={file.name}
       className={`${frame} hover:ring-ink-400 active:scale-[0.97]`}
     >

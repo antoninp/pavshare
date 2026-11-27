@@ -4,8 +4,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
 import { awaitsReceipt } from '../../domain/collector';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
-import { canFixMixup, findMixups, mixupBillsFor } from '../../domain/mixups';
-import MixupNotice, { fixMixup } from './MixupNotice';
+import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain/mixups';
+import MixupNotice, { fixMixup, MixupPreview } from './MixupNotice';
 import PaidWith from './PaidWith';
 import { transferOf } from '../../domain/transfers';
 import { formatMoney, toDecimal } from '../../domain/money';
@@ -44,6 +44,7 @@ export default function RoomView({
   const [paying, setPaying] = useState<string | null>(null);
   const [payingOn, setPayingOn] = useState<string | null>(null);
   const [preview, setPreview] = useState<Attachment | null>(null);
+  const [fixing, setFixing] = useState<Mixup | null>(null);
   const route = useRoute();
   const openId = route.tab === 'mine' ? route.id : null;
   const setOpenId = (id: string | null) =>
@@ -183,12 +184,10 @@ export default function RoomView({
           mixup={mixup}
           periods={periods}
           whose="your"
-          roomName={room.name}
-          hasScreenshot={mixup.kind === 'split' && data.attachments.some((a) => a.paymentId === mixup.payment.id)}
           symbol={symbol}
           locale={locale}
           canFix={!!backend && canFixMixup(mixup, { uid: auth.user?.uid, runsBills: access.runBills })}
-          onFix={() => (backend ? fixMixup(backend, mixup, data.attachments, periods, room.name) : Promise.resolve())}
+          onPreview={() => setFixing(mixup)}
         />
       ))}
       key={bill.period.id}
@@ -425,6 +424,20 @@ export default function RoomView({
 
       {preview && backend && (
         <FilePreview backend={backend} file={preview} onClose={() => setPreview(null)} />
+      )}
+
+      {fixing && backend && room && (
+        <MixupPreview
+          mixup={fixing}
+          periods={periods}
+          whose="your"
+          roomName={room.name}
+          hasScreenshot={fixing.kind === 'split' && data.attachments.some((a) => a.paymentId === fixing.payment.id)}
+          symbol={symbol}
+          locale={locale}
+          onFix={() => fixMixup(backend, fixing, data.attachments, periods, room.name)}
+          onClose={() => setFixing(null)}
+        />
       )}
 
       {payingOnPeriod && (
