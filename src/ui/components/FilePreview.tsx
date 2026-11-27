@@ -1,6 +1,6 @@
 /** Looking at a kept file without leaving the app. */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
 import { humanSize } from '../../storage/fileChunks';
@@ -43,10 +43,12 @@ export function useFileBytes(backend: Backend, fileId: string, enabled = true) {
 export default function FilePreview({
   backend,
   file,
+  footer,
   onClose,
 }: {
   backend: Backend;
   file: Attachment;
+  footer?: ReactNode;
   onClose: () => void;
 }) {
   const { url, blob, error } = useFileBytes(backend, file.id);
@@ -103,7 +105,7 @@ export default function FilePreview({
           className={`min-h-0 flex-1 overflow-auto overscroll-contain bg-ink-50 p-3 ${
             isPdf && !error ? '' : 'flex items-center justify-center'
           }`}
-          style={{ paddingBottom: 'calc(var(--sab) + 0.75rem)' }}
+          style={{ paddingBottom: footer ? '0.75rem' : 'calc(var(--sab) + 0.75rem)' }}
         >
           {error ? (
             <Banner tone="error">{error}</Banner>
@@ -123,6 +125,14 @@ export default function FilePreview({
             </p>
           )}
         </div>
+        {footer && (
+          <footer
+            className="shrink-0 border-t border-ink-100 bg-white px-4 pt-3"
+            style={{ paddingBottom: 'calc(var(--sab) + 0.75rem)' }}
+          >
+            {footer}
+          </footer>
+        )}
       </div>
     </div>
   );

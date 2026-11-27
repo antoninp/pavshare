@@ -350,6 +350,7 @@ export default function CollectView({ household }: { household: Household }) {
                 collectedCents={result?.collectedCents ?? 0}
                 collectibleCents={result?.collectibleCents ?? 0}
                 outstandingCents={result?.outstandingCents ?? 0}
+                backend={backend}
                 receipt={data.attachments.find((a) => a.periodId === active.id && a.receipt)}
                 symbol={symbol}
                 locale={locale}
@@ -804,6 +805,7 @@ function PaidOnCard({
   collectibleCents,
   outstandingCents,
   receipt,
+  backend,
   symbol,
   locale,
   canRecord,
@@ -818,6 +820,7 @@ function PaidOnCard({
   collectibleCents: number;
   outstandingCents: number;
   receipt?: Attachment;
+  backend: Backend | null;
   symbol: string;
   locale: string;
   canRecord: boolean;
@@ -839,6 +842,7 @@ function PaidOnCard({
             <LandlordRow
               paid
               receipt={receipt}
+              backend={backend}
               onView={onView}
               text={
                 <>
