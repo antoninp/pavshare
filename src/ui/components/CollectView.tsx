@@ -545,6 +545,7 @@ function CollectRowItem({
                   {formatMoney(statement.balanceCents, symbol)}
                 </span>{' '}
                 to pay
+                {statement.paidCents > 0 && `, ${formatMoney(statement.paidCents, symbol)} paid`}
                 {notReceived && <span className="text-amber-700">, not received</span>}
               </span>
             )}
@@ -686,7 +687,9 @@ function PaidOnCard({
               text={
                 <>
                   <span className="block font-semibold text-ink-900">
-                    {formatMoney(settlement.amountCents, symbol)} to {settlement.paidTo}
+                    {settlement.paidTo === landlord
+                      ? `Paid ${formatMoney(settlement.amountCents, symbol)}`
+                      : `${formatMoney(settlement.amountCents, symbol)} to ${settlement.paidTo}`}
                   </span>
                   <span className="block text-xs text-ink-500">
                     {formatDate(settlement.paidOn, locale)}
