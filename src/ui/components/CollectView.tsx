@@ -24,6 +24,7 @@ import {
   AlertIcon,
   CheckIcon,
   HouseIcon,
+  ImageIcon,
   TrashIcon,
   UndoIcon,
 } from './icons';
@@ -40,7 +41,8 @@ export default function CollectView({ household }: { household: Household }) {
   const [payingOn, setPayingOn] = useState(false);
   const [preview, setPreview] = useState<Attachment | null>(null);
   const [notReceiving, setNotReceiving] = useState<Payment | null>(null);
-  const [viewing, setViewing] = useState<Payment | null>(null);
+  const [viewingId, setViewingId] = useState<string | null>(null);
+  const [plainId, setPlainId] = useState<string | null>(null);
   const [proofError, setProofError] = useState<string | null>(null);
 
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
@@ -59,14 +61,40 @@ export default function CollectView({ household }: { household: Household }) {
     setNotReceiving(null);
   };
 
-  const openPayment = (payment: Payment, file: Attachment) => {
-    setViewing(payment);
-    setPreview(file);
+  const openPayment = (payment: Payment, file?: Attachment) => {
+    if (file) {
+      setViewingId(payment.id);
+      setPreview(file);
+    } else {
+      setPlainId(payment.id);
+    }
   };
   const closePreview = () => {
     setPreview(null);
-    setViewing(null);
+    setViewingId(null);
+    setPlainId(null);
   };
+  const viewing = data.payments.find((p) => p.id === viewingId) ?? null;
+  const plain = data.payments.find((p) => p.id === plainId) ?? null;
+  const footerFor = (payment: Payment) => (
+    <PaymentFooter
+      payment={payment}
+      roomName={data.rooms.find((r) => r.id === payment.roomId)?.name ?? 'A room'}
+      symbol={symbol}
+      locale={locale}
+      canDelete={access.unlocked}
+      onNotReceived={() => {
+        closePreview();
+        setNotReceiving(payment);
+      }}
+      onArrived={() => void takeBackNotReceived(payment).then(closePreview)}
+      onDelete={() =>
+        void deletePayment(payment).then((deleted) => {
+          if (deleted) closePreview();
+        })
+      }
+    />
+  );
 
   const mixupsFor = (roomId: string) =>
     active
@@ -81,17 +109,18 @@ export default function CollectView({ household }: { household: Household }) {
     await backend.savePayment({ ...rest, status: 'claimed' });
   };
 
-  const deletePayment = async (payment: Payment) => {
-    if (!backend) return;
+  const deletePayment = async (payment: Payment): Promise<boolean> => {
+    if (!backend) return false;
     const room = data.rooms.find((r) => r.id === payment.roomId)?.name ?? 'the room';
     if (
       !confirm(
         `Delete ${room}'s payment of ${formatMoney(payment.amountCents, symbol)}?\n\nNothing will show they ever said they paid it. To say it never arrived, choose "Not received" instead.`,
       )
     ) {
-      return;
+      return false;
     }
     await backend.deletePayment(payment.id);
+    return true;
   };
 
   const proofFor = (paymentId: string) => data.attachments.find((a) => a.paymentId === paymentId);
@@ -283,8 +312,6 @@ export default function CollectView({ household }: { household: Household }) {
                                   backend={backend}
                                   symbol={symbol}
                                   proofFor={proofFor}
-                                  canAddProof={access.runBills}
-                                  onAddProof={(payment, file) => void addProof(payment, file)}
                                   onOpen={openPayment}
                                   onMarkPaid={
                                     row.statement.settled ? undefined : () => setRecordingFor(row.statement.roomId)
@@ -358,24 +385,28 @@ export default function CollectView({ household }: { household: Household }) {
           backend={backend}
           file={preview}
           onClose={closePreview}
-          footer={
-            viewing && (
-              <PaymentFooter
-                payment={viewing}
-                roomName={data.rooms.find((r) => r.id === viewing.roomId)?.name ?? 'A room'}
-                symbol={symbol}
-                locale={locale}
-                canDelete={access.unlocked}
-                onNotReceived={() => {
-                  closePreview();
-                  setNotReceiving(viewing);
-                }}
-                onArrived={() => void takeBackNotReceived(viewing).then(closePreview)}
-                onDelete={() => void deletePayment(viewing).then(closePreview)}
-              />
-            )
-          }
+          footer={viewing && footerFor(viewing)}
         />
+      )}
+
+      {plain && (
+        <Sheet
+          onClose={closePreview}
+          header={
+            <>
+              <h2 className="text-lg font-semibold leading-snug text-ink-900">
+                {data.rooms.find((r) => r.id === plain.roomId)?.name ?? 'A room'}'s payment
+              </h2>
+              <Button onClick={closePreview}>Close</Button>
+            </>
+          }
+          footer={footerFor(plain)}
+        >
+          <div className="flex items-center gap-4">
+            {access.runBills && <AddProofTile onFile={(file) => void addProof(plain, file).then(closePreview)} />}
+            <p className="text-sm text-ink-600">No screenshot was kept with this payment.</p>
+          </div>
+        </Sheet>
       )}
 
       {recordingFor && active && (
@@ -500,8 +531,6 @@ function CollectRowItem({
   backend,
   symbol,
   proofFor,
-  canAddProof,
-  onAddProof,
   onOpen,
   onMarkPaid,
   notices,
@@ -510,15 +539,11 @@ function CollectRowItem({
   backend: Backend | null;
   symbol: string;
   proofFor: (paymentId: string) => Attachment | undefined;
-  canAddProof: boolean;
-  onAddProof: (payment: Payment, file: File) => void;
-  onOpen: (payment: Payment, file: Attachment) => void;
+  onOpen: (payment: Payment, file?: Attachment) => void;
   onMarkPaid?: () => void;
   notices: ReactNode[];
 }) {
   const { statement, payments } = row;
-  const shown = payments.slice(0, 2);
-  const more = payments.length - shown.length;
   const notReceived = payments.some((p) => p.status === 'rejected');
 
   return (
@@ -557,25 +582,29 @@ function CollectRowItem({
           )}
         </div>
         {payments.length > 0 && (
-          <div className="flex shrink-0 items-center gap-1.5">
-            {shown.map((payment) => {
+          <div className="flex max-w-[10.5rem] shrink-0 flex-wrap items-center justify-end gap-1.5">
+            {payments.map((payment) => {
               const proof = proofFor(payment.id);
-              const ring = payment.status === 'rejected' ? 'rounded-lg ring-2 ring-amber-500 ring-offset-1' : '';
+              const ring =
+                payment.status === 'rejected' ? 'rounded-lg ring-2 ring-amber-500 ring-offset-1 ring-offset-white' : '';
               return (
                 <span key={payment.id} className={ring}>
                   {proof && backend ? (
                     <ProofThumb backend={backend} file={proof} small onView={(file) => onOpen(payment, file)} />
-                  ) : canAddProof ? (
-                    <AddProofTile small onFile={(file) => onAddProof(payment, file)} />
-                  ) : null}
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onOpen(payment)}
+                      aria-label={`${formatMoney(payment.amountCents, symbol)} paid, no screenshot`}
+                      className="flex h-16 w-12 flex-col items-center justify-center gap-0.5 rounded-lg border border-dashed border-ink-300 text-[11px] font-medium text-ink-500 transition hover:border-ink-400 hover:bg-ink-50 hover:text-ink-900 active:scale-[0.97]"
+                    >
+                      <ImageIcon className="size-5" />
+                      None
+                    </button>
+                  )}
                 </span>
               );
             })}
-            {more > 0 && (
-              <span className="inline-flex h-16 w-8 items-center justify-center rounded-lg bg-ink-50 text-xs font-semibold text-ink-600 ring-1 ring-ink-200">
-                +{more}
-              </span>
-            )}
           </div>
         )}
       </div>
@@ -610,6 +639,10 @@ function PaymentFooter({
         {roomName} · <span className="tabular">{formatMoney(payment.amountCents, symbol)}</span> ·{' '}
         {formatDate(payment.paidOn, locale)}
         {rejected && <span className="font-medium text-amber-700"> · Not received</span>}
+        {(payment.method || payment.note) && (
+          <span className="block">{[payment.method, payment.note].filter(Boolean).join(' · ')}</span>
+        )}
+        {rejected && payment.reviewNote && <span className="block">You told them: “{payment.reviewNote}”</span>}
       </p>
       <div className="flex items-center justify-between gap-2">
         {canDelete ? (
