@@ -382,7 +382,7 @@ export default function App() {
       {adminStrip('sticky z-20 sm:hidden', { top: 'var(--sat)' }, adminStripHeight)}
 
       <main
-        className="mx-auto w-full max-w-5xl flex-1 space-y-4 px-4 py-5 sm:px-6 sm:py-6"
+        className="mx-auto w-full max-w-5xl flex-1 space-y-4 overflow-x-clip px-4 py-5 sm:px-6 sm:py-6"
         style={{ paddingBottom: 'calc(var(--sab) + var(--tabbar) + 2rem)' }}
       >
         {auth.pendingApproval && (

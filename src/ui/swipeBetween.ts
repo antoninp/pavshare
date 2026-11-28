@@ -1,11 +1,12 @@
 /** Swiping sideways between bills on a phone, on Collect and on a bill in full. */
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { followFinger, startsSwipe, swipeResult } from '../domain/swipeBetween';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { cueShown, followFinger, startsSwipe, swipeResult } from '../domain/swipeBetween';
 
 const LEAVE = '160ms cubic-bezier(0.4, 0, 1, 1)';
 const ARRIVE = '240ms cubic-bezier(0.2, 0.8, 0.2, 1)';
 const ARRIVE_FROM = 0.3;
+const CUE_TRAVEL = 12;
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)';
 
@@ -19,21 +20,51 @@ function scrollsSideways(target: Element, area: Element): boolean {
   return false;
 }
 
+function bringTopIntoView(area: HTMLElement) {
+  const margin = parseFloat(getComputedStyle(area).scrollMarginTop) || 0;
+  const top = area.getBoundingClientRect().top;
+  if (top < margin) window.scrollBy(0, top - margin);
+}
+
+export interface SwipeRefs {
+  area: (element: HTMLElement | null) => void;
+  previousCue: (element: HTMLElement | null) => void;
+  nextCue: (element: HTMLElement | null) => void;
+  peek: () => void;
+  go: (direction: 'previous' | 'next') => void;
+}
+
 export function useSwipeBetween({
   current,
   previous,
   next,
   onGo,
+  onSwiped,
 }: {
   current: string;
   previous: string | null;
   next: string | null;
   onGo: (id: string) => void;
-}): (element: HTMLElement | null) => void {
+  onSwiped?: () => void;
+}): SwipeRefs {
   const [element, setElement] = useState<HTMLElement | null>(null);
-  const latest = useRef({ previous, next, onGo });
-  latest.current = { previous, next, onGo };
+  const cues = useRef<{ previous: HTMLElement | null; next: HTMLElement | null }>({ previous: null, next: null });
+  const latest = useRef({ previous, next, onGo, onSwiped });
+  latest.current = { previous, next, onGo, onSwiped };
   const arriving = useRef<-1 | 1 | null>(null);
+
+  const showCue = useCallback((side: 'previous' | 'next' | null, amount: number, ready: boolean, transition?: string) => {
+    for (const which of ['previous', 'next'] as const) {
+      const cue = cues.current[which];
+      if (!cue) continue;
+      const shown = which === side ? amount : 0;
+      const from = which === 'previous' ? -1 : 1;
+      cue.style.transition = transition ? `opacity ${transition}, transform ${transition}` : 'none';
+      cue.style.opacity = String(shown);
+      cue.style.transform = `translate(${from * CUE_TRAVEL * (1 - shown)}px, -50%)`;
+      cue.toggleAttribute('data-ready', which === side && ready);
+    }
+  }, []);
 
   useLayoutEffect(() => {
     const from = arriving.current;
@@ -48,30 +79,42 @@ export function useSwipeBetween({
     element.style.opacity = '';
   }, [element, current]);
 
-  useEffect(() => {
-    if (!element) return;
-    const reducedMotion = window.matchMedia(REDUCED_MOTION);
-    let swipe: {
-      startX: number;
-      startY: number;
-      lastX: number;
-      lastTime: number;
-      speed: number;
-      following: boolean;
-    } | null = null;
-
-    const place = (offset: number, transition?: string) => {
+  const place = useCallback(
+    (offset: number, transition?: string) => {
+      if (!element) return;
       element.style.transition = transition ? `transform ${transition}, opacity ${transition}` : 'none';
       element.style.transform = offset ? `translateX(${offset}px)` : '';
-    };
-    const settle = () => place(0, ARRIVE);
+    },
+    [element],
+  );
 
-    const go = (direction: 'previous' | 'next') => {
+  const peek = useCallback(() => {
+    if (!element || window.matchMedia(REDUCED_MOTION).matches) return;
+    const side = latest.current.next ? 'next' : latest.current.previous ? 'previous' : null;
+    if (!side) return;
+    const offset = side === 'next' ? -36 : 36;
+    place(offset, '320ms cubic-bezier(0.2, 0.8, 0.2, 1)');
+    showCue(side, 0.9, false, '320ms cubic-bezier(0.2, 0.8, 0.2, 1)');
+    setTimeout(() => {
+      place(0, '360ms cubic-bezier(0.4, 0, 0.2, 1)');
+      showCue(null, 0, false, '360ms cubic-bezier(0.4, 0, 0.2, 1)');
+    }, 700);
+  }, [element, place, showCue]);
+
+  const go = useCallback(
+    (direction: 'previous' | 'next') => {
+      if (!element) return;
       const id = latest.current[direction];
-      if (!id) return settle();
+      if (!id) {
+        place(0, ARRIVE);
+        showCue(null, 0, false, ARRIVE);
+        return;
+      }
+      const reduced = window.matchMedia(REDUCED_MOTION).matches;
       const from = direction === 'next' ? 1 : -1;
       const show = () => {
-        arriving.current = reducedMotion.matches ? null : from;
+        bringTopIntoView(element);
+        arriving.current = reduced ? null : from;
         latest.current.onGo(id);
         setTimeout(() => {
           if (arriving.current !== null) {
@@ -81,7 +124,8 @@ export function useSwipeBetween({
           }
         }, 400);
       };
-      if (reducedMotion.matches) {
+      showCue(null, 0, false, LEAVE);
+      if (reduced) {
         place(0);
         show();
         return;
@@ -89,6 +133,24 @@ export function useSwipeBetween({
       place(-from * element.offsetWidth, LEAVE);
       element.style.opacity = '0';
       setTimeout(show, 150);
+    },
+    [element, place, showCue],
+  );
+
+  useEffect(() => {
+    if (!element) return;
+    let swipe: {
+      startX: number;
+      startY: number;
+      lastX: number;
+      lastTime: number;
+      speed: number;
+      following: boolean;
+    } | null = null;
+
+    const settle = () => {
+      place(0, ARRIVE);
+      showCue(null, 0, false, ARRIVE);
     };
 
     const onStart = (event: TouchEvent) => {
@@ -136,6 +198,9 @@ export function useSwipeBetween({
       swipe.lastTime = event.timeStamp;
       const { previous: before, next: after } = latest.current;
       place(followFinger(dx, !!before, !!after));
+      const side = dx < 0 ? (after ? 'next' : null) : before ? 'previous' : null;
+      const width = element.offsetWidth;
+      showCue(side, cueShown(dx, width), swipeResult(dx, 0, width, !!before, !!after) !== null);
     };
 
     const onEnd = (event: TouchEvent) => {
@@ -148,8 +213,12 @@ export function useSwipeBetween({
         event.type === 'touchend' && touch
           ? swipeResult(touch.clientX - state.startX, state.speed, element.offsetWidth, !!before, !!after)
           : null;
-      if (result) go(result);
-      else settle();
+      if (result) {
+        latest.current.onSwiped?.();
+        go(result);
+      } else {
+        settle();
+      }
     };
 
     element.addEventListener('touchstart', onStart, { passive: true });
@@ -162,7 +231,9 @@ export function useSwipeBetween({
       element.removeEventListener('touchend', onEnd);
       element.removeEventListener('touchcancel', onEnd);
     };
-  }, [element]);
+  }, [element, place, showCue, go]);
 
-  return setElement;
+  const previousCue = useCallback((cue: HTMLElement | null) => void (cues.current.previous = cue), []);
+  const nextCue = useCallback((cue: HTMLElement | null) => void (cues.current.next = cue), []);
+  return { area: setElement, previousCue, nextCue, peek, go };
 }

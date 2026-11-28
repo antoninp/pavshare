@@ -17,7 +17,7 @@ import type { Backend } from '../../storage/backend';
 import { billFileName } from '../../storage/fileChunks';
 import { closeInTab, openInTab, replaceInTab, useRoute } from '../history';
 import { neighbours } from '../../domain/swipeBetween';
-import SwipeBetween from './SwipeBetween';
+import SwipeBetween, { type SwipeNeighbour } from './SwipeBetween';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import InlineFile from './InlineFile';
@@ -184,6 +184,10 @@ export default function RoomView({
         opened.period.id,
       )
     : { previous: null, next: null };
+  const neighbour = (id: string | null): SwipeNeighbour | null => {
+    const bill = id ? bills.find((b) => b.period.id === id) : undefined;
+    return bill ? { id: bill.period.id, label: bill.period.label, look: lookOf(bill.period) } : null;
+  };
 
   const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
@@ -231,11 +235,12 @@ export default function RoomView({
       </Button>
       <SwipeBetween
         current={opened.period.id}
-        {...around}
-        onGo={(id) => {
-          replaceInTab({ tab: 'mine', id });
-          window.scrollTo(0, 0);
-        }}
+        currentLabel={opened.period.label}
+        previous={neighbour(around.previous)}
+        next={neighbour(around.next)}
+        onGo={(id) => replaceInTab({ tab: 'mine', id })}
+        locale={locale}
+        buttons
         className="space-y-4"
       >
         <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0 lg:[grid-template-areas:'bill_about'_'split_split'_'payments_.']">
