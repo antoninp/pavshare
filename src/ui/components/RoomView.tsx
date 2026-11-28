@@ -180,7 +180,6 @@ export default function RoomView({
     bills.some((b) => b.period.id === id),
   );
   const around = opened ? neighbours(inOrder, opened.period.id) : { previous: null, next: null };
-  const place = opened && inOrder.length > 1 ? `${inOrder.indexOf(opened.period.id) + 1} of ${inOrder.length}` : undefined;
   const neighbour = (id: string | null): SwipeNeighbour | null => {
     const bill = id ? bills.find((b) => b.period.id === id) : undefined;
     return bill ? { id: bill.period.id, label: bill.period.label, look: lookOf(bill.period) } : null;
@@ -239,7 +238,6 @@ export default function RoomView({
             My share
           </Button>
         }
-        place={place}
         className="space-y-4"
       >
         <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0 lg:[grid-template-areas:'bill_about'_'split_split'_'payments_.']">

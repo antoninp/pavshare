@@ -38,7 +38,6 @@ export default function SwipeBetween({
   onGo,
   locale,
   header,
-  place,
   className,
   children,
 }: {
@@ -49,7 +48,6 @@ export default function SwipeBetween({
   onGo: (id: string) => void;
   locale: string;
   header?: ReactNode;
-  place?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -149,7 +147,6 @@ export default function SwipeBetween({
           {header}
           {(previous || next) && (
             <nav aria-label="Other bills" className="flex items-center gap-0.5">
-              {place && <span className="mr-1.5 text-[13px] tabular text-ink-500">{place}</span>}
               {pagerButton('previous', previous)}
               {pagerButton('next', next)}
             </nav>
