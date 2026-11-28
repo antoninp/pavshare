@@ -5,7 +5,8 @@ import { paidOnGap } from '../../domain/calc';
 import { collectOrder, collectRows, type CollectRow } from '../../domain/collectList';
 import { landlordOf } from '../../domain/collector';
 import { neighbours } from '../../domain/swipeBetween';
-import { useSwipeBetween } from '../swipeBetween';
+import { usePinnedBar } from '../pinned';
+import SwipeBetween, { type SwipeNeighbour } from './SwipeBetween';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
 import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain/mixups';
 import { transferOf } from '../../domain/transfers';
@@ -62,14 +63,12 @@ export default function CollectView({ household }: { household: Household }) {
   const paidOpen = active ? order.paid.find((p) => p.id === active.id) : undefined;
 
   const around = active ? neighbours(collectable.map((p) => p.id), active.id) : { previous: null, next: null };
-  const swipeArea = useSwipeBetween({
-    current: active?.id ?? '',
-    ...around,
-    onGo: (id) => {
-      setPeriodId(id);
-      if (window.scrollY > 0) window.scrollTo(0, 0);
-    },
-  });
+  const neighbour = (id: string | null): SwipeNeighbour | null => {
+    const period = id ? collectable.find((p) => p.id === id) : undefined;
+    return period ? { id: period.id, label: period.label, look: lookOf(period) } : null;
+  };
+
+  const pinned = usePinnedBar();
 
   useEffect(() => {
     const row = phoneRow.current;
@@ -290,17 +289,23 @@ export default function CollectView({ household }: { household: Household }) {
         <Banner tone="info">Publish a bill and it shows up here to collect.</Banner>
       ) : (
         <>
-          <div>
-            <p className="px-1 text-[13px] font-medium text-ink-500">Collecting for</p>
+          <p className="mb-0.5 px-1 text-[13px] font-medium text-ink-500">Collecting for</p>
+          <div
+            ref={pinned.ref}
+            className={`sticky z-10 -mx-4 border-b bg-ground px-4 py-1.5 transition-[border-color,box-shadow] **:scroll-mt-0 sm:-mx-6 sm:px-6 ${
+              pinned.floating ? 'border-ink-200 shadow-[0_8px_12px_-10px_rgba(30,34,45,0.45)]' : 'border-transparent'
+            }`}
+            style={{ top: 'var(--pinned-top)' }}
+          >
             <div
               ref={phoneRow}
               role="radiogroup"
               aria-label="Bill"
-              className="-mx-4 mt-2 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:hidden"
+              className="-mx-4 flex snap-x gap-2 overflow-x-auto px-4 py-0.5 [scrollbar-width:none] sm:hidden"
             >
               {collectable.map(chip)}
             </div>
-            <div className="mt-2 hidden flex-wrap items-center gap-2 sm:flex">
+            <div className="hidden flex-wrap items-center gap-2 py-0.5 sm:flex">
               {order.collecting.length > 0 && (
                 <div role="radiogroup" aria-label="Bills still collecting" className="contents">
                   {order.collecting.map(chip)}
@@ -340,8 +345,13 @@ export default function CollectView({ household }: { household: Household }) {
             </div>
           </div>
 
-          <div
-            ref={swipeArea}
+          <SwipeBetween
+            current={active.id}
+            currentLabel={active.label}
+            previous={neighbour(around.previous)}
+            next={neighbour(around.next)}
+            onGo={setPeriodId}
+            locale={locale}
             className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0"
           >
             <div className="space-y-4">
@@ -469,7 +479,7 @@ export default function CollectView({ household }: { household: Household }) {
                 onView={setPreview}
               />
             </div>
-          </div>
+          </SwipeBetween>
         </>
       )}
 

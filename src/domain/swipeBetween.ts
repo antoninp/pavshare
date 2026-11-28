@@ -44,6 +44,11 @@ export function followFinger(offset: number, canPrevious: boolean, canNext: bool
   return open ? offset : offset / 3;
 }
 
+export function cueShown(offset: number, width: number): number {
+  if (width <= 0) return 0;
+  return Math.min(1, Math.abs(offset) / (width / 4));
+}
+
 export function neighbours(ids: readonly string[], current: string): { previous: string | null; next: string | null } {
   const at = ids.indexOf(current);
   if (at < 0) return { previous: null, next: null };

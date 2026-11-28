@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { EDGE, followFinger, neighbours, startsSwipe, swipeResult } from '../swipeBetween';
+import { EDGE, cueShown, followFinger, neighbours, startsSwipe, swipeResult } from '../swipeBetween';
 
 const width = 400;
 const touch = { fingers: 1, zoomed: false, startX: 200, width };
@@ -66,5 +66,15 @@ describe('neighbours', () => {
     expect(neighbours(['a', 'b', 'c'], 'a')).toEqual({ previous: null, next: 'b' });
     expect(neighbours(['a', 'b', 'c'], 'c')).toEqual({ previous: 'b', next: null });
     expect(neighbours(['a', 'b'], 'z')).toEqual({ previous: null, next: null });
+  });
+});
+
+describe('cueShown', () => {
+  it("shows the next bill's name as the finger moves, all of it by the point letting go moves on", () => {
+    expect(cueShown(0, width)).toBe(0);
+    expect(cueShown(-50, width)).toBe(0.5);
+    expect(cueShown(100, width)).toBe(1);
+    expect(cueShown(-300, width)).toBe(1);
+    expect(cueShown(50, 0)).toBe(0);
   });
 });
