@@ -70,6 +70,7 @@ export function IconButton({
 }: Omit<React.ButtonHTMLAttributes<HTMLButtonElement>, 'aria-label'> & {
   label: string;
   onNight?: boolean;
+  ref?: React.Ref<HTMLButtonElement>;
 }) {
   return (
     <button

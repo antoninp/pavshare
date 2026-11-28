@@ -6,6 +6,7 @@ import { collectOrder, collectRows, type CollectRow } from '../../domain/collect
 import { landlordOf } from '../../domain/collector';
 import { neighbours } from '../../domain/swipeBetween';
 import { usePinnedBar } from '../pinned';
+import PinnedBar from './PinnedBar';
 import SwipeBetween, { type SwipeNeighbour } from './SwipeBetween';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
 import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain/mixups';
@@ -290,13 +291,7 @@ export default function CollectView({ household }: { household: Household }) {
       ) : (
         <>
           <p className="mb-0.5 px-1 text-[13px] font-medium text-ink-500">Collecting for</p>
-          <div
-            ref={pinned.ref}
-            className={`sticky z-10 -mx-4 border-b bg-ground px-4 py-1.5 transition-[border-color,box-shadow] **:scroll-mt-0 sm:-mx-6 sm:px-6 ${
-              pinned.floating ? 'border-ink-200 shadow-[0_8px_12px_-10px_rgba(30,34,45,0.45)]' : 'border-transparent'
-            }`}
-            style={{ top: 'var(--pinned-top)' }}
-          >
+          <PinnedBar pinned={pinned} className="py-1.5">
             <div
               ref={phoneRow}
               role="radiogroup"
@@ -343,7 +338,7 @@ export default function CollectView({ household }: { household: Household }) {
                 </button>
               )}
             </div>
-          </div>
+          </PinnedBar>
 
           <SwipeBetween
             current={active.id}

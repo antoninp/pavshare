@@ -2,11 +2,27 @@
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { BillLook } from '../../domain/billKinds';
+import { usePinnedBar } from '../pinned';
 import { useSwipeBetween } from '../swipeBetween';
 import { swipeTipDone, useSwipeTip } from '../swipeTip';
 import { ArrowsLeftRightIcon, ChevronLeftIcon, ChevronRightIcon, CloseIcon } from './icons';
-import { BillName } from './primitives';
+import PinnedBar from './PinnedBar';
+import { BillName, IconButton } from './primitives';
 import { BillMark } from './utilityColors';
+
+function keysTakenBy(target: EventTarget | null): boolean {
+  if (document.querySelector('[role=dialog]')) return true;
+  if (!(target instanceof Element)) return false;
+  if (target.closest('input, select, textarea, [contenteditable], [role=radiogroup], [role=slider], [role=tablist]')) {
+    return true;
+  }
+  for (let element: Element | null = target; element; element = element.parentElement) {
+    if (element.scrollWidth > element.clientWidth + 1 && /auto|scroll/.test(getComputedStyle(element).overflowX)) {
+      return true;
+    }
+  }
+  return false;
+}
 
 export interface SwipeNeighbour {
   id: string;
@@ -21,6 +37,8 @@ export default function SwipeBetween({
   next,
   onGo,
   locale,
+  header,
+  place,
   className,
   children,
 }: {
@@ -30,6 +48,8 @@ export default function SwipeBetween({
   next: SwipeNeighbour | null;
   onGo: (id: string) => void;
   locale: string;
+  header?: ReactNode;
+  place?: string;
   className?: string;
   children: ReactNode;
 }) {
@@ -41,6 +61,32 @@ export default function SwipeBetween({
     onSwiped: swipeTipDone,
   });
   const tip = useSwipeTip() && !!(previous || next);
+  const pinned = usePinnedBar();
+
+  const go = swipe.go;
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      const direction = event.key === 'ArrowLeft' ? 'previous' : event.key === 'ArrowRight' ? 'next' : null;
+      if (!direction || keysTakenBy(event.target)) return;
+      event.preventDefault();
+      go(direction);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [go]);
+
+  const pagerButtons = useRef<{ previous: HTMLButtonElement | null; next: HTMLButtonElement | null }>({
+    previous: null,
+    next: null,
+  });
+  useEffect(() => {
+    const { previous: before, next: after } = pagerButtons.current;
+    if (document.activeElement !== document.body) return;
+    if (!previous && before?.dataset.pressed) after?.focus();
+    if (!next && after?.dataset.pressed) before?.focus();
+    for (const button of [before, after]) delete button?.dataset.pressed;
+  }, [previous, next]);
 
   const peeked = useRef(false);
   useEffect(() => {
@@ -81,8 +127,35 @@ export default function SwipeBetween({
       </div>
     );
 
+  const pagerButton = (side: 'previous' | 'next', bill: SwipeNeighbour | null) => (
+    <IconButton
+      ref={(button: HTMLButtonElement | null) => void (pagerButtons.current[side] = button)}
+      label={bill ? `${side === 'previous' ? 'Previous' : 'Next'} bill: ${bill.label}` : `No ${side} bill`}
+      disabled={!bill}
+      onClick={(event) => {
+        event.currentTarget.dataset.pressed = 'true';
+        go(side);
+      }}
+      className="disabled:pointer-events-none disabled:opacity-35"
+    >
+      {side === 'previous' ? <ChevronLeftIcon /> : <ChevronRightIcon />}
+    </IconButton>
+  );
+
   return (
     <>
+      {header && (
+        <PinnedBar pinned={pinned} className="-mt-2 flex items-center justify-between gap-2 py-1">
+          {header}
+          {(previous || next) && (
+            <nav aria-label="Other bills" className="flex items-center gap-0.5">
+              {place && <span className="mr-1.5 text-[13px] tabular text-ink-500">{place}</span>}
+              {pagerButton('previous', previous)}
+              {pagerButton('next', next)}
+            </nav>
+          )}
+        </PinnedBar>
+      )}
       {tip && (
         <p className="flex items-center gap-2.5 rounded-2xl bg-white py-1 pl-3.5 pr-1 text-[13px] text-ink-600 ring-1 ring-inset ring-ink-200">
           <ArrowsLeftRightIcon className="size-[18px] text-ink-500" />
