@@ -47,6 +47,10 @@ export function openInTab(route: Route): void {
   window.scrollTo(0, 0);
 }
 
+export function replaceInTab(route: Route): void {
+  go(route, 'replace', { app: true, opened: currentStep()?.opened });
+}
+
 export function closeInTab(to: Route): void {
   if (currentStep()?.opened) window.history.back();
   else switchTo(to);

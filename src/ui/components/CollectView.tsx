@@ -1,9 +1,11 @@
 /** Chasing the money, both ways round. */
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { paidOnGap } from '../../domain/calc';
-import { collectRows, type CollectRow } from '../../domain/collectList';
+import { collectOrder, collectRows, type CollectRow } from '../../domain/collectList';
 import { landlordOf } from '../../domain/collector';
+import { neighbours } from '../../domain/swipeBetween';
+import { useSwipeBetween } from '../swipeBetween';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
 import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain/mixups';
 import { transferOf } from '../../domain/transfers';
@@ -25,6 +27,7 @@ import { houseParts, paidOnMessage, type HousePart } from '../../domain/shareMes
 import {
   AlertIcon,
   CheckIcon,
+  ChevronDownIcon,
   HouseIcon,
   ImageIcon,
   PlusIcon,
@@ -38,8 +41,12 @@ export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, access, collectorOf, myRoomId, lookOf } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
-  const collectable = useMemo(() => periods.filter((p) => p.status !== 'draft'), [periods]);
+  const order = useMemo(() => collectOrder(periods, resultsById), [periods, resultsById]);
+  const collectable = useMemo(() => [...order.collecting, ...order.paid], [order]);
   const [periodId, setPeriodId] = useState<string | null>(null);
+  const [pickingPaid, setPickingPaid] = useState(false);
+  const paidButton = useRef<HTMLButtonElement>(null);
+  const phoneRow = useRef<HTMLDivElement>(null);
   const [recordingFor, setRecordingFor] = useState<string | null>(null);
   const [payingOn, setPayingOn] = useState(false);
   const [preview, setPreview] = useState<Attachment | null>(null);
@@ -52,6 +59,60 @@ export default function CollectView({ household }: { household: Household }) {
   const active = collectable.find((p) => p.id === periodId) ?? collectable[0];
   const result = active ? resultsById.get(active.id) : undefined;
   const groups = result && active ? collectRows(result.statements, data.payments, active.id) : null;
+  const paidOpen = active ? order.paid.find((p) => p.id === active.id) : undefined;
+
+  const around = active ? neighbours(collectable.map((p) => p.id), active.id) : { previous: null, next: null };
+  const swipeArea = useSwipeBetween({
+    current: active?.id ?? '',
+    ...around,
+    onGo: (id) => {
+      setPeriodId(id);
+      if (window.scrollY > 0) window.scrollTo(0, 0);
+    },
+  });
+
+  useEffect(() => {
+    const row = phoneRow.current;
+    const chip = active && row?.querySelector<HTMLElement>(`[data-bill="${CSS.escape(active.id)}"]`);
+    if (!row || !chip) return;
+    const rowBox = row.getBoundingClientRect();
+    const chipBox = chip.getBoundingClientRect();
+    const gutter = 16;
+    if (chipBox.left >= rowBox.left + gutter && chipBox.right <= rowBox.right - gutter) return;
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    row.scrollBy({ left: chipBox.left - rowBox.left - gutter, behavior: smooth ? 'smooth' : 'auto' });
+  }, [active?.id]);
+
+  const closePaidPicker = () => {
+    setPickingPaid(false);
+    requestAnimationFrame(() => paidButton.current?.focus({ preventScroll: true }));
+  };
+
+  const chip = (p: (typeof collectable)[number]) => {
+    const on = p.id === active?.id;
+    const waiting = (resultsById.get(p.id)?.outstandingCents ?? 0) > 0;
+    return (
+      <button
+        key={p.id}
+        type="button"
+        role="radio"
+        aria-checked={on}
+        data-bill={p.id}
+        onClick={() => setPeriodId(p.id)}
+        className={`flex shrink-0 snap-start items-center gap-2 rounded-full py-2 pl-2 pr-3.5 text-sm font-semibold transition ${
+          on ? 'bg-ink-900 text-white' : 'bg-white text-ink-700 ring-1 ring-inset ring-ink-200 hover:ring-ink-300'
+        }`}
+      >
+        <BillMark look={lookOf(p)} size="sm" round />
+        <span>
+          <BillName label={p.label} locale={locale} />
+        </span>
+        {waiting && (
+          <span className={`size-2 rounded-full ${on ? 'bg-amber-400' : 'bg-amber-500'}`} aria-label="still collecting" />
+        )}
+      </button>
+    );
+  };
 
   const review = async (payment: Payment, status: Payment['status'], reviewNote?: string) => {
     if (!backend) return;
@@ -232,44 +293,57 @@ export default function CollectView({ household }: { household: Household }) {
           <div>
             <p className="px-1 text-[13px] font-medium text-ink-500">Collecting for</p>
             <div
+              ref={phoneRow}
               role="radiogroup"
               aria-label="Bill"
-              className="-mx-4 mt-2 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0"
+              className="-mx-4 mt-2 flex snap-x gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:hidden"
             >
-              {collectable.map((p) => {
-                const on = p.id === active.id;
-                const r = resultsById.get(p.id);
-                const waiting = (r?.outstandingCents ?? 0) > 0;
-                return (
-                  <button
-                    key={p.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={on}
-                    onClick={() => setPeriodId(p.id)}
-                    className={`flex shrink-0 snap-start items-center gap-2 rounded-full py-2 pl-2 pr-3.5 text-sm font-semibold transition ${
-                      on
-                        ? 'bg-ink-900 text-white'
-                        : 'bg-white text-ink-700 ring-1 ring-inset ring-ink-200 hover:ring-ink-300'
-                    }`}
-                  >
-                    <BillMark look={lookOf(p)} size="sm" round />
-                    <span>
-                      <BillName label={p.label} locale={locale} />
-                    </span>
-                    {waiting && (
-                      <span
-                        className={`size-2 rounded-full ${on ? 'bg-amber-400' : 'bg-amber-500'}`}
-                        aria-label="still collecting"
-                      />
-                    )}
-                  </button>
-                );
-              })}
+              {collectable.map(chip)}
+            </div>
+            <div className="mt-2 hidden flex-wrap items-center gap-2 sm:flex">
+              {order.collecting.length > 0 && (
+                <div role="radiogroup" aria-label="Bills still collecting" className="contents">
+                  {order.collecting.map(chip)}
+                </div>
+              )}
+              {order.paid.length > 0 && (
+                <button
+                  ref={paidButton}
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => setPickingPaid(true)}
+                  className={`flex shrink-0 items-center gap-2 rounded-full py-2 text-sm font-semibold transition ${
+                    paidOpen
+                      ? 'bg-ink-900 pl-2 pr-3 text-white'
+                      : 'bg-white pl-3.5 pr-3 text-ink-700 ring-1 ring-inset ring-ink-200 hover:ring-ink-300'
+                  }`}
+                >
+                  {paidOpen ? (
+                    <>
+                      <BillMark look={lookOf(paidOpen)} size="sm" round />
+                      <span>
+                        <BillName label={paidOpen.label} locale={locale} />
+                      </span>
+                      <span className="sr-only">, one of the paid bills</span>
+                    </>
+                  ) : (
+                    <>
+                      <span>Paid bills</span>
+                      <span className="rounded-full bg-ink-100 px-1.5 text-xs font-semibold tabular text-ink-600">
+                        {order.paid.length}
+                      </span>
+                    </>
+                  )}
+                  <ChevronDownIcon className={`size-4 ${paidOpen ? 'text-white/70' : 'text-ink-400'}`} />
+                </button>
+              )}
             </div>
           </div>
 
-          <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0">
+          <div
+            ref={swipeArea}
+            className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0"
+          >
             <div className="space-y-4">
               <section className="overflow-hidden rounded-2xl border border-ink-200/80 bg-white">
                 <header className="px-4 pb-4 pt-4 sm:px-5">
@@ -406,6 +480,43 @@ export default function CollectView({ household }: { household: Household }) {
           onClose={closePreview}
           footer={viewing && footerFor(viewing)}
         />
+      )}
+
+      {pickingPaid && (
+        <Sheet
+          onClose={closePaidPicker}
+          header={
+            <>
+              <h2 className="text-lg font-semibold leading-snug text-ink-900">Paid bills</h2>
+              <Button onClick={closePaidPicker}>Close</Button>
+            </>
+          }
+        >
+          <ul className="-mx-2 -my-1">
+            {order.paid.map((p) => {
+              const on = p.id === active?.id;
+              return (
+                <li key={p.id}>
+                  <button
+                    type="button"
+                    aria-current={on || undefined}
+                    onClick={() => {
+                      setPeriodId(p.id);
+                      closePaidPicker();
+                    }}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl px-2 py-2 text-left text-[15px] font-medium text-ink-900 transition hover:bg-ink-50"
+                  >
+                    <BillMark look={lookOf(p)} size="sm" />
+                    <span className="min-w-0 flex-1">
+                      <BillName label={p.label} locale={locale} />
+                    </span>
+                    {on && <CheckIcon className="size-5 shrink-0 text-emerald-600" />}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </Sheet>
       )}
 
       {plain && (

@@ -15,7 +15,9 @@ import { everyonesPayments, type RoomPayments, type RoomStanding } from '../../d
 import { newId } from '../../storage';
 import type { Backend } from '../../storage/backend';
 import { billFileName } from '../../storage/fileChunks';
-import { closeInTab, openInTab, useRoute } from '../history';
+import { closeInTab, openInTab, replaceInTab, useRoute } from '../history';
+import { neighbours } from '../../domain/swipeBetween';
+import SwipeBetween from './SwipeBetween';
 import type { Household } from '../useHousehold';
 import FilePreview from './FilePreview';
 import InlineFile from './InlineFile';
@@ -174,6 +176,14 @@ export default function RoomView({
   const mixupsOn = (periodId: string) =>
     mixups.filter((mixup) => shown.find((b) => mixup.periodIds.includes(b.period.id))?.period.id === periodId);
   const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
+  const around = opened
+    ? neighbours(
+        [...shown.map((b) => b.period.id), ...earlier.map((e) => e.periodId)].filter((id) =>
+          bills.some((b) => b.period.id === id),
+        ),
+        opened.period.id,
+      )
+    : { previous: null, next: null };
 
   const billCardFor = (bill: Bill, detail = false) => (
     <BillCard
@@ -219,62 +229,72 @@ export default function RoomView({
         <ChevronLeftIcon className="size-[18px]" />
         My share
       </Button>
-      <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0 lg:[grid-template-areas:'bill_about'_'split_split'_'payments_.']">
-        <div className="lg:[grid-area:bill]">{billCardFor(opened, true)}</div>
-        <Card title="The whole house's split" className="lg:[grid-area:split]">
-          <SplitTable
-            period={opened.period}
-            result={opened.result}
-            symbol={symbol}
-            highlightRoomId={opened.statement.roomId}
-          />
-        </Card>
-        {everyone.length > 0 && backend && (
-          <div className="lg:[grid-area:payments]">
-            <PaymentsCard
-              rooms={everyone}
-              backend={backend}
-              proofFor={proofFor}
-              collector={collectorOf(opened.period).name}
+      <SwipeBetween
+        current={opened.period.id}
+        {...around}
+        onGo={(id) => {
+          replaceInTab({ tab: 'mine', id });
+          window.scrollTo(0, 0);
+        }}
+        className="space-y-4"
+      >
+        <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0 lg:[grid-template-areas:'bill_about'_'split_split'_'payments_.']">
+          <div className="lg:[grid-area:bill]">{billCardFor(opened, true)}</div>
+          <Card title="The whole house's split" className="lg:[grid-area:split]">
+            <SplitTable
+              period={opened.period}
+              result={opened.result}
               symbol={symbol}
+              highlightRoomId={opened.statement.roomId}
+            />
+          </Card>
+          {everyone.length > 0 && backend && (
+            <div className="lg:[grid-area:payments]">
+              <PaymentsCard
+                rooms={everyone}
+                backend={backend}
+                proofFor={proofFor}
+                collector={collectorOf(opened.period).name}
+                symbol={symbol}
+                locale={locale}
+                onView={setPreview}
+                paidWith={(payment) => {
+                  const transfer = transferOf(payment, data.payments);
+                  return (
+                    transfer && (
+                      <PaidWith
+                        {...transfer}
+                        periods={periods}
+                        symbol={symbol}
+                        locale={locale}
+                        canOpen={(id) => bills.some((b) => b.period.id === id)}
+                        onOpenBill={setOpenId}
+                      />
+                    )
+                  );
+                }}
+              />
+            </div>
+          )}
+          <div className="lg:[grid-area:about]">
+            <AboutBill
+              period={opened.period}
+              statement={opened.statement}
+              collector={collectorOf(opened.period).name}
               locale={locale}
-              onView={setPreview}
-              paidWith={(payment) => {
-                const transfer = transferOf(payment, data.payments);
-                return (
-                  transfer && (
-                    <PaidWith
-                      {...transfer}
-                      periods={periods}
-                      symbol={symbol}
-                      locale={locale}
-                      canOpen={(id) => bills.some((b) => b.period.id === id)}
-                      onOpenBill={setOpenId}
-                    />
-                  )
-                );
-              }}
             />
           </div>
-        )}
-        <div className="lg:[grid-area:about]">
-          <AboutBill
-            period={opened.period}
-            statement={opened.statement}
-            collector={collectorOf(opened.period).name}
-            locale={locale}
-          />
         </div>
-      </div>
-      {invoices.length > 0 && backend && (
-        <Card title={invoices.length === 1 ? 'The invoice' : 'The invoices'} className="overflow-hidden">
-          <div className="divide-y divide-ink-100">
-            {invoices.map((file) => (
-              <InlineFile key={file.id} backend={backend} file={file} />
-            ))}
-          </div>
-        </Card>
-      )}
+        {invoices.length > 0 && backend && (
+          <Card title={invoices.length === 1 ? 'The invoice' : 'The invoices'} className="overflow-hidden">
+            <div className="divide-y divide-ink-100">
+              {invoices.map((file) => (
+                <InlineFile key={file.id} backend={backend} file={file} />
+              ))}
+            </div>
+          </Card>
+        )}
+      </SwipeBetween>
     </>
   );
 

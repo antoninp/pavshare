@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { paidEnough, type RoomStatement } from '../calc';
-import { collectRows } from '../collectList';
-import type { Payment } from '../types';
+import { collectOrder, collectRows } from '../collectList';
+import type { BillPeriod, Payment } from '../types';
 
 function statement(roomId: string, due: number, paid = 0, kept = 0): RoomStatement {
   return {
@@ -76,5 +76,40 @@ describe('collectRows', () => {
     const rows = collectRows([statement('direct', 0)], [], 'aug');
     expect(rows.owing).toEqual([]);
     expect(rows.paid).toEqual([]);
+  });
+});
+
+describe('collectOrder', () => {
+  const bill = (id: string, status: BillPeriod['status'] = 'published') => ({ id, status }) as BillPeriod;
+  const outstanding = (entries: Array<[string, number]>) =>
+    new Map(entries.map(([id, outstandingCents]) => [id, { outstandingCents }]));
+
+  it('puts bills still collecting before paid ones, each newest first', () => {
+    const order = collectOrder(
+      [bill('nov-water'), bill('nov-power'), bill('oct-water'), bill('aug-power')],
+      outstanding([
+        ['nov-water', 0],
+        ['nov-power', 12_000],
+        ['oct-water', 0],
+        ['aug-power', 3_000],
+      ]),
+    );
+    expect(order.collecting.map((p) => p.id)).toEqual(['nov-power', 'aug-power']);
+    expect(order.paid.map((p) => p.id)).toEqual(['nov-water', 'oct-water']);
+  });
+
+  it('leaves drafts out', () => {
+    const order = collectOrder([bill('dec', 'draft'), bill('nov')], outstanding([['dec', 5_000], ['nov', 0]]));
+    expect([...order.collecting, ...order.paid].map((p) => p.id)).toEqual(['nov']);
+  });
+
+  it('counts a bill as paid once nothing is outstanding, a room $0.19 short included', () => {
+    const order = collectOrder([bill('nov')], outstanding([['nov', 0]]));
+    expect(order.paid.map((p) => p.id)).toEqual(['nov']);
+  });
+
+  it('keeps a bill it has no figures for with the ones still collecting, where it is seen', () => {
+    const order = collectOrder([bill('nov')], new Map());
+    expect(order.collecting.map((p) => p.id)).toEqual(['nov']);
   });
 });

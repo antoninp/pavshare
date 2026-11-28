@@ -2,7 +2,7 @@
 
 import type { RoomStatement } from './calc';
 import { newestFirst } from './everyonesPayments';
-import type { Payment } from './types';
+import type { BillPeriod, Payment } from './types';
 
 export interface CollectRow {
   statement: RoomStatement;
@@ -29,4 +29,18 @@ export function collectRows(
     (statement.settled ? paid : owing).push({ statement, payments: theirs });
   }
   return { owing, paid, own };
+}
+
+export function collectOrder<P extends Pick<BillPeriod, 'id' | 'status'>>(
+  periods: P[],
+  resultsById: ReadonlyMap<string, { outstandingCents: number }>,
+): { collecting: P[]; paid: P[] } {
+  const collecting: P[] = [];
+  const paid: P[] = [];
+  for (const period of periods) {
+    if (period.status === 'draft') continue;
+    const outstanding = resultsById.get(period.id)?.outstandingCents ?? 1;
+    (outstanding > 0 ? collecting : paid).push(period);
+  }
+  return { collecting, paid };
 }
