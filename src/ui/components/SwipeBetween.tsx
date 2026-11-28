@@ -21,7 +21,6 @@ export default function SwipeBetween({
   next,
   onGo,
   locale,
-  buttons = false,
   className,
   children,
 }: {
@@ -31,7 +30,6 @@ export default function SwipeBetween({
   next: SwipeNeighbour | null;
   onGo: (id: string) => void;
   locale: string;
-  buttons?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -69,7 +67,7 @@ export default function SwipeBetween({
       <div
         ref={side === 'previous' ? swipe.previousCue : swipe.nextCue}
         aria-hidden
-        className={`pointer-events-none fixed top-1/2 z-20 flex max-w-[65vw] items-center gap-1.5 rounded-full bg-white py-1.5 text-sm font-semibold text-ink-700 opacity-0 shadow-[0_6px_20px_rgba(22,27,32,0.18)] ring-1 ring-ink-200 transition-colors data-ready:bg-ink-900 data-ready:text-white data-ready:ring-ink-900 sm:hidden ${
+        className={`pointer-events-none fixed top-1/2 z-20 flex max-w-[65vw] items-center gap-1.5 rounded-full bg-white py-1.5 text-sm font-semibold text-ink-700 opacity-0 shadow-[0_6px_20px_rgba(22,27,32,0.18)] ring-1 ring-ink-200 data-ready:bg-ink-900 data-ready:text-white data-ready:ring-ink-900 sm:hidden ${
           side === 'previous' ? 'left-3 pl-1.5 pr-3' : 'right-3 pl-3 pr-1.5'
         }`}
         style={{ transform: `translate(${side === 'previous' ? -12 : 12}px, -50%)` }}
@@ -81,27 +79,6 @@ export default function SwipeBetween({
         </span>
         {side === 'next' && <ChevronRightIcon className="size-4" />}
       </div>
-    );
-
-  const button = (side: 'previous' | 'next', bill: SwipeNeighbour | null) =>
-    bill ? (
-      <button
-        type="button"
-        onClick={() => swipe.go(side)}
-        className={`flex min-h-11 min-w-0 items-center gap-2 rounded-xl bg-white px-3 py-2.5 text-sm font-semibold text-ink-700 ring-1 ring-inset ring-ink-200 transition hover:ring-ink-300 active:scale-[0.98] ${
-          side === 'next' ? 'justify-end text-right sm:col-start-2' : 'text-left'
-        }`}
-      >
-        {side === 'previous' && <ChevronLeftIcon className="size-4 text-ink-400" />}
-        <BillMark look={bill.look} size="sm" />
-        <span className="min-w-0 truncate">
-          <span className="sr-only">Go to </span>
-          <BillName label={bill.label} locale={locale} />
-        </span>
-        {side === 'next' && <ChevronRightIcon className="size-4 text-ink-400" />}
-      </button>
-    ) : (
-      <span className="max-sm:hidden" />
     );
 
   return (
@@ -123,12 +100,6 @@ export default function SwipeBetween({
       <div ref={swipe.area} className={className}>
         {children}
       </div>
-      {buttons && (previous || next) && (
-        <nav aria-label="Other bills" className="grid gap-2 sm:grid-cols-2">
-          {button('previous', previous)}
-          {button('next', next)}
-        </nav>
-      )}
       {cue('previous', previous)}
       {cue('next', next)}
       <p role="status" className="sr-only">

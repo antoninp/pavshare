@@ -240,7 +240,6 @@ export default function RoomView({
         next={neighbour(around.next)}
         onGo={(id) => replaceInTab({ tab: 'mine', id })}
         locale={locale}
-        buttons
         className="space-y-4"
       >
         <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0 lg:[grid-template-areas:'bill_about'_'split_split'_'payments_.']">

@@ -62,7 +62,13 @@ export function useSwipeBetween({
       cue.style.transition = transition ? `opacity ${transition}, transform ${transition}` : 'none';
       cue.style.opacity = String(shown);
       cue.style.transform = `translate(${from * CUE_TRAVEL * (1 - shown)}px, -50%)`;
-      cue.toggleAttribute('data-ready', which === side && ready);
+      if (which === side) cue.toggleAttribute('data-ready', ready);
+    }
+  }, []);
+
+  const resetCues = useCallback(() => {
+    for (const cue of [cues.current.previous, cues.current.next]) {
+      if (cue && getComputedStyle(cue).opacity === '0') cue.removeAttribute('data-ready');
     }
   }, []);
 
@@ -156,6 +162,7 @@ export function useSwipeBetween({
     const onStart = (event: TouchEvent) => {
       if (swipe?.following) settle();
       swipe = null;
+      resetCues();
       const touch = event.touches[0];
       if (!touch || event.touches.length !== 1) return;
       const target = event.target as Element;
@@ -231,7 +238,7 @@ export function useSwipeBetween({
       element.removeEventListener('touchend', onEnd);
       element.removeEventListener('touchcancel', onEnd);
     };
-  }, [element, place, showCue, go]);
+  }, [element, place, showCue, resetCues, go]);
 
   const previousCue = useCallback((cue: HTMLElement | null) => void (cues.current.previous = cue), []);
   const nextCue = useCallback((cue: HTMLElement | null) => void (cues.current.next = cue), []);
