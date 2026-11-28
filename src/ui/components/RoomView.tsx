@@ -176,14 +176,10 @@ export default function RoomView({
   const mixupsOn = (periodId: string) =>
     mixups.filter((mixup) => shown.find((b) => mixup.periodIds.includes(b.period.id))?.period.id === periodId);
   const earlier = [...(ledger?.entries ?? [])].reverse().filter((e) => !onPage.has(e.periodId));
-  const around = opened
-    ? neighbours(
-        [...shown.map((b) => b.period.id), ...earlier.map((e) => e.periodId)].filter((id) =>
-          bills.some((b) => b.period.id === id),
-        ),
-        opened.period.id,
-      )
-    : { previous: null, next: null };
+  const inOrder = [...shown.map((b) => b.period.id), ...earlier.map((e) => e.periodId)].filter((id) =>
+    bills.some((b) => b.period.id === id),
+  );
+  const around = opened ? neighbours(inOrder, opened.period.id) : { previous: null, next: null };
   const neighbour = (id: string | null): SwipeNeighbour | null => {
     const bill = id ? bills.find((b) => b.period.id === id) : undefined;
     return bill ? { id: bill.period.id, label: bill.period.label, look: lookOf(bill.period) } : null;
@@ -229,10 +225,6 @@ export default function RoomView({
 
   const openedView = opened && (
     <>
-      <Button variant="ghost" className="-ml-2" onClick={() => setOpenId(null)}>
-        <ChevronLeftIcon className="size-[18px]" />
-        My share
-      </Button>
       <SwipeBetween
         current={opened.period.id}
         currentLabel={opened.period.label}
@@ -240,7 +232,12 @@ export default function RoomView({
         next={neighbour(around.next)}
         onGo={(id) => replaceInTab({ tab: 'mine', id })}
         locale={locale}
-        buttons
+        header={
+          <Button variant="ghost" className="-ml-2" onClick={() => setOpenId(null)}>
+            <ChevronLeftIcon className="size-[18px]" />
+            My share
+          </Button>
+        }
         className="space-y-4"
       >
         <div className="space-y-4 lg:grid lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)] lg:items-start lg:gap-6 lg:space-y-0 lg:[grid-template-areas:'bill_about'_'split_split'_'payments_.']">

@@ -18,6 +18,7 @@ import {
   type Summary,
 } from '../../domain/stats';
 import { usePinnedBar } from '../pinned';
+import PinnedBar from './PinnedBar';
 import type { Household } from '../useHousehold';
 import { BillName, Card, Empty, formatDateRange, Segmented } from './primitives';
 import { BillMark, CATEGORY_COLORS, OTHER_COLOR, SPARE_COLORS } from './utilityColors';
@@ -148,15 +149,7 @@ export default function StatsView({ household }: { household: Household }) {
   return (
     <div ref={page} className="space-y-4 [overflow-anchor:none]">
       {(stats.months.length > 1 || houses.length > 1) && (
-        <div
-          ref={pinned.ref}
-          className={`sticky z-10 -mx-4 -mt-2 mb-2 border-b bg-ground px-4 py-2 transition-[border-color,box-shadow] **:scroll-mt-0 sm:-mx-6 sm:px-6 ${
-            pinned.floating
-              ? 'border-ink-200 shadow-[0_8px_12px_-10px_rgba(30,34,45,0.45)]'
-              : 'border-transparent'
-          }`}
-          style={{ top: 'var(--pinned-top)' }}
-        >
+        <PinnedBar pinned={pinned} className="-mt-2 mb-2 py-2">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             {houses.length > 1 && (
               <div className="flex items-center gap-2">
@@ -181,7 +174,7 @@ export default function StatsView({ household }: { household: Household }) {
               </div>
             )}
           </div>
-        </div>
+        </PinnedBar>
       )}
 
       <div data-section="headline">
