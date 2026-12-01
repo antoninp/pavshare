@@ -197,10 +197,10 @@ function DemoLogin({ backend, data }: { backend: Backend; data: HouseholdData })
             House admin (full access)
           </Button>
           <Button className="w-full" disabled={busy} onClick={() => void choose('manager')}>
-            House manager (bills and payments)
+            Priya, manager in A
           </Button>
-          <Button className="w-full" disabled={busy} onClick={() => void choose('wren')}>
-            Wren, manager in B
+          <Button className="w-full" disabled={busy} onClick={() => void choose('kai')}>
+            Kai, manager in B
           </Button>
         </div>
         <p className="mb-2 mt-5 text-[13px] font-medium text-ink-500">A housemate</p>

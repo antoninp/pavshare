@@ -2,6 +2,7 @@
 
 import { withCollectorRoom } from '../domain/collector';
 import { buildSeedData } from '../domain/seed';
+import { DEMO_B_MANAGER, buildDemoHousehold } from './demoHousehold';
 import type {
   Attachment,
   BillPeriod,
@@ -19,7 +20,7 @@ import type { Snapshot } from './snapshot';
 export type LocalKind = 'demo' | 'sandbox';
 
 const KEYS: Record<LocalKind, { data: string; user: string; file: string }> = {
-  demo: { data: 'billsplit.demo.data.v1', user: 'billsplit.demo.user.v1', file: 'billsplit.demo.file.' },
+  demo: { data: 'billsplit.demo.data.v2', user: 'billsplit.demo.user.v2', file: 'billsplit.demo.file.' },
   sandbox: { data: 'billsplit.sandbox.data.v1', user: 'billsplit.sandbox.user.v1', file: 'billsplit.sandbox.file.' },
 };
 
@@ -45,9 +46,15 @@ function read(kind: LocalKind): HouseholdData {
   } catch {
   }
   if (kind === 'sandbox') return emptyHousehold();
-  const seeded = buildSeedData();
-  write(kind, seeded);
-  return seeded;
+  const { data, files } = buildDemoHousehold();
+  for (const [id, svg] of Object.entries(files)) {
+    try {
+      localStorage.setItem(KEYS.demo.file + id, encodeBase64(new TextEncoder().encode(svg)));
+    } catch {
+    }
+  }
+  write(kind, data);
+  return data;
 }
 
 function write(kind: LocalKind, data: HouseholdData): void {
@@ -98,8 +105,8 @@ export class DemoBackend implements Backend {
     const seeded = copied ?? this.data.users.find((u) => u.uid === `demo-${choice}`);
     const user: UserProfile = seeded
       ? seeded
-      : choice === 'wren'
-        ? { uid: 'demo-wren', email: 'wren@demo', displayName: 'Wren', role: 'manager' }
+      : choice === 'kai'
+        ? { uid: DEMO_B_MANAGER, email: 'kai@demo', displayName: 'Kai', role: 'manager' }
       : choice === 'admin' || choice === 'manager'
         ? {
             uid: `demo-${choice}`,
@@ -231,6 +238,7 @@ export class DemoBackend implements Backend {
       this.data = snapshot ? (JSON.parse(snapshot) as HouseholdData) : emptyHousehold();
       write(this.local, this.data);
     } else {
+      this.clearFiles();
       localStorage.removeItem(this.keys.data);
       this.data = read(this.local);
     }
