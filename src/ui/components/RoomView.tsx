@@ -1,6 +1,6 @@
 /** What a room sees. */
 
-import { useMemo, useState, type ReactNode } from 'react';
+import { Fragment, useMemo, useState, type ReactNode } from 'react';
 import { acrossBills, type PeriodResult, type RoomStatement } from '../../domain/calc';
 import { awaitsReceipt } from '../../domain/collector';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
@@ -9,6 +9,7 @@ import MixupNotice, { fixMixup, MixupPreview } from './MixupNotice';
 import PaidWith from './PaidWith';
 import { transferOf } from '../../domain/transfers';
 import { formatMoney, toDecimal } from '../../domain/money';
+import { splitPayDetails } from '../../domain/payDetails';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { everyonesPayments, type RoomPayments, type RoomStanding } from '../../domain/everyonesPayments';
@@ -623,27 +624,42 @@ function Standing({ standing, mine, symbol }: { standing: RoomStanding; mine: bo
 }
 
 function PayDetails({ text }: { text: string }) {
+  return (
+    <p className="mt-1 whitespace-pre-line text-sm leading-7 text-glass">
+      {splitPayDetails(text).map((part, index) =>
+        part.kind === 'text' ? (
+          <Fragment key={index}>{part.text}</Fragment>
+        ) : (
+          <CopyAccount key={index} shown={part.text} copy={part.copy} />
+        ),
+      )}
+    </p>
+  );
+}
+
+function CopyAccount({ shown, copy }: { shown: string; copy: string }) {
   const [copied, setCopied] = useState(false);
-  const copy = async () => {
+  const write = async () => {
     try {
-      await navigator.clipboard.writeText(text);
+      await navigator.clipboard.writeText(copy);
       setCopied(true);
       setTimeout(() => setCopied(false), 2000);
     } catch {
     }
   };
   return (
-    <div className="mt-1 flex items-start justify-between gap-3">
-      <p className="min-w-0 whitespace-pre-line text-sm text-glass">{text}</p>
-      <button
-        type="button"
-        onClick={() => void copy()}
-        className="-mr-1.5 -mt-1 inline-flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1.5 text-[13px] font-semibold text-wall transition hover:bg-snow/10 active:scale-95"
-      >
-        {copied ? <CheckIcon className="size-4" /> : <CopyIcon className="size-4" />}
-        <span aria-live="polite">{copied ? 'Copied' : 'Copy'}</span>
-      </button>
-    </div>
+    <button
+      type="button"
+      onClick={() => void write()}
+      title="Copy the account number"
+      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-snow/10 px-1.5 py-0.5 align-baseline leading-5 font-semibold tabular text-wall ring-1 ring-inset ring-snow/15 transition hover:bg-snow/15 active:scale-95"
+    >
+      {shown}
+      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+      <span className="sr-only" aria-live="polite">
+        {copied ? 'Account number copied' : 'Copy the account number'}
+      </span>
+    </button>
   );
 }
 
