@@ -3,41 +3,49 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Attachment } from '../../domain/types';
 import type { Backend } from '../../storage/backend';
+import { createAttachmentUrls, type AttachmentUrls, type Fetched } from '../../storage/attachmentUrls';
 import { humanSize } from '../../storage/fileChunks';
 import { useBackAndEscapeToClose } from '../history';
 import { usePullDownToClose } from '../pullDown';
 import PdfPages from './PdfPages';
 import { Banner, Button, DownloadIcon } from './primitives';
 
+const keptPictures = new WeakMap<Backend, AttachmentUrls>();
+function picturesOf(backend: Backend): AttachmentUrls {
+  let pictures = keptPictures.get(backend);
+  if (!pictures) {
+    pictures = createAttachmentUrls((id) => backend.readAttachment(id));
+    keptPictures.set(backend, pictures);
+  }
+  return pictures;
+}
+
 export function useFileBytes(backend: Backend, fileId: string, enabled = true) {
-  const [url, setUrl] = useState<string | null>(null);
-  const [blob, setBlob] = useState<Blob | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const pictures = picturesOf(backend);
+  const kept = pictures.peek(fileId);
+  const [got, setGot] = useState<{ fileId: string; fetched?: Fetched; error?: string } | null>(null);
+  const mine = got?.fileId === fileId ? got : null;
+  const fetched = mine?.fetched ?? kept;
+  const wanted = enabled || kept !== undefined;
 
   useEffect(() => {
-    if (!enabled) return;
+    if (!wanted) return;
     let cancelled = false;
-    let objectUrl: string | undefined;
-
-    void backend
-      .readAttachment(fileId)
-      .then((blob) => {
-        if (cancelled) return;
-        objectUrl = URL.createObjectURL(blob);
-        setUrl(objectUrl);
-        setBlob(blob);
-      })
-      .catch((err: unknown) => {
-        if (!cancelled) setError((err as Error)?.message ?? 'Could not fetch that file.');
-      });
-
+    pictures.acquire(fileId).then(
+      (result) => {
+        if (!cancelled) setGot({ fileId, fetched: result });
+      },
+      (err: unknown) => {
+        if (!cancelled) setGot({ fileId, error: (err as Error)?.message ?? 'Could not fetch that file.' });
+      },
+    );
     return () => {
       cancelled = true;
-      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      pictures.release(fileId);
     };
-  }, [backend, fileId, enabled]);
+  }, [pictures, fileId, wanted]);
 
-  return { url, blob, error };
+  return { url: fetched?.url ?? null, blob: fetched?.blob ?? null, error: mine?.error ?? null };
 }
 
 export default function FilePreview({
