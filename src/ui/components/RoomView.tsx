@@ -648,18 +648,28 @@ function CopyAccount({ shown, copy }: { shown: string; copy: string }) {
     }
   };
   return (
-    <button
-      type="button"
-      onClick={() => void write()}
-      title="Copy the account number"
-      className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-snow/10 px-1.5 py-0.5 align-baseline leading-5 font-semibold tabular text-wall ring-1 ring-inset ring-snow/15 transition hover:bg-snow/15 active:scale-95"
-    >
-      {shown}
-      {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
-      <span className="sr-only" aria-live="polite">
-        {copied ? 'Account number copied' : 'Copy the account number'}
+    <>
+      <button
+        type="button"
+        onClick={() => void write()}
+        aria-label={`Copy account number ${shown}`}
+        className="relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-md bg-snow/10 px-1.5 py-0.5 align-baseline leading-5 font-semibold tabular text-wall ring-1 ring-inset ring-snow/15 transition before:absolute before:-inset-x-1 before:-inset-y-2.5 hover:bg-snow/15 active:scale-95"
+      >
+        {shown}
+        {copied ? <CheckIcon className="size-3.5" /> : <CopyIcon className="size-3.5" />}
+        {copied && (
+          <span
+            aria-hidden
+            className="pointer-events-none absolute bottom-full left-1/2 mb-1.5 -translate-x-1/2 rounded-md bg-wall px-2 py-0.5 text-xs font-semibold text-night shadow"
+          >
+            Copied
+          </span>
+        )}
+      </button>
+      <span className="sr-only" role="status">
+        {copied ? 'Account number copied' : ''}
       </span>
-    </button>
+    </>
   );
 }
 
