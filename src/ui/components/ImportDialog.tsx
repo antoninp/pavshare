@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { daysBetween } from '../../domain/calc';
+import { localDate } from '../../domain/dates';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import { HOUSE_A } from '../../domain/seed';
 import type { BillPeriod, Charge } from '../../domain/types';
@@ -145,8 +146,8 @@ export default function ImportDialog({
       const target: BillPeriod = period ?? {
         id: newId('period'),
         label: details?.label.trim() || 'New bill',
-        startDate: details?.startDate ?? now.slice(0, 10),
-        endDate: details?.endDate ?? now.slice(0, 10),
+        startDate: details?.startDate ?? localDate(),
+        endDate: details?.endDate ?? localDate(),
         daysInPeriod: details?.daysInPeriod ?? 0,
         status: 'draft',
         charges: [],

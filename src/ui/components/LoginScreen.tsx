@@ -1,6 +1,7 @@
 /** The way in. */
 
 import { useState } from 'react';
+import { localDateOf } from '../../domain/dates';
 import { DemoBackend } from '../../storage';
 import type { Backend } from '../../storage/backend';
 import { readSnapshotFile } from '../../storage/snapshot';
@@ -111,7 +112,7 @@ function SandboxLogin({ backend, data }: { backend: DemoBackend; data: Household
         browser only. Nothing you do here reaches the live app or your housemates.
         {info && (
           <span className="mt-1 block text-xs text-ink-500">
-            Loaded {formatDate(info.loadedAt.slice(0, 10))} from {info.fileName}.
+            Loaded {formatDate(localDateOf(info.loadedAt))} from {info.fileName}.
           </span>
         )}
       </Banner>

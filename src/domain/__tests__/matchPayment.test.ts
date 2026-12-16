@@ -124,6 +124,20 @@ describe('billsToMatch', () => {
       { periodId: 'merc-oct', label: 'merc-oct', owedCents: 11_890, publishedOn: '2026-10-20' },
     ]);
   });
+
+  it('dates a bill by the day it went out here, like the payment it is matched with', () => {
+    const zoneBefore = process.env.TZ;
+    process.env.TZ = 'Pacific/Auckland';
+    try {
+      const picked = period('merc-nov', { publishedAt: '2026-11-30T19:30:00.000Z' });
+      const [bill] = billsToMatch(picked, [{ period: picked, statement: owing(11_890) }]);
+      expect(bill!.publishedOn).toBe('2026-12-01');
+      expect(matchPayment({ amountCents: 11_890, bills: [bill!], pickedId: 'merc-nov', paidOn: '2026-11-30' }).kind).toBe('none');
+    } finally {
+      if (zoneBefore === undefined) delete process.env.TZ;
+      else process.env.TZ = zoneBefore;
+    }
+  });
 });
 
 describe('paymentsForParts', () => {

@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { daysBetween } from '../../domain/calc';
+import { localDate, monthBefore } from '../../domain/dates';
 import { formatMoney } from '../../domain/money';
 import { HOUSE_A } from '../../domain/seed';
 import type { BillPeriod } from '../../domain/types';
@@ -41,15 +42,15 @@ export default function PeriodsView({ household }: { household: Household }) {
 
   const createPeriod = async () => {
     if (!backend) return;
-    const today = new Date();
-    const end = new Date(today.getFullYear(), today.getMonth(), 0);
-    const start = new Date(end.getFullYear(), end.getMonth(), 1);
-    const startISO = start.toISOString().slice(0, 10);
-    const endISO = end.toISOString().slice(0, 10);
+    const { startDate: startISO, endDate: endISO } = monthBefore(localDate());
 
     const period: BillPeriod = {
       id: newId('period'),
-      label: end.toLocaleDateString(data.settings.locale, { month: 'long', year: 'numeric' }),
+      label: new Date(`${endISO}T00:00:00Z`).toLocaleDateString(data.settings.locale, {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      }),
       startDate: startISO,
       endDate: endISO,
       daysInPeriod: daysBetween(startISO, endISO),
