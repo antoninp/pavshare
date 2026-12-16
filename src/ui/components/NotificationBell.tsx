@@ -8,6 +8,7 @@ import {
   type NotificationKind,
 } from '../../domain/notifications';
 import { landlordOf } from '../../domain/collector';
+import { localDateOf } from '../../domain/dates';
 import type { Household } from '../useHousehold';
 import { AlertIcon, BanknoteIcon, BellIcon, CheckIcon, DocumentIcon, HouseIcon } from './icons';
 import { Button, formatDate, IconButton } from './primitives';
@@ -122,7 +123,7 @@ export default function NotificationBell({
                           {notification.text}
                         </span>
                         <span className="mt-0.5 block text-xs text-ink-500">
-                          {formatDate(notification.at.slice(0, 10), data.settings.locale)}
+                          {formatDate(localDateOf(notification.at), data.settings.locale)}
                           {fresh && <span className="ml-1.5 font-semibold text-ink-900">New</span>}
                         </span>
                       </span>

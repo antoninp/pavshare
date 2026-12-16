@@ -1,6 +1,7 @@
 /** Admin: household settings, plus the escape hatches. */
 
 import { useState } from 'react';
+import { localDate } from '../../domain/dates';
 import { formatMoney } from '../../domain/money';
 import type { Settings } from '../../domain/types';
 import { DemoBackend } from '../../storage';
@@ -68,7 +69,7 @@ export default function SettingsView({ household }: { household: Household }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `bill-split-${new Date().toISOString().slice(0, 10)}.json`;
+    link.download = `bill-split-${localDate()}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };

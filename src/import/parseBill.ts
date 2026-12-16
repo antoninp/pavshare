@@ -2,6 +2,7 @@
 
 import { parseAmount } from '../domain/money';
 import { daysBetween } from '../domain/calc';
+import { localDate } from '../domain/dates';
 
 export type Supplier = 'mercury' | 'water-statement' | 'watercare' | 'unknown';
 
@@ -339,7 +340,7 @@ export function suggestPeriod(bill: ParsedBill, locale = "en-NZ"): PeriodSuggest
 
   if (!startDate || !endDate) {
     const anchor = bill.issueDate ?? bill.dueDate;
-    const when = anchor ? new Date(`${anchor}T00:00:00Z`) : new Date();
+    const when = new Date(`${anchor ?? localDate()}T00:00:00Z`);
     const year = when.getUTCFullYear();
     const month = when.getUTCMonth();
     startDate = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, 10);

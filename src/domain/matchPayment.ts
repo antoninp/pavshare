@@ -2,6 +2,7 @@
 
 import type { RoomStatement } from './calc';
 import { awaitsReceipt } from './collector';
+import { localDateOf } from './dates';
 import type { BillPeriod, Payment } from './types';
 
 export interface MatchBill {
@@ -168,7 +169,7 @@ export function billsToMatch(
       periodId: period.id,
       label: period.label,
       owedCents: Math.max(0, statement.balanceCents),
-      publishedOn: period.publishedAt?.slice(0, 10),
+      publishedOn: period.publishedAt ? localDateOf(period.publishedAt) : undefined,
     }));
 }
 
@@ -198,6 +199,6 @@ export function landlordBillsToMatch(
       periodId: period.id,
       label: period.label,
       owedCents: collectibleOf(period),
-      publishedOn: period.publishedAt?.slice(0, 10),
+      publishedOn: period.publishedAt ? localDateOf(period.publishedAt) : undefined,
     }));
 }

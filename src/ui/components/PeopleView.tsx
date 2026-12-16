@@ -1,6 +1,7 @@
 /** The rooms, and which login speaks for each of them. */
 
 import { useState } from 'react';
+import { localDate } from '../../domain/dates';
 import { formatMoney } from '../../domain/money';
 import type { Room, UserProfile } from '../../domain/types';
 import { DemoBackend, newId } from '../../storage';
@@ -33,7 +34,7 @@ export default function PeopleView({ household }: { household: Household }) {
     setEditing(null);
   };
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
 
   const assign = async (user: UserProfile, patch: Partial<UserProfile>) => {
     await backend?.saveUser({ ...user, ...patch });
@@ -379,7 +380,7 @@ function RoomDialog({
     event.preventDefault();
     setBusy(true);
     try {
-      await onSave({ ...room, active: !room.until || room.until >= new Date().toISOString().slice(0, 10) });
+      await onSave({ ...room, active: !room.until || room.until >= localDate() });
     } finally {
       setBusy(false);
     }

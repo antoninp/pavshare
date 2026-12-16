@@ -2,6 +2,7 @@
 
 import { fitsWithin, splitAcross, type Part } from './matchPayment';
 import type { RoomStatement } from './calc';
+import { localDateOf } from './dates';
 import type { BillPeriod, Payment } from './types';
 
 export interface MixupBill {
@@ -160,6 +161,6 @@ export function mixupBillsFor(bills: Array<{ period: BillPeriod; statement: Room
       dueCents: statement.totalDueCents - statement.keptCents,
       collectorKey: period.collectorUid ?? '',
       settled: statement.settled,
-      publishedOn: period.publishedAt?.slice(0, 10),
+      publishedOn: period.publishedAt ? localDateOf(period.publishedAt) : undefined,
     }));
 }

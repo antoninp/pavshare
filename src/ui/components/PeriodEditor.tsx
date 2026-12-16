@@ -3,6 +3,7 @@
 import { useMemo, useRef, useState } from 'react';
 import { billLooks } from '../../domain/billKinds';
 import { daysBetween, occupancyFor } from '../../domain/calc';
+import { localDateOf } from '../../domain/dates';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
@@ -635,7 +636,7 @@ function BillFilesCard({ household, period }: { household: Household; period: Bi
                   </span>
                   <span className="mt-0.5 block text-xs text-ink-500">
                     {humanSize(file.sizeBytes)}, kept{' '}
-                    {formatDate(file.uploadedAt.slice(0, 10), data.settings.locale)}
+                    {formatDate(localDateOf(file.uploadedAt), data.settings.locale)}
                   </span>
                 </span>
               </button>

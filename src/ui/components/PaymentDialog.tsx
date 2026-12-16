@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { NEAR_ENOUGH_CENTS } from '../../domain/calc';
+import { localDate } from '../../domain/dates';
 import {
   differenceFrom,
   fitsWithin,
@@ -59,7 +60,7 @@ export default function PaymentDialog({
   ) => Promise<void>;
 }) {
   const asksPayee = paidTo !== undefined;
-  const today = new Date().toISOString().slice(0, 10);
+  const today = localDate();
   const defaults: Record<Filled, string> = {
     amount: toDecimal(Math.max(0, defaultAmountCents)),
     paidOn: today,
