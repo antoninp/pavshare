@@ -13,10 +13,10 @@ import type {
   Settings,
   UserProfile,
 } from '../domain/types';
-import { newId, type AttachmentTag, type AuthState, type Backend } from './backend';
+import { newId, type AttachmentTag, type AuthState, type LocalBackend } from './backend';
 import { checkSize, decodeBase64, encodeBase64 } from './fileChunks';
 import { clearFiles as clearStoredFiles, getFile, putFiles } from './fileStore';
-import type { Snapshot } from './snapshot';
+import type { Snapshot, SnapshotInfo } from './snapshot';
 
 export type LocalKind = 'demo' | 'sandbox';
 
@@ -27,11 +27,6 @@ const KEYS: Record<LocalKind, { data: string; user: string; file: string }> = {
 
 const SNAPSHOT_KEY = 'billsplit.sandbox.snapshot.v1';
 const SNAPSHOT_META_KEY = 'billsplit.sandbox.meta.v1';
-
-export interface SnapshotInfo {
-  fileName: string;
-  loadedAt: string;
-}
 
 function emptyHousehold(): HouseholdData {
   return { ...buildSeedData(), rooms: [], periods: [], payments: [], users: [], attachments: [] };
@@ -65,10 +60,9 @@ function write(kind: LocalKind, data: HouseholdData): void {
   }
 }
 
-export class DemoBackend implements Backend {
-  readonly kind = 'demo' as const;
+export class DemoBackend implements LocalBackend {
   readonly description = 'Saved in this browser only — nothing is shared yet.';
-  readonly local: LocalKind;
+  readonly kind: LocalKind;
   private readonly keys: { data: string; user: string; file: string };
 
   private data: HouseholdData;
@@ -77,7 +71,7 @@ export class DemoBackend implements Backend {
   private authListeners = new Set<(s: AuthState) => void>();
 
   constructor(local: LocalKind = 'demo') {
-    this.local = local;
+    this.kind = local;
     this.keys = KEYS[local];
     this.data = read(local);
     this.auth = { status: 'signedOut', user: null };
@@ -102,7 +96,7 @@ export class DemoBackend implements Backend {
 
   async signIn(email: string): Promise<void> {
     const choice = email.trim();
-    const copied = this.local === 'sandbox' ? this.data.users.find((u) => u.uid === choice) : undefined;
+    const copied = this.kind === 'sandbox' ? this.data.users.find((u) => u.uid === choice) : undefined;
     const seeded = copied ?? this.data.users.find((u) => u.uid === `demo-${choice}`);
     const user: UserProfile = seeded
       ? seeded
@@ -203,7 +197,7 @@ export class DemoBackend implements Backend {
       receipt: tag.receipt || undefined,
     };
     try {
-      if (this.local === 'sandbox') await putFiles([[attachment.id, file]]);
+      if (this.kind === 'sandbox') await putFiles([[attachment.id, file]]);
       else localStorage.setItem(this.keys.file + attachment.id, encodeBase64(new Uint8Array(await file.arrayBuffer())));
     } catch {
       throw new Error(
@@ -217,14 +211,14 @@ export class DemoBackend implements Backend {
   async readAttachment(id: string): Promise<Blob> {
     const type =
       this.data.attachments.find((a) => a.id === id)?.contentType ?? 'application/octet-stream';
-    if (this.local === 'sandbox') {
+    if (this.kind === 'sandbox') {
       const kept = await getFile(id).catch(() => undefined);
       if (kept) return new Blob([kept], { type });
     }
     const base64 = localStorage.getItem(this.keys.file + id);
     if (base64 == null) {
       throw new Error(
-        this.local === 'sandbox'
+        this.kind === 'sandbox'
           ? 'This file is not in the copy, only its name: an older copy, made before copies carried their files. Open it on the live app.'
           : 'That file is not saved in this browser.',
       );
@@ -233,19 +227,19 @@ export class DemoBackend implements Backend {
   }
 
   async deleteAttachment(id: string): Promise<void> {
-    if (this.local !== 'sandbox') localStorage.removeItem(this.keys.file + id);
+    if (this.kind !== 'sandbox') localStorage.removeItem(this.keys.file + id);
     this.mutate((d) => ({ ...d, attachments: d.attachments.filter((a) => a.id !== id) }));
   }
 
   reset(): void {
-    if (this.local === 'sandbox') {
+    if (this.kind === 'sandbox') {
       const snapshot = localStorage.getItem(SNAPSHOT_KEY);
       this.data = snapshot ? (JSON.parse(snapshot) as HouseholdData) : emptyHousehold();
-      write(this.local, this.data);
+      write(this.kind, this.data);
     } else {
       this.clearFiles();
       localStorage.removeItem(this.keys.data);
-      this.data = read(this.local);
+      this.data = read(this.kind);
     }
     this.dataListeners.forEach((l) => l(this.data));
   }
@@ -301,7 +295,7 @@ export class DemoBackend implements Backend {
 
   private mutate(fn: (d: HouseholdData) => HouseholdData): void {
     this.data = fn(this.data);
-    write(this.local, this.data);
+    write(this.kind, this.data);
     this.dataListeners.forEach((l) => l(this.data));
   }
 }

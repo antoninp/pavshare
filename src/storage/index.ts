@@ -28,6 +28,5 @@ export async function initBackend(): Promise<Backend> {
 }
 
 export { isFirebaseConfigured, localOnly };
-export type { Backend } from './backend';
-export { newId } from './backend';
-export { DemoBackend } from './demoBackend';
+export type { Backend, LocalBackend } from './backend';
+export { isLocal, newId } from './backend';

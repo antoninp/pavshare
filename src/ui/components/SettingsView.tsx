@@ -5,7 +5,7 @@ import { localDate } from '../../domain/dates';
 import { NEAR_ENOUGH_CENTS } from '../../domain/calc';
 import { currencySign, formatMoney, isCentsCurrency, moneyStyle, type MoneyStyle, parseAmount, toDecimal } from '../../domain/money';
 import type { Settings } from '../../domain/types';
-import { DemoBackend } from '../../storage';
+import { isLocal } from '../../storage';
 import { encodeBase64 } from '../../storage/fileChunks';
 import { snapshotJson } from '../../storage/snapshot';
 import type { Household } from '../useHousehold';
@@ -218,7 +218,7 @@ export default function SettingsView({ household }: { household: Household }) {
             </Banner>
           )}
 
-          {backend instanceof DemoBackend && backend.local === 'sandbox' && (
+          {isLocal(backend) && backend.kind === 'sandbox' && (
             <>
               <Banner tone="info">
                 A copy of the live data, in this browser only. Nothing here reaches the live app.
@@ -235,7 +235,7 @@ export default function SettingsView({ household }: { household: Household }) {
               </Button>
             </>
           )}
-          {backend instanceof DemoBackend && backend.local === 'demo' && (
+          {isLocal(backend) && backend.kind === 'demo' && (
             <>
               <Banner tone="warn">
                 Demo data lives in this browser only. Clearing your site data erases it.

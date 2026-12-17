@@ -3,7 +3,7 @@ import { closeInTab, openInTab, switchTo, useRoute } from './history';
 import { whereTo } from '../domain/notifications';
 import { heightInto } from './pinned';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
-import { DemoBackend } from '../storage';
+import { isLocal } from '../storage';
 import { useHousehold, type Household } from './useHousehold';
 import LoginScreen from './components/LoginScreen';
 import RoomView from './components/RoomView';
@@ -153,9 +153,9 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
         </div>
       )}
 
-      {backend?.kind === 'demo' && (
+      {isLocal(backend) && (
         <div className="mt-5">
-          {backend instanceof DemoBackend && backend.local === 'sandbox' ? (
+          {backend.kind === 'sandbox' ? (
             <Banner tone="info">
               <strong className="font-semibold">Sandbox.</strong> A copy of the live data, in this
               browser only: nothing here reaches the live app. Sign out to be someone else.
@@ -262,7 +262,7 @@ export default function App() {
 
   const activeLabel = tabs.find((t) => t.id === activeTab)?.label ?? '';
   const localLabel =
-    backend.kind !== 'demo' ? null : backend instanceof DemoBackend && backend.local === 'sandbox' ? 'Sandbox' : 'Demo';
+    backend.kind === 'sandbox' ? 'Sandbox' : backend.kind === 'demo' ? 'Demo' : null;
 
   const adminStrip = (
     className: string,

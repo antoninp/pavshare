@@ -10,8 +10,9 @@ import type {
   Settings,
   UserProfile,
 } from '../domain/types';
+import type { Snapshot, SnapshotInfo } from './snapshot';
 
-export type BackendKind = 'demo' | 'firebase';
+export type BackendKind = 'firebase' | 'demo' | 'sandbox';
 
 export interface AttachmentTag {
   paymentId?: string;
@@ -50,6 +51,17 @@ export interface Backend {
   addAttachment(periodId: string, file: File, tag?: AttachmentTag): Promise<Attachment>;
   readAttachment(id: string): Promise<Blob>;
   deleteAttachment(id: string): Promise<void>;
+}
+
+export interface LocalBackend extends Backend {
+  readonly kind: 'demo' | 'sandbox';
+  reset(): void;
+  loadSnapshot(snapshot: Snapshot, fileName: string): Promise<void>;
+  snapshotInfo(): SnapshotInfo | null;
+}
+
+export function isLocal(backend: Backend | null | undefined): backend is LocalBackend {
+  return backend?.kind === 'demo' || backend?.kind === 'sandbox';
 }
 
 export function newId(prefix: string): string {
