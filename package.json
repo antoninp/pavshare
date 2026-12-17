@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-bill-split \"vitest run --config vitest.rules.config.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "backup": "vite-node scripts/backup.ts",
     "restore": "vite-node scripts/restore.ts",
@@ -24,6 +25,7 @@
     "tesseract.js": "^5.1.1"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^4.0.1",
     "@tailwindcss/vite": "^4.0.6",
     "@types/react": "^19.0.8",
     "@types/react-dom": "^19.0.3",

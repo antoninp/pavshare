@@ -114,7 +114,7 @@ service cloud.firestore {
       allow read: if isMember();
 
       allow create: if runsBills() || (
-        signedIn()
+        isMember()
         && request.resource.data.roomId == myRoomId()
         && request.resource.data.status == 'claimed'
         && request.resource.data.recordedBy == request.auth.uid
@@ -124,7 +124,7 @@ service cloud.firestore {
 
       allow update, delete: if runsBills();
 
-      allow update: if signedIn()
+      allow update: if isMember()
         && resource.data.roomId == myRoomId()
         && resource.data.recordedBy == request.auth.uid
         && resource.data.status == 'claimed'
