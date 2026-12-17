@@ -1,5 +1,6 @@
 /** Getting text out of a bill, entirely in the browser. */
 
+import * as ocr from 'virtual:ocr-files';
 import { prepareForOcr } from './prepareImage';
 
 export type ExtractSource = 'pdf' | 'image';
@@ -108,7 +109,12 @@ async function extractFromImage(
   const receipt = options.kind === 'receipt';
   const prepared = await prepareForOcr(file, receipt ? RECEIPT_WIDTH : undefined);
 
+  const here = (path: string) => new URL(path, window.location.href).href;
   const worker = await Tesseract.createWorker('eng', 1, {
+    workerPath: here(ocr.workerPath),
+    corePath: here(ocr.corePath),
+    langPath: here(ocr.langPath),
+    workerBlobURL: false,
     logger: (m: { status?: string; progress?: number }) => {
       if (m.status === 'recognizing text') {
         onProgress?.('Reading the screenshot…', m.progress ?? 0);
