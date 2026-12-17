@@ -15,6 +15,7 @@ import StatsView from './components/StatsView';
 import NotificationBell from './components/NotificationBell';
 import PayToField from './components/PayToField';
 import Sheet from './components/Sheet';
+import { houseName } from '../domain/houses';
 import { Banner, Button, IconButton, Segmented } from './components/primitives';
 import {
   ChartIcon,
@@ -121,9 +122,10 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
             {capitalise(roleName(user.role))}
             {room &&
               `, ${/\b(house|room|flat|unit)\b/i.test(room.name) ? room.name : `${room.name}'s room`}${
-                room.name.toLowerCase().includes(`house ${room.houseId}`.toLowerCase())
+                data.houses.length <= 1 ||
+                room.name.toLowerCase().includes(`house ${houseName(data.houses, room.houseId)}`.toLowerCase())
                   ? ''
-                  : ` in house ${room.houseId}`
+                  : ` in house ${houseName(data.houses, room.houseId)}`
               }`}
           </p>
         </div>

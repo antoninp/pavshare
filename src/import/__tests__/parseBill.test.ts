@@ -60,9 +60,9 @@ describe('Mercury power bill', () => {
 
   it('keeps electricity to house A and shares the rest with B', () => {
     const [electricity, broadband, router] = bill.charges;
-    expect(electricity!.suggestSharedWithB).toBe(false);
-    expect(broadband!.suggestSharedWithB).toBe(true);
-    expect(router!.suggestSharedWithB).toBe(true);
+    expect(electricity!.suggestShared).toBe(false);
+    expect(broadband!.suggestShared).toBe(true);
+    expect(router!.suggestShared).toBe(true);
   });
 
   it('picks up the different window each line covers', () => {
@@ -231,7 +231,7 @@ describe('water statement', () => {
   it('adds water and wastewater together into one charge', () => {
     expect(bill.charges.map((c) => c.label)).toEqual(['Water']);
     expect(bill.charges[0]!.amountCents).toBe(43_067);
-    expect(bill.charges[0]!.suggestSharedWithB).toBe(true);
+    expect(bill.charges[0]!.suggestShared).toBe(true);
     expect(bill.charges[0]!.quantity).toBeUndefined();
   });
 
@@ -334,7 +334,7 @@ describe('Watercare bill', () => {
     expect(bill.charges).toHaveLength(1);
     expect(bill.charges[0]!.label).toBe('Water');
     expect(bill.charges[0]!.amountCents).toBe(33_412);
-    expect(bill.charges[0]!.suggestSharedWithB).toBe(true);
+    expect(bill.charges[0]!.suggestShared).toBe(true);
     expect(bill.notes.join(' ')).not.toMatch(/wastewater/i);
   });
 

@@ -2,7 +2,8 @@
 
 import type { PeriodResult } from '../../domain/calc';
 import { formatMoney } from '../../domain/money';
-import type { BillPeriod } from '../../domain/types';
+import { houseName } from '../../domain/houses';
+import type { BillPeriod, House } from '../../domain/types';
 
 const STICKY = 'sticky left-0 z-[1]';
 
@@ -10,11 +11,13 @@ export default function SplitTable({
   period,
   result,
   symbol,
+  houses,
   highlightRoomId,
 }: {
   period: BillPeriod;
   result: PeriodResult;
   symbol: string;
+  houses: House[];
   highlightRoomId?: string;
 }) {
   const totalPeople = result.statements.reduce((a, s) => a + s.occupancy.persons, 0);
@@ -50,7 +53,9 @@ export default function SplitTable({
                   className={`${STICKY} whitespace-nowrap py-2.5 pl-4 pr-3 sm:pl-5 ${mine ? 'bg-ink-50' : 'bg-white'}`}
                 >
                   <span className="font-medium text-ink-800">{statement.roomName}</span>
-                  <span className="ml-1.5 text-xs text-ink-400">{statement.houseId}</span>
+                  {houses.length > 1 && (
+                    <span className="ml-1.5 text-xs text-ink-400">{houseName(houses, statement.houseId)}</span>
+                  )}
                   {mine && (
                     <span className="ml-1.5 rounded bg-ink-900 px-1 py-px text-[10px] font-medium text-white">
                       you

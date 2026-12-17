@@ -4,6 +4,7 @@ import { useMemo, useRef, useState } from 'react';
 import { billLooks } from '../../domain/billKinds';
 import { daysBetween, occupancyFor } from '../../domain/calc';
 import { localDateOf } from '../../domain/dates';
+import { houseName, houseNames, whichHouses } from '../../domain/houses';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
@@ -356,10 +357,12 @@ export default function PeriodEditor({
                         <span className="font-medium text-ink-900">
                           {charge.label || 'Untitled charge'}
                         </span>
-                        {charge.houseIds.length > 1 ? (
-                          <Badge tone="night">A &amp; B</Badge>
+                        {charge.houseIds.length === 0 ? (
+                          <Badge>nobody</Badge>
+                        ) : data.houses.length <= 1 ? null : charge.houseIds.length > 1 ? (
+                          <Badge tone="night">{houseNames(data.houses, charge.houseIds)}</Badge>
                         ) : (
-                          <Badge>{charge.houseIds[0] ?? 'nobody'} only</Badge>
+                          <Badge>{whichHouses(data.houses, charge.houseIds)}</Badge>
                         )}
                         {!charge.collect && <Badge tone="amber">paid direct</Badge>}
                       </div>
@@ -505,7 +508,9 @@ function OccupancyCard({
                   <tr key={room.id}>
                     <td className="py-2 pl-4 pr-3 sm:pl-5">
                       <span className="font-medium text-ink-800">{room.name}</span>
-                      <span className="ml-1.5 text-xs text-ink-400">{room.houseId}</span>
+                      {data.houses.length > 1 && (
+                        <span className="ml-1.5 text-xs text-ink-400">{houseName(data.houses, room.houseId)}</span>
+                      )}
                     </td>
                     <td className="px-3">
                       <input
@@ -684,7 +689,7 @@ function ResultsCard({ household, period }: { household: Household; period: Bill
       title="The split"
       subtitle="Housemates see this too."
     >
-      <SplitTable period={period} result={result} symbol={data.settings.currencySymbol} />
+      <SplitTable period={period} result={result} symbol={data.settings.currencySymbol} houses={data.houses} />
     </Card>
   );
 }

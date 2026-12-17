@@ -27,6 +27,8 @@ import PaymentDialog from './PaymentDialog';
 import { moneyFor } from '../../domain/whatFor';
 import PaymentRow from './PaymentRow';
 import { LandlordRow, ProofThumb } from './proof';
+import { houseName, houseNames } from '../../domain/houses';
+import type { House } from '../../domain/types';
 import SplitTable from './SplitTable';
 import { CheckIcon, ChevronLeftIcon, ChevronRightIcon, CopyIcon, DocumentIcon } from './icons';
 import { Badge, Banner, BillName, Button, Card, Empty, formatDate, formatDateRange } from './primitives';
@@ -206,6 +208,7 @@ export default function RoomView({
       onOpen={() => setOpenId(bill.period.id)}
       bill={bill}
       look={lookOf(bill.period)}
+      houses={data.houses}
       symbol={symbol}
       locale={locale}
       collector={collectorOf(bill.period).name}
@@ -248,6 +251,7 @@ export default function RoomView({
               period={opened.period}
               result={opened.result}
               symbol={symbol}
+              houses={data.houses}
               highlightRoomId={opened.statement.roomId}
             />
           </Card>
@@ -317,7 +321,7 @@ export default function RoomView({
             aria-label="What you owe"
             className="on-night rounded-3xl bg-night px-5 pb-5 pt-5 text-wall lg:sticky lg:top-28"
           >
-            <p className="text-[13px] text-glass">{roomTitle(room.name, room.houseId)}</p>
+            <p className="text-[13px] text-glass">{roomTitle(room.name, data.houses.length > 1 ? houseName(data.houses, room.houseId) : null)}</p>
             <p className="mt-2 font-display text-5xl font-bold leading-none tracking-tight tabular">
               {formatMoney(owed, symbol)}
             </p>
@@ -498,11 +502,11 @@ export default function RoomView({
   );
 }
 
-function roomTitle(name: string, houseId: string): string {
+function roomTitle(name: string, house: string | null): string {
   const title = /\b(house|room|flat|unit)\b/i.test(name) ? name : `${name}'s room`;
-  return title.toLowerCase().includes(`house ${houseId}`.toLowerCase())
+  return !house || title.toLowerCase().includes(`house ${house}`.toLowerCase())
     ? title
-    : `${title} · house ${houseId}`;
+    : `${title} · house ${house}`;
 }
 
 function InvoiceChips({ files, onOpen }: { files: Attachment[]; onOpen: (file: Attachment) => void }) {
@@ -755,6 +759,7 @@ function AboutBill({
 function BillCard({
   bill,
   look,
+  houses,
   symbol,
   locale,
   collector,
@@ -772,6 +777,7 @@ function BillCard({
   bill: Bill;
   backend: Backend | null;
   look: BillLook;
+  houses: House[];
   symbol: string;
   locale: string;
   collector: string | null;
@@ -876,11 +882,13 @@ function BillCard({
                     <div className="font-medium text-ink-900">{charge.label}</div>
                     <div className="mt-0.5 text-xs text-ink-500">
                       of <span className="tabular">{formatMoney(charge.amountCents, symbol)}</span>,{' '}
-                      {charge.houseIds.length === 2
+                      {houses.length === 2 && charge.houseIds.length === 2
                         ? 'both houses'
-                        : charge.houseIds.length > 2
-                          ? charge.houseIds.join(' & ')
-                          : `house ${charge.houseIds[0]} only`}
+                        : charge.houseIds.length > 1
+                          ? houseNames(houses, charge.houseIds)
+                          : houses.length > 1
+                            ? `house ${houseName(houses, charge.houseIds[0] ?? '')} only`
+                            : 'the whole house'}
                       {!charge.collect && ', paid direct'}
                     </div>
                     {detail && (
@@ -992,6 +1000,7 @@ function BillCard({
             period={period}
             result={bill.result}
             symbol={symbol}
+            houses={houses}
             highlightRoomId={statement.roomId}
           />
         </div>
