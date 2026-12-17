@@ -2,7 +2,7 @@
 
 import type { PeriodResult } from './calc';
 import { awaitsReceipt } from './collector';
-import { formatMoney } from './money';
+import { formatMoney, type MoneyStyle } from './money';
 import { firstName } from './names';
 import type { BillPeriod, Payment, UserProfile } from './types';
 
@@ -24,7 +24,7 @@ export interface NotificationInput {
   uid: string | undefined;
   roomId: string | null;
   collects: (period: BillPeriod) => boolean;
-  symbol: string;
+  symbol: MoneyStyle;
   landlord: string;
 }
 

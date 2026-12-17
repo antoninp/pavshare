@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { localDate } from '../../domain/dates';
 import { houseName } from '../../domain/houses';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, moneyStyle } from '../../domain/money';
 import type { Room, UserProfile } from '../../domain/types';
 import { DemoBackend, newId } from '../../storage';
 import type { Household } from '../useHousehold';
@@ -13,7 +13,7 @@ import Sheet, { focusOnOpen } from './Sheet';
 
 export default function PeopleView({ household }: { household: Household }) {
   const { data, backend, ledgerFor, auth, access } = household;
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
   const [editing, setEditing] = useState<Room | null>(null);
   const [loginOpen, setLoginOpen] = useState<string | null>(null);
 

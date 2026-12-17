@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { daysBetween } from '../../domain/calc';
-import { parseAmount, toDecimal } from '../../domain/money';
+import { currencySign, moneyStyle, parseAmount, toDecimal } from '../../domain/money';
 import type { Charge, SplitBasis } from '../../domain/types';
 import type { Household } from '../useHousehold';
 import { Button, Field, inputClass } from './primitives';
@@ -28,7 +28,7 @@ export default function ChargeEditor({
   onCancel: () => void;
 }) {
   const { data } = household;
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
   const [charge, setCharge] = useState<Charge>(initial);
   const [amount, setAmount] = useState(toDecimal(initial.amountCents));
   const [showAdvanced, setShowAdvanced] = useState(Boolean(initial.coversFrom));
@@ -104,7 +104,7 @@ export default function ChargeEditor({
               required
             />
           </Field>
-          <Field label={`Amount (${symbol})`}>
+          <Field label={`Amount (${currencySign(symbol)})`}>
             <input
               className={inputClass}
               inputMode="decimal"

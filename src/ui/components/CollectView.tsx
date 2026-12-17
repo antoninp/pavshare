@@ -12,7 +12,7 @@ import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPay
 import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain/mixups';
 import { transferOf } from '../../domain/transfers';
 import MixupNotice, { fixMixup, MixupPreview } from './MixupNotice';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, moneyStyle, type MoneyStyle } from '../../domain/money';
 import type { Attachment, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import type { Backend } from '../../storage/backend';
@@ -41,7 +41,7 @@ import { BillMark } from './utilityColors';
 
 export default function CollectView({ household }: { household: Household }) {
   const { data, periods, resultsById, backend, auth, access, collectorOf, myRoomId, lookOf } = household;
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
   const locale = data.settings.locale;
   const order = useMemo(() => collectOrder(periods, resultsById), [periods, resultsById]);
   const collectable = useMemo(() => [...order.collecting, ...order.paid], [order]);
@@ -561,6 +561,7 @@ export default function CollectView({ household }: { household: Household }) {
       {recordingFor && active && (
         <PaymentDialog
           symbol={symbol}
+          nearEnoughCents={data.settings.nearEnoughCents}
           locale={locale}
           forSomeoneElse
           recorded={data.payments
@@ -614,7 +615,7 @@ function NotReceivedDialog({
   payment: Payment;
   roomName: string;
   periodLabel: string;
-  symbol: string;
+  symbol: MoneyStyle;
   onCancel: () => void;
   onConfirm: (note: string) => Promise<void>;
 }) {
@@ -687,7 +688,7 @@ function CollectRowItem({
 }: {
   row: CollectRow;
   backend: Backend | null;
-  symbol: string;
+  symbol: MoneyStyle;
   proofFor: (paymentId: string) => Attachment | undefined;
   linked: (payment: Payment) => boolean;
   onOpen: (payment: Payment, file?: Attachment) => void;
@@ -791,7 +792,7 @@ function PaymentFooter({
 }: {
   payment: Payment;
   roomName: string;
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   canDelete: boolean;
   paidWith?: ReactNode;
@@ -862,7 +863,7 @@ function PaidOnCard({
   landlord: string;
   receipt?: Attachment;
   backend: Backend | null;
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   canRecord: boolean;
   canRemove: boolean;

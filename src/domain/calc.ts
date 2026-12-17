@@ -44,9 +44,10 @@ export const NEAR_ENOUGH_CENTS = 100;
 export function paidEnough(
   balanceCents: number,
   paidCents: number,
+  nearEnoughCents = NEAR_ENOUGH_CENTS,
 ): { settled: boolean; shortCents: number } {
   if (balanceCents <= 0) return { settled: true, shortCents: 0 };
-  if (paidCents > 0 && balanceCents <= NEAR_ENOUGH_CENTS) {
+  if (paidCents > 0 && balanceCents <= nearEnoughCents) {
     return { settled: true, shortCents: balanceCents };
   }
   return { settled: false, shortCents: 0 };
@@ -132,6 +133,7 @@ export function computePeriod(
   rooms: Room[],
   payments: Payment[],
   collectorRoomId?: string,
+  nearEnoughCents = NEAR_ENOUGH_CENTS,
 ): PeriodResult {
   const charges = period.charges.map((charge) => splitCharge(charge, rooms, period));
   const byRoom = new Map<string, ChargeShare[]>();
@@ -170,7 +172,7 @@ export function computePeriod(
         paidCents,
         keptCents,
         balanceCents,
-        ...paidEnough(balanceCents, paidCents),
+        ...paidEnough(balanceCents, paidCents, nearEnoughCents),
         occupancy: occupancyFor(period, room),
       };
     });
@@ -240,6 +242,7 @@ export function buildLedger(
   rooms: Room[],
   payments: Payment[],
   collectorRoomOf: (period: BillPeriod) => string | undefined = () => undefined,
+  nearEnoughCents = NEAR_ENOUGH_CENTS,
 ): RoomLedger {
   const ordered = [...periods]
     .filter((p) => p.status !== 'draft')
@@ -248,7 +251,7 @@ export function buildLedger(
   const entries: LedgerEntry[] = [];
   let running = 0;
   for (const period of ordered) {
-    const result = computePeriod(period, rooms, payments, collectorRoomOf(period));
+    const result = computePeriod(period, rooms, payments, collectorRoomOf(period), nearEnoughCents);
     const statement = result.statements.find((s) => s.roomId === roomId);
     if (!statement) continue;
     running += statement.balanceCents;

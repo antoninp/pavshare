@@ -1,7 +1,7 @@
 /** One payment, laid out the same wherever it is listed. */
 
 import type { ReactNode } from 'react';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, type MoneyStyle } from '../../domain/money';
 import type { Payment } from '../../domain/types';
 import { formatDate } from './primitives';
 
@@ -16,7 +16,7 @@ export default function PaymentRow({
   onOpenProof,
 }: {
   payment: Payment;
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   proof?: ReactNode;
   compact?: boolean;

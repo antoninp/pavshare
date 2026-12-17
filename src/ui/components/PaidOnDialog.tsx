@@ -6,6 +6,7 @@ import type { BillPeriod } from '../../domain/types';
 import { billFileName } from '../../storage/fileChunks';
 import type { Household } from '../useHousehold';
 import PaymentDialog from './PaymentDialog';
+import { moneyStyle } from '../../domain/money';
 
 export default function PaidOnDialog({
   household,
@@ -60,7 +61,8 @@ export default function PaidOnDialog({
 
   return (
     <PaymentDialog
-      symbol={data.settings.currencySymbol}
+      symbol={moneyStyle(data.settings)}
+      nearEnoughCents={data.settings.nearEnoughCents}
       locale={data.settings.locale}
       title="Record paying the bill"
       periodLabel={period.label}

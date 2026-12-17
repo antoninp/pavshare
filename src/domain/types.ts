@@ -136,6 +136,8 @@ export interface HouseholdData {
 
 export interface Settings {
   currencySymbol: string;
+  currency?: string;
+  nearEnoughCents?: number;
   locale: string;
   payTo: string;
   householdName: string;

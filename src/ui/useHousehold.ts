@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { accessFor, canEditPeriod, collectsBill, type Access } from '../domain/access';
 import { billLooks, lookOf as plainLookOf, type BillLook } from '../domain/billKinds';
-import { buildLedger, computePeriod, type PeriodResult } from '../domain/calc';
+import { buildLedger, computePeriod, NEAR_ENOUGH_CENTS, type PeriodResult } from '../domain/calc';
 import { collectorRoomOf as collectorRoomFor, needsCollectorRoom } from '../domain/collector';
 import { firstName } from '../domain/names';
 import { DEFAULT_SETTINGS } from '../domain/seed';
@@ -95,13 +95,15 @@ export function useHousehold(): Household {
     [data.users],
   );
 
+  const nearEnough = data.settings.nearEnoughCents ?? NEAR_ENOUGH_CENTS;
+
   const resultsById = useMemo(() => {
     const map = new Map<string, PeriodResult>();
     for (const period of data.periods) {
-      map.set(period.id, computePeriod(period, rooms, data.payments, collectorRoomOf(period)));
+      map.set(period.id, computePeriod(period, rooms, data.payments, collectorRoomOf(period), nearEnough));
     }
     return map;
-  }, [data.periods, rooms, data.payments, collectorRoomOf]);
+  }, [data.periods, rooms, data.payments, collectorRoomOf, nearEnough]);
 
   const looks = useMemo(
     () => billLooks(data.periods, data.settings.billKinds),
@@ -110,8 +112,8 @@ export function useHousehold(): Household {
   const lookOf = useCallback((period: BillPeriod) => looks.get(period.id) ?? plainLookOf(period), [looks]);
 
   const ledgerFor = useCallback(
-    (roomId: string) => buildLedger(roomId, data.periods, rooms, data.payments, collectorRoomOf),
-    [data.periods, rooms, data.payments, collectorRoomOf],
+    (roomId: string) => buildLedger(roomId, data.periods, rooms, data.payments, collectorRoomOf, nearEnough),
+    [data.periods, rooms, data.payments, collectorRoomOf, nearEnough],
   );
 
   const liveMe = auth.user ? data.users.find((u) => u.uid === auth.user!.uid) : undefined;

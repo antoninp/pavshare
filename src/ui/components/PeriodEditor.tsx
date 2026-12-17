@@ -5,7 +5,7 @@ import { billLooks } from '../../domain/billKinds';
 import { daysBetween, occupancyFor } from '../../domain/calc';
 import { localDateOf } from '../../domain/dates';
 import { houseName, houseNames, whichHouses } from '../../domain/houses';
-import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
+import { formatMoney, moneyStyle, parseAmount, toDecimal } from '../../domain/money';
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName, humanSize } from '../../storage/fileChunks';
@@ -41,7 +41,7 @@ export default function PeriodEditor({
   const [editingCharge, setEditingCharge] = useState<Charge | null>(null);
   const [importing, setImporting] = useState(false);
   const [sharing, setSharing] = useState(false);
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
   const result = resultsById.get(period.id);
   const editable = canEdit(period);
 
@@ -689,7 +689,7 @@ function ResultsCard({ household, period }: { household: Household; period: Bill
       title="The split"
       subtitle="Housemates see this too."
     >
-      <SplitTable period={period} result={result} symbol={data.settings.currencySymbol} houses={data.houses} />
+      <SplitTable period={period} result={result} symbol={moneyStyle(data.settings)} houses={data.houses} />
     </Card>
   );
 }

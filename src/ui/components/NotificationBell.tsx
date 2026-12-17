@@ -13,6 +13,7 @@ import type { Household } from '../useHousehold';
 import { AlertIcon, BanknoteIcon, BellIcon, CheckIcon, DocumentIcon, HouseIcon } from './icons';
 import { Button, formatDate, IconButton } from './primitives';
 import Sheet from './Sheet';
+import { moneyStyle } from '../../domain/money';
 
 const ICONS: Record<NotificationKind, { icon: ReactNode; tone: string }> = {
   bill: { icon: <DocumentIcon className="size-[18px]" />, tone: 'bg-ink-100 text-ink-700' },
@@ -45,7 +46,7 @@ export default function NotificationBell({
         uid: auth.user?.uid,
         roomId: myRoomId,
         collects,
-        symbol: data.settings.currencySymbol,
+        symbol: moneyStyle(data.settings),
         landlord: landlordOf(data.settings, data.periods),
       }),
     [data.periods, data.payments, data.users, data.settings, resultsById, auth.user?.uid, myRoomId, collects],

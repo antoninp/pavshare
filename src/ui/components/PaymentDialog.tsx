@@ -11,7 +11,7 @@ import {
   type MatchBill,
   type Part,
 } from '../../domain/matchPayment';
-import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
+import { currencySign, formatMoney, type MoneyStyle, parseAmount, toDecimal } from '../../domain/money';
 import { extractText, isImage, isPdf } from '../../import/extractText';
 import { parsePayment, type ParsedPayment } from '../../import/parsePayment';
 import { DocumentIcon, ImageIcon } from './icons';
@@ -24,6 +24,7 @@ type Scan = { found: ParsedPayment } | { error: string };
 
 export default function PaymentDialog({
   symbol,
+  nearEnoughCents = NEAR_ENOUGH_CENTS,
   locale,
   defaultAmountCents,
   periodLabel,
@@ -37,7 +38,8 @@ export default function PaymentDialog({
   onCancel,
   onSubmit,
 }: {
-  symbol: string;
+  symbol: MoneyStyle;
+  nearEnoughCents?: number;
   locale: string;
   defaultAmountCents: number;
   periodLabel: string;
@@ -212,7 +214,7 @@ export default function PaymentDialog({
       ? gap.cents > fitsWithin(targetCents)
         ? `${formatMoney(gap.cents, symbol)} more than ${whose} share. Paid for something else too?`
         : undefined
-      : gap.cents > NEAR_ENOUGH_CENTS
+      : gap.cents > nearEnoughCents
         ? `${formatMoney(gap.cents, symbol)} short of ${whose} share. The rest stays to pay.`
         : `${formatMoney(gap.cents, symbol)} short, counted as paid.`;
   const offBill =
@@ -380,7 +382,7 @@ export default function PaymentDialog({
               />
             </Field>
           )}
-          <Field label={`Amount (${symbol})`} hint={share}>
+          <Field label={`Amount (${currencySign(symbol)})`} hint={share}>
             <input
               className={inputClass}
               inputMode="decimal"
@@ -455,7 +457,7 @@ function Suggestion({
   picked: MatchBill | undefined;
   billOf: (periodId: string) => MatchBill | undefined;
   parts: Part[] | null | undefined;
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   collector: string | null;
   whose: string | null;
@@ -542,7 +544,7 @@ function Suggestion({
   );
 }
 
-function ScanResult({ scan, symbol, locale }: { scan: Scan; symbol: string; locale: string }) {
+function ScanResult({ scan, symbol, locale }: { scan: Scan; symbol: MoneyStyle; locale: string }) {
   if ('error' in scan) return <Banner tone="warn">{scan.error}</Banner>;
   const { amountCents, paidOn } = scan.found;
   const amount = amountCents ? formatMoney(amountCents, symbol) : null;

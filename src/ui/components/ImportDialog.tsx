@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { daysBetween } from '../../domain/calc';
 import { localDate } from '../../domain/dates';
-import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
+import { currencySign, formatMoney, moneyStyle, parseAmount, toDecimal } from '../../domain/money';
 import type { BillPeriod, Charge } from '../../domain/types';
 import { extractText, isImage, isPdf } from '../../import/extractText';
 import {
@@ -48,7 +48,7 @@ export default function ImportDialog({
   onEnterByHand?: () => void;
 }) {
   const { data, backend, auth, myRoomId } = household;
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
   const locale = data.settings.locale;
   const homeHouse = data.rooms.find((r) => r.id === myRoomId)?.houseId ?? data.houses[0]?.id ?? '';
   const otherHouses = data.houses.map((h) => h.id).filter((id) => id !== homeHouse);
@@ -406,7 +406,7 @@ export default function ImportDialog({
                           onChange={(e) => update(draft.key, { label: e.target.value })}
                         />
                       </Field>
-                      <Field label={`Amount (${symbol})`}>
+                      <Field label={`Amount (${currencySign(symbol)})`}>
                         <input
                           className={inputClass}
                           inputMode="decimal"
