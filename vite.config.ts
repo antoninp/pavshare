@@ -6,7 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import ocrFiles from './vite/ocrFiles';
 
 export default defineConfig({
-  base: process.env.BASE_PATH ?? '/',
+  base: '/',
   plugins: [react(), tailwindcss(), ocrFiles()],
   build: { outDir: 'dist', sourcemap: true },
   test: { exclude: [...configDefaults.exclude, 'rules-tests/**', 'browser-tests/**'] },

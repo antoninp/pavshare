@@ -2,8 +2,7 @@
 
 import { useState } from 'react';
 import { localDateOf } from '../../domain/dates';
-import { DemoBackend } from '../../storage';
-import type { Backend } from '../../storage/backend';
+import { isLocal, type Backend, type LocalBackend } from '../../storage/backend';
 import { readSnapshotFile } from '../../storage/snapshot';
 import type { HouseholdData } from '../../domain/types';
 import { ChevronLeftIcon } from './icons';
@@ -36,7 +35,7 @@ export default function LoginScreen({
           <p className="mt-2 text-base text-glass">Utility bills, split and settled.</p>
         </header>
 
-        {backend instanceof DemoBackend && backend.local === 'sandbox' ? (
+        {backend.kind === 'sandbox' && isLocal(backend) ? (
           <SandboxLogin backend={backend} data={data} />
         ) : backend.kind === 'demo' ? (
           <DemoLogin backend={backend} data={data} />
@@ -48,7 +47,7 @@ export default function LoginScreen({
   );
 }
 
-function SandboxLogin({ backend, data }: { backend: DemoBackend; data: HouseholdData }) {
+function SandboxLogin({ backend, data }: { backend: LocalBackend; data: HouseholdData }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
@@ -70,7 +69,7 @@ function SandboxLogin({ backend, data }: { backend: DemoBackend; data: Household
   const choose = async (id: string) => {
     setBusy(true);
     try {
-      await backend.signIn(id);
+      await backend.signIn(id, '');
     } finally {
       setBusy(false);
     }

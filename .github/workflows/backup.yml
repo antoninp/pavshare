@@ -15,7 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
-      DRIVE_FOLDER: 'gdrive:Bill split backups'
+      DRIVE_FOLDER: ${{ vars.BACKUP_FOLDER || 'gdrive:Bill split backups' }}
+      BACKUP_TIME_ZONE: ${{ vars.TIME_ZONE || 'Pacific/Auckland' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -44,10 +45,10 @@ jobs:
 
       - name: Copy to Google Drive
         run: |
-          zip="bill-split-$(TZ=Pacific/Auckland date +%F).zip"
+          zip="bill-split-$(TZ="$BACKUP_TIME_ZONE" date +%F).zip"
           (cd backup && zip -qr "../$zip" .)
           rclone copyto "$zip" "$DRIVE_FOLDER/$zip"
-          echo "::notice::Backed up to Google Drive, Bill split backups/$zip ($(du -h "$zip" | cut -f1))"
+          echo "::notice::Backed up to $DRIVE_FOLDER/$zip ($(du -h "$zip" | cut -f1))"
 
       - name: Remove old backups
         run: |

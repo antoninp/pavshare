@@ -12,7 +12,9 @@ import {
 } from '../../src/backup/firestoreValues';
 import type { Documents } from '../../src/backup/household';
 
-export const PROJECT = process.env.FIREBASE_PROJECT ?? 'pavshare-example';
+export const PROJECT =
+  process.env.FIREBASE_PROJECT ||
+  (JSON.parse(readFileSync(new URL('../../firebase.config.json', import.meta.url), 'utf8')) as { projectId: string }).projectId;
 const ROOT = `projects/${PROJECT}/databases/(default)/documents`;
 const API = 'https://firestore.googleapis.com/v1';
 

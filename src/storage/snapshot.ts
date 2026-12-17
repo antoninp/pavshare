@@ -7,6 +7,11 @@ import { isZip, listZip, readZipEntry } from './zip';
 const NOT_A_COPY =
   'That file is not a copy from the app. Choose a nightly backup zip, or the file Settings → Download a copy saves on the live app.';
 
+export interface SnapshotInfo {
+  fileName: string;
+  loadedAt: string;
+}
+
 export interface Snapshot {
   data: HouseholdData;
   files: Record<string, string>;

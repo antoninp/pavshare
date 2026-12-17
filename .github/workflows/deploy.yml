@@ -14,10 +14,12 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      PROJECT: pavshare-example
-      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE != '' }}
+      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' || secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE != '' }}
     steps:
       - uses: actions/checkout@v5
+
+      - name: Find the project
+        run: echo "PROJECT=$(node -p "require('./firebase.config.json').projectId")" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v5
         with:
@@ -33,12 +35,12 @@ jobs:
 
       - name: Say why nothing was deployed
         if: env.HAS_KEY != 'true'
-        run: echo "::notice::No FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE secret yet, so this run only tested and built. See README, Deploying from GitHub."
+        run: echo "::notice::No FIREBASE_SERVICE_ACCOUNT secret yet, so this run only tested and built. See README, Deploying from GitHub."
 
       - uses: google-github-actions/auth@v3
         if: env.HAS_KEY == 'true'
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE }}
 
       - name: Publish Firestore rules
         if: env.HAS_KEY == 'true'
