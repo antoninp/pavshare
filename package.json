@@ -19,6 +19,7 @@
     "deploy": "npm test && npm run build && npx --yes firebase-tools deploy --only hosting,firestore:rules"
   },
   "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
     "firebase": "^11.3.1",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.0.0",

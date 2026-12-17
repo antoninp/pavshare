@@ -187,6 +187,23 @@ test.describe('the admin', () => {
     await expect(card(page, 'Household').getByLabel('Counts as paid when short by up to')).toHaveValue('0.00');
   });
 
+  test('reads a screenshot of a bill without reaching any other site', async ({ page, baseURL }) => {
+    test.setTimeout(120_000);
+    const elsewhere: string[] = [];
+    page.on('request', (request) => {
+      const url = request.url();
+      if (!url.startsWith(baseURL!) && !url.startsWith('blob:') && !url.startsWith('data:')) elsewhere.push(url);
+    });
+
+    await openTab(page, 'Bills');
+    await page.getByRole('button', { name: 'Add a bill' }).click();
+    await page.locator('input[type=file]').first().setInputFiles('demo/Mercury December 2026.png');
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Mercury NZ')).toBeVisible({ timeout: 90_000 });
+    await expect(dialog.getByRole('textbox', { name: 'Charge' }).first()).toHaveValue('Electricity');
+    expect(elsewhere).toEqual([]);
+  });
+
   test('closes a sheet with Escape and Back', async ({ page }) => {
     await openTab(page, 'Bills');
     await page.getByRole('button', { name: 'Add a bill' }).click();
