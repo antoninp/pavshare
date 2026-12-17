@@ -1,7 +1,7 @@
 /** Under a payment that was one transfer for several bills. */
 
 import { Fragment } from 'react';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, type MoneyStyle } from '../../domain/money';
 import type { BillPeriod, Payment } from '../../domain/types';
 import { LinkIcon } from './icons';
 import { BillName } from './primitives';
@@ -18,7 +18,7 @@ export default function PaidWith({
   others: Payment[];
   totalCents: number;
   periods: BillPeriod[];
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   onOpenBill?: (periodId: string) => void;
   canOpen?: (periodId: string) => boolean;

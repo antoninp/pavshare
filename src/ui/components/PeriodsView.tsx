@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import { daysBetween } from '../../domain/calc';
 import { localDate, monthBefore } from '../../domain/dates';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, moneyStyle } from '../../domain/money';
 import { whichHouses } from '../../domain/houses';
 import type { BillPeriod } from '../../domain/types';
 import { newId } from '../../storage';
@@ -33,7 +33,7 @@ export default function PeriodsView({ household }: { household: Household }) {
   const setEditing = (id: string | null) =>
     id ? openInTab({ tab: 'bills', id }) : closeInTab({ tab: 'bills', id: null });
   const [adding, setAdding] = useState(false);
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
 
   const editingPeriod = useMemo(
     () => periods.find((p) => p.id === editing) ?? null,

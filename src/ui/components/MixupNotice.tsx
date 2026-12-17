@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { applyMixup, previewMixup, type Mixup } from '../../domain/mixups';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, type MoneyStyle } from '../../domain/money';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
 import { newId } from '../../storage';
 import type { Backend } from '../../storage/backend';
@@ -22,7 +22,7 @@ export default function MixupNotice({
   mixup: Mixup;
   periods: BillPeriod[];
   whose: 'your' | 'their';
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   canFix: boolean;
   onPreview: () => void;
@@ -97,7 +97,7 @@ export function MixupPreview({
   whose: 'your' | 'their';
   roomName: string;
   hasScreenshot: boolean;
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   onFix: () => Promise<void>;
   onClose: () => void;

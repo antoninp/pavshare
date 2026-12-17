@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allocate, formatMoney, parseAmount, toDecimal } from '../money';
+import { allocate, currencySign, formatMoney, formatWholeMoney, isCentsCurrency, moneyStyle, parseAmount, toDecimal } from '../money';
 
 describe('parseAmount', () => {
   it('reads plain and decorated decimals', () => {
@@ -111,5 +111,44 @@ describe('allocate', () => {
   it('ignores negative and non-finite weights', () => {
     const parts = allocate(900, [-5, 1, Number.NaN, 2]);
     expect(parts).toEqual([0, 300, 0, 600]);
+  });
+});
+
+describe('money in the household currency', () => {
+  const nz = { locale: 'en-NZ', currency: 'NZD' };
+
+  it('writes money as the household writes it today', () => {
+    expect(formatMoney(1_347_342, nz)).toBe('$13,473.42');
+    expect(formatMoney(19, nz)).toBe('$0.19');
+    expect(formatMoney(-5_000, nz)).toBe('-$50.00');
+    expect(formatMoney(123_450, { locale: 'en-GB', currency: 'GBP' })).toBe('£1,234.50');
+  });
+
+  it('writes whole units for a chart axis', () => {
+    expect(formatWholeMoney(120_000, nz)).toBe('$1,200');
+    expect(formatWholeMoney(120_049, '$')).toBe('$1,200');
+  });
+
+  it("follows the locale's own grouping", () => {
+    expect(formatMoney(12_345_000, { locale: 'en-IN', currency: 'INR' })).toBe('₹1,23,450.00');
+  });
+
+  it('gives the sign alone, for beside an amount box', () => {
+    expect(currencySign(nz)).toBe('$');
+    expect(currencySign({ locale: 'en-IE', currency: 'EUR' })).toBe('€');
+    expect(currencySign('£')).toBe('£');
+  });
+
+  it('holds only currencies counted in hundredths', () => {
+    expect(isCentsCurrency('NZD')).toBe(true);
+    expect(isCentsCurrency('JPY')).toBe(false);
+    expect(isCentsCurrency('KWD')).toBe(false);
+    expect(isCentsCurrency('nonsense')).toBe(false);
+  });
+
+  it('falls back to the symbol for a household from before currencies', () => {
+    expect(moneyStyle({ locale: 'en-NZ', currencySymbol: '$' })).toBe('$');
+    expect(moneyStyle({ locale: 'en-NZ', currencySymbol: '$', currency: 'JPY' })).toBe('$');
+    expect(moneyStyle({ locale: 'en-NZ', currencySymbol: '$', currency: 'NZD' })).toEqual(nz);
   });
 });

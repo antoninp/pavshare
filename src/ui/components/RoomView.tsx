@@ -8,7 +8,7 @@ import { canFixMixup, findMixups, mixupBillsFor, type Mixup } from '../../domain
 import MixupNotice, { fixMixup, MixupPreview } from './MixupNotice';
 import PaidWith from './PaidWith';
 import { transferOf } from '../../domain/transfers';
-import { formatMoney, toDecimal } from '../../domain/money';
+import { formatMoney, moneyStyle, type MoneyStyle, toDecimal } from '../../domain/money';
 import { splitPayDetails } from '../../domain/payDetails';
 import type { BillLook } from '../../domain/billKinds';
 import type { Attachment, BillPeriod, Payment } from '../../domain/types';
@@ -54,7 +54,7 @@ export default function RoomView({
   const openId = route.tab === 'mine' ? route.id : null;
   const setOpenId = (id: string | null) =>
     id ? openInTab({ tab: 'mine', id }) : closeInTab({ tab: 'mine', id: null });
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
   const locale = data.settings.locale;
 
   const room = data.rooms.find((r) => r.id === myRoomId);
@@ -474,6 +474,7 @@ export default function RoomView({
       {payingBill && (
         <PaymentDialog
           symbol={symbol}
+          nearEnoughCents={data.settings.nearEnoughCents}
           locale={locale}
           defaultAmountCents={Math.max(0, payingBill.statement.balanceCents)}
           periodLabel={payingBill.period.label}
@@ -542,7 +543,7 @@ function PaymentsCard({
   backend: Backend;
   proofFor: (paymentId: string) => Attachment | undefined;
   collector: string | null;
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   onView: (file: Attachment) => void;
   paidWith: (payment: Payment) => ReactNode;
@@ -599,7 +600,7 @@ function PaymentsCard({
   );
 }
 
-function Standing({ standing, mine, symbol }: { standing: RoomStanding; mine: boolean; symbol: string }) {
+function Standing({ standing, mine, symbol }: { standing: RoomStanding; mine: boolean; symbol: MoneyStyle }) {
   if (standing.kind === 'owes') {
     return (
       <span className="shrink-0 whitespace-nowrap text-sm text-ink-500">
@@ -778,7 +779,7 @@ function BillCard({
   backend: Backend | null;
   look: BillLook;
   houses: House[];
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
   collector: string | null;
   notReceived?: Payment[];

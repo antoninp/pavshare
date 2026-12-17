@@ -1,7 +1,7 @@
 /** The whole split of one bill. */
 
 import type { PeriodResult } from '../../domain/calc';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, type MoneyStyle } from '../../domain/money';
 import { houseName } from '../../domain/houses';
 import type { BillPeriod, House } from '../../domain/types';
 
@@ -16,7 +16,7 @@ export default function SplitTable({
 }: {
   period: BillPeriod;
   result: PeriodResult;
-  symbol: string;
+  symbol: MoneyStyle;
   houses: House[];
   highlightRoomId?: string;
 }) {

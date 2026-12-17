@@ -458,6 +458,12 @@ describe('near enough', () => {
     expect(paidEnough(-81, 5_100)).toEqual({ settled: true, shortCents: 0 });
   });
 
+  it("uses the household's own allowance, down to exact", () => {
+    expect(paidEnough(19, 5_000, 0)).toEqual({ settled: false, shortCents: 0 });
+    expect(paidEnough(0, 5_000, 0)).toEqual({ settled: true, shortCents: 0 });
+    expect(paidEnough(450, 5_000, 500)).toEqual({ settled: true, shortCents: 450 });
+  });
+
   it('never settles a share nothing has been paid towards, however small', () => {
     expect(paidEnough(80, 0)).toEqual({ settled: false, shortCents: 0 });
   });

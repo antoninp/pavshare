@@ -2,7 +2,8 @@
 
 import { useState } from 'react';
 import { localDate } from '../../domain/dates';
-import { formatMoney } from '../../domain/money';
+import { NEAR_ENOUGH_CENTS } from '../../domain/calc';
+import { currencySign, formatMoney, isCentsCurrency, moneyStyle, type MoneyStyle, parseAmount, toDecimal } from '../../domain/money';
 import type { Settings } from '../../domain/types';
 import { DemoBackend } from '../../storage';
 import { encodeBase64 } from '../../storage/fileChunks';
@@ -13,26 +14,50 @@ import HousesCard from './HousesCard';
 import { Banner, Button, Card, DownloadIcon, Field, formatDate, inputClass } from './primitives';
 
 const REGIONS = [
-  { id: 'nz', label: 'New Zealand', locale: 'en-NZ', currencySymbol: '$' },
-  { id: 'au', label: 'Australia', locale: 'en-AU', currencySymbol: '$' },
-  { id: 'gb', label: 'United Kingdom', locale: 'en-GB', currencySymbol: '£' },
-  { id: 'ie', label: 'Ireland', locale: 'en-IE', currencySymbol: '€' },
-  { id: 'us', label: 'United States', locale: 'en-US', currencySymbol: '$' },
-  { id: 'ca', label: 'Canada', locale: 'en-CA', currencySymbol: '$' },
+  { id: 'nz', label: 'New Zealand', locale: 'en-NZ', currency: 'NZD', currencySymbol: '$' },
+  { id: 'au', label: 'Australia', locale: 'en-AU', currency: 'AUD', currencySymbol: '$' },
+  { id: 'gb', label: 'United Kingdom', locale: 'en-GB', currency: 'GBP', currencySymbol: '£' },
+  { id: 'ie', label: 'Ireland', locale: 'en-IE', currency: 'EUR', currencySymbol: '€' },
+  { id: 'us', label: 'United States', locale: 'en-US', currency: 'USD', currencySymbol: '$' },
+  { id: 'ca', label: 'Canada', locale: 'en-CA', currency: 'CAD', currencySymbol: '$' },
+  { id: 'sg', label: 'Singapore', locale: 'en-SG', currency: 'SGD', currencySymbol: '$' },
+  { id: 'in', label: 'India', locale: 'en-IN', currency: 'INR', currencySymbol: '₹' },
 ] as const;
 const CUSTOM = 'custom';
 
-function example(locale: string, symbol: string): string {
-  return `${formatMoney(123450, symbol)}, ${formatDate('2026-08-31', locale)}`;
+const CURRENCIES = Intl.supportedValuesOf('currency').filter(isCentsCurrency);
+
+function example(locale: string, style: MoneyStyle): string {
+  try {
+    return `${formatMoney(123450, style)}, ${formatDate('2026-08-31', locale)}`;
+  } catch {
+    return 'Not a language code the browser knows';
+  }
+}
+
+function regionOf(settings: Settings): string {
+  return (
+    REGIONS.find(
+      (r) => r.locale === settings.locale && (settings.currency ? r.currency === settings.currency : r.currencySymbol === settings.currencySymbol),
+    )?.id ?? CUSTOM
+  );
+}
+
+function withCurrency(locale: string, currency: string): Partial<Settings> {
+  let currencySymbol = currency;
+  try {
+    currencySymbol = currencySign({ locale, currency });
+  } catch {
+  }
+  return { locale, currency, currencySymbol };
 }
 
 export default function SettingsView({ household }: { household: Household }) {
   const { data, backend } = household;
   const [settings, setSettings] = useState<Settings>(data.settings);
   const [saved, setSaved] = useState(false);
-  const region =
-    REGIONS.find((r) => r.locale === settings.locale && r.currencySymbol === settings.currencySymbol)
-      ?.id ?? CUSTOM;
+  const region = regionOf(settings);
+  const [nearEnough, setNearEnough] = useState(toDecimal(settings.nearEnoughCents ?? NEAR_ENOUGH_CENTS));
   const [custom, setCustom] = useState(region === CUSTOM);
   const ownFields = (s: Settings) => JSON.stringify({ ...s, billKinds: undefined });
   const changed = ownFields(settings) !== ownFields(data.settings);
@@ -112,12 +137,14 @@ export default function SettingsView({ household }: { household: Household }) {
               onChange={(e) => {
                 const chosen = REGIONS.find((r) => r.id === e.target.value);
                 setCustom(!chosen);
-                if (chosen) patch({ locale: chosen.locale, currencySymbol: chosen.currencySymbol });
+                if (chosen) {
+                  patch({ locale: chosen.locale, currency: chosen.currency, currencySymbol: chosen.currencySymbol });
+                }
               }}
             >
               {REGIONS.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.label}: {example(r.locale, r.currencySymbol)}
+                  {r.label}: {example(r.locale, { locale: r.locale, currency: r.currency })}
                 </option>
               ))}
               <option value={CUSTOM}>Something else…</option>
@@ -125,23 +152,46 @@ export default function SettingsView({ household }: { household: Household }) {
           </Field>
           {custom && (
             <div className="grid grid-cols-2 gap-3">
-              <Field label="Currency symbol">
-                <input
+              <Field label="Currency">
+                <select
                   className={inputClass}
-                  value={settings.currencySymbol}
-                  onChange={(e) => patch({ currencySymbol: e.target.value })}
-                />
+                  value={settings.currency ?? ''}
+                  onChange={(e) => patch(withCurrency(settings.locale, e.target.value))}
+                >
+                  {!settings.currency && <option value="">{settings.currencySymbol}</option>}
+                  {CURRENCIES.map((code) => (
+                    <option key={code} value={code}>
+                      {code}
+                    </option>
+                  ))}
+                </select>
               </Field>
-              <Field label="Language code" hint={example(settings.locale, settings.currencySymbol)}>
+              <Field label="Language code" hint={example(settings.locale, moneyStyle(settings))}>
                 <input
                   className={inputClass}
                   value={settings.locale}
                   placeholder="en-NZ"
-                  onChange={(e) => patch({ locale: e.target.value })}
+                  onChange={(e) =>
+                    patch(settings.currency ? withCurrency(e.target.value, settings.currency) : { locale: e.target.value })
+                  }
                 />
               </Field>
             </div>
           )}
+          <Field
+            label="Counts as paid when short by up to"
+            hint={`People round: ${formatMoney(5019, moneyStyle(settings))} often goes as ${formatMoney(5000, moneyStyle(settings))}. Set 0 to need every cent. What is short still shows.`}
+          >
+            <input
+              className={`${inputClass} max-w-40`}
+              inputMode="decimal"
+              value={nearEnough}
+              onChange={(e) => {
+                setNearEnough(e.target.value);
+                patch({ nearEnoughCents: Math.max(0, parseAmount(e.target.value)) });
+              }}
+            />
+          </Field>
         </div>
         <div className="flex items-center justify-end gap-3 border-t border-ink-100 px-4 py-3 sm:px-5">
           {saved && !changed && <span className="text-sm text-ink-500">Saved.</span>}

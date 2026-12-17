@@ -171,6 +171,22 @@ test.describe('the admin', () => {
     await expect(dialog.getByText('To remove it, move its 2 rooms to another house first.')).toBeVisible();
   });
 
+  test("writes money in the household's currency, and keeps an exact allowance", async ({ page }) => {
+    await openTab(page, 'Settings');
+    const household = card(page, 'Household');
+    await household.getByLabel('Region').selectOption({ label: 'United Kingdom: £1,234.50, 31 Aug 2026' });
+    await household.getByLabel('Counts as paid when short by up to').fill('0');
+    await household.getByRole('button', { name: 'Save changes' }).click();
+    await expect(household.getByText('Saved.')).toBeVisible();
+
+    await openTab(page, 'Bills');
+    await expect(page.getByRole('main').getByText(/^£[\d,]+\.\d\d$/).first()).toBeVisible();
+    await expect(page.getByRole('main').getByText(/^\$[\d,]+\.\d\d$/)).toHaveCount(0);
+
+    await openTab(page, 'Settings');
+    await expect(card(page, 'Household').getByLabel('Counts as paid when short by up to')).toHaveValue('0.00');
+  });
+
   test('closes a sheet with Escape and Back', async ({ page }) => {
     await openTab(page, 'Bills');
     await page.getByRole('button', { name: 'Add a bill' }).click();

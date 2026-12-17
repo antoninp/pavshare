@@ -1,7 +1,7 @@
 /** The messages a manager sends to the group chat. */
 
 import type { PeriodResult } from './calc';
-import { formatMoney } from './money';
+import { formatMoney, type MoneyStyle } from './money';
 import type { House } from './types';
 
 export interface HousePart {
@@ -30,7 +30,7 @@ export function billMessage(input: {
   parts: HousePart[];
   totalCents: number;
   due?: string;
-  symbol: string;
+  symbol: MoneyStyle;
   url: string;
 }): string {
   const { label, parts, totalCents, due, symbol, url } = input;
@@ -45,7 +45,7 @@ export function paidOnMessage(input: {
   parts: HousePart[];
   paidTo: string;
   amountCents: number;
-  symbol: string;
+  symbol: MoneyStyle;
   url: string;
 }): string {
   const { label, parts, paidTo, amountCents, symbol, url } = input;

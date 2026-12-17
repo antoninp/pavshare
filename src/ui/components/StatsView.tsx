@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import type { BillLook } from '../../domain/billKinds';
-import { formatMoney } from '../../domain/money';
+import { formatMoney, formatWholeMoney, moneyStyle, type MoneyStyle } from '../../domain/money';
 import {
   buildBills,
   buildStats,
@@ -51,7 +51,7 @@ function colorFor(label: string, index: number): string {
 
 export default function StatsView({ household }: { household: Household }) {
   const { data, myRoomId, lookOf } = household;
-  const symbol = data.settings.currencySymbol;
+  const symbol = moneyStyle(data.settings);
   const locale = data.settings.locale;
 
   const everyone = useMemo(
@@ -230,7 +230,7 @@ function Headline({
   rangeName: string;
   houseName: string | null;
   myRoom?: Summary['rooms'][number];
-  symbol: string;
+  symbol: MoneyStyle;
 }) {
   const delta = before ? summary.perPersonPerWeekCents - before.perPersonPerWeekCents : null;
   const parts = summary.categories
@@ -353,7 +353,7 @@ function MonthByMonth({
   categories: string[];
   myRoomId: string | null;
   houseName: string | null;
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
 }) {
   const [measure, setMeasure] = useState<Measure>('house');
@@ -629,7 +629,7 @@ function MonthTable({
 }: {
   rows: Array<{ month: MonthStats; values: number[]; waiting: string[]; total: number }>;
   categories: string[];
-  symbol: string;
+  symbol: MoneyStyle;
   measure: Measure;
   locale: string;
 }) {
@@ -685,7 +685,7 @@ function BillByBill({
 }: {
   bills: Array<BillSpend & { look: BillLook }>;
   categories: string[];
-  symbol: string;
+  symbol: MoneyStyle;
   locale: string;
 }) {
   const [kind, setKind] = useState<string>(ALL_KINDS);
@@ -825,7 +825,7 @@ function BillTable({
   rows: BillSpend[];
   categories: string[];
   allCategories: string[];
-  symbol: string;
+  symbol: MoneyStyle;
 }) {
   return (
     <div className="overflow-x-auto border-t border-ink-100">
@@ -877,7 +877,7 @@ function RoomByRoom({
 }: {
   summary: Summary;
   myRoomId: string | null;
-  symbol: string;
+  symbol: MoneyStyle;
 }) {
   const rates = summary.rooms.map((r) => r.perPersonPerWeekCents);
   const alike = Math.max(...rates) - Math.min(...rates) <= Math.max(...rates) * 0.02;
@@ -1028,12 +1028,12 @@ function niceTicks(maxValue: number, count: number): number[] {
   return ticks;
 }
 
-function formatTick(cents: number, symbol: string, small: boolean): string {
+function formatTick(cents: number, symbol: MoneyStyle, small: boolean): string {
   if (small && cents < 10_000 && cents % 100 !== 0) return formatMoney(cents, symbol);
-  return `${symbol}${Math.round(cents / 100).toLocaleString()}`;
+  return formatWholeMoney(cents, symbol);
 }
 
-function formatValue(cents: number, symbol: string, measure: Measure): string {
+function formatValue(cents: number, symbol: MoneyStyle, measure: Measure): string {
   const money = formatMoney(Math.round(cents), symbol);
   return measure === 'person' ? `${money}/wk` : money;
 }
