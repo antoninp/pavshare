@@ -23,12 +23,21 @@ async function fitsTheScreen(page: Page, where: string) {
   expect(overflow, `${where} is wider than the screen`).toBeLessThanOrEqual(0);
 }
 
+function card(page: Page, title: string) {
+  return page.locator('section').filter({ has: page.getByRole('heading', { name: title, exact: true }) });
+}
+
 function sections(page: Page) {
   return page.getByRole('navigation', { name: 'Sections' });
 }
 
 async function openTab(page: Page, name: string) {
-  await sections(page).getByRole('button', { name, exact: true }).click();
+  const tab = sections(page).getByRole('button', { name, exact: true });
+  if (await tab.count()) await tab.click();
+  else {
+    await sections(page).getByRole('button', { name: 'More', exact: true }).click();
+    await page.getByRole('button', { name, exact: true }).last().click();
+  }
   await fitsTheScreen(page, name);
 }
 
@@ -92,6 +101,14 @@ test.describe('a manager', () => {
       await openTab(page, name.trim());
     }
   });
+
+  test('never sees the houses, which only an admin may change', async ({ page }) => {
+    page.once('dialog', (confirm) => void confirm.accept());
+    await page.getByRole('button', { name: 'Turn on admin mode' }).click();
+    await openTab(page, 'Settings');
+    await expect(card(page, 'Kinds of bill')).toBeVisible();
+    await expect(card(page, 'Houses')).toHaveCount(0);
+  });
 });
 
 test.describe('the admin', () => {
@@ -124,6 +141,34 @@ test.describe('the admin', () => {
 
     await dialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByRole('dialog')).toHaveCount(0);
+  });
+
+  test('adds, renames and removes a house, but not one with rooms', async ({ page }) => {
+    await openTab(page, 'Settings');
+    const houses = card(page, 'Houses');
+    await houses.getByRole('button', { name: 'Add a house' }).click();
+    let dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Name').fill('b');
+    await expect(dialog.getByText('There is a house B already.')).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
+    await dialog.getByLabel('Name').fill('Granny flat');
+    await fitsTheScreen(page, 'A new house');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(houses.getByRole('button', { name: /House Granny flat\s*0 rooms, 0 bills/ })).toBeVisible();
+
+    await houses.getByRole('button', { name: /House Granny flat/ }).click();
+    dialog = page.getByRole('dialog');
+    await dialog.getByLabel('Name').fill('Cottage');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await houses.getByRole('button', { name: /House Cottage/ }).click();
+    page.once('dialog', (confirm) => void confirm.accept());
+    await page.getByRole('dialog').getByRole('button', { name: 'Remove' }).click();
+    await expect(houses.getByRole('button', { name: /House Cottage/ })).toHaveCount(0);
+
+    await houses.getByRole('button', { name: /House B/ }).click();
+    dialog = page.getByRole('dialog');
+    await expect(dialog.getByRole('button', { name: 'Remove' })).toBeDisabled();
+    await expect(dialog.getByText('To remove it, move its 2 rooms to another house first.')).toBeVisible();
   });
 
   test('closes a sheet with Escape and Back', async ({ page }) => {

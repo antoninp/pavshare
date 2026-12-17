@@ -3,6 +3,7 @@
 import type {
   Attachment,
   BillPeriod,
+  House,
   HouseholdData,
   Payment,
   Room,
@@ -42,6 +43,7 @@ export interface Backend {
   savePayment(payment: Payment): Promise<void>;
   deletePayment(paymentId: string): Promise<void>;
   saveSettings(settings: Settings): Promise<void>;
+  saveHouses(houses: House[]): Promise<void>;
   saveUser(user: UserProfile): Promise<void>;
   deleteUser(uid: string): Promise<void>;
 
