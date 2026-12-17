@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { daysBetween } from '../../domain/calc';
 import { localDate } from '../../domain/dates';
 import { formatMoney, parseAmount, toDecimal } from '../../domain/money';
-import { HOUSE_A } from '../../domain/seed';
 import type { BillPeriod, Charge } from '../../domain/types';
 import { extractText, isImage, isPdf } from '../../import/extractText';
 import {
@@ -51,7 +50,7 @@ export default function ImportDialog({
   const { data, backend, auth, myRoomId } = household;
   const symbol = data.settings.currencySymbol;
   const locale = data.settings.locale;
-  const homeHouse = data.rooms.find((r) => r.id === myRoomId)?.houseId ?? HOUSE_A;
+  const homeHouse = data.rooms.find((r) => r.id === myRoomId)?.houseId ?? data.houses[0]?.id ?? '';
   const otherHouses = data.houses.map((h) => h.id).filter((id) => id !== homeHouse);
 
   const [status, setStatus] = useState<string | null>(null);
@@ -90,7 +89,7 @@ export default function ImportDialog({
           include: true,
           label: charge.label,
           amount: toDecimal(charge.amountCents),
-          shared: charge.suggestSharedWithB,
+          shared: charge.suggestShared,
           coversFrom: charge.coversFrom,
           coversTo: charge.coversTo,
           daysCovered: charge.daysCovered,

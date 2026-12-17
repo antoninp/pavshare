@@ -1,7 +1,6 @@
 /** The household demo mode starts with. */
 
 import { computePeriod } from '../domain/calc';
-import { HOUSE_A, HOUSE_B } from '../domain/seed';
 import type {
   Attachment,
   BillPeriod,
@@ -12,6 +11,9 @@ import type {
   Settings,
   UserProfile,
 } from '../domain/types';
+
+const HOUSE_A = 'house-a';
+const HOUSE_B = 'house-b';
 
 export interface DemoHousehold {
   data: HouseholdData;

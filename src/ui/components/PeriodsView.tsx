@@ -4,7 +4,7 @@ import { useMemo, useState } from 'react';
 import { daysBetween } from '../../domain/calc';
 import { localDate, monthBefore } from '../../domain/dates';
 import { formatMoney } from '../../domain/money';
-import { HOUSE_A } from '../../domain/seed';
+import { whichHouses } from '../../domain/houses';
 import type { BillPeriod } from '../../domain/types';
 import { newId } from '../../storage';
 import { closeInTab, openInTab, useRoute } from '../history';
@@ -107,7 +107,7 @@ export default function PeriodsView({ household }: { household: Household }) {
         <ul className="divide-y divide-ink-100">
           {periods.map((period) => {
             const result = resultsById.get(period.id);
-            const houses = new Set(period.charges.flatMap((c) => c.houseIds));
+            const where = whichHouses(data.houses, [...new Set(period.charges.flatMap((c) => c.houseIds))]);
             return (
               <li key={period.id}>
                 <button
@@ -142,14 +142,10 @@ export default function PeriodsView({ household }: { household: Household }) {
                   <p className="text-xs leading-snug text-ink-500 [contain:inline-size] [grid-area:meta]">
                     {formatDateRange(period.startDate, period.endDate, data.settings.locale)}
                     {period.charges.length === 0 && ', no charges yet'}
-                    {houses.size > 1 ? (
+                    {where && (
                       <>
-                        , <span className="whitespace-nowrap">A &amp; B</span>
+                        , <span className="whitespace-nowrap">{where}</span>
                       </>
-                    ) : houses.has(HOUSE_A) ? (
-                      ', A only'
-                    ) : (
-                      ''
                     )}
                     {period.collectorUid && period.collectorUid !== auth.user?.uid && collectorOf(period).name
                       ? `, ${collectorOf(period).name} collects`

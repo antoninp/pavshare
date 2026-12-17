@@ -15,7 +15,7 @@ export interface ParsedCharge {
   quantity?: number;
   unit?: string;
   unitRateCents?: number;
-  suggestSharedWithB: boolean;
+  suggestShared: boolean;
   confidence: 'high' | 'low';
 }
 
@@ -105,7 +105,7 @@ function parseMercury(text: string): ParsedBill {
       label: 'Electricity',
       amountCents: electricity,
       ...span(parseLongDate(elecPeriod?.[1] ?? ''), parseLongDate(elecPeriod?.[2] ?? '')),
-      suggestSharedWithB: false,
+      suggestShared: false,
       confidence: 'high',
     });
   } else {
@@ -117,7 +117,7 @@ function parseMercury(text: string): ParsedBill {
       label: 'Broadband',
       amountCents: broadband,
       ...span(parseLongDate(bbPeriod?.[1] ?? ''), parseLongDate(bbPeriod?.[2] ?? '')),
-      suggestSharedWithB: true,
+      suggestShared: true,
       confidence: 'high',
     });
   }
@@ -132,7 +132,7 @@ function parseMercury(text: string): ParsedBill {
           ? 'Router'
           : 'Other charges and credits',
         amountCents: rest,
-        suggestSharedWithB: true,
+        suggestShared: true,
         confidence: 'high',
       });
     }
@@ -141,7 +141,7 @@ function parseMercury(text: string): ParsedBill {
       charges.push({
         label: 'Late payment fee',
         amountCents: lateFee,
-        suggestSharedWithB: true,
+        suggestShared: true,
         confidence: 'high',
       });
     }
@@ -227,7 +227,7 @@ function parseWaterStatement(text: string): ParsedBill {
       {
         label: 'Water',
         amountCents: outstandingCents,
-        suggestSharedWithB: true,
+        suggestShared: true,
         confidence: 'low',
       },
     ];
@@ -292,7 +292,7 @@ function parseWatercare(text: string): ParsedBill {
       amountCents: currentCents,
       ...span(from, to),
       ...(Number.isFinite(statedDays) && statedDays > 0 ? { daysCovered: statedDays } : {}),
-      suggestSharedWithB: true,
+      suggestShared: true,
       confidence: 'high',
     });
   } else {
@@ -383,7 +383,7 @@ function parseUnknown(text: string): ParsedBill {
     charges: unique.map((amountCents) => ({
       label: 'Charge',
       amountCents,
-      suggestSharedWithB: false,
+      suggestShared: false,
       confidence: 'low' as const,
     })),
     notes: [
@@ -423,7 +423,7 @@ function readWaterLines(text: string): ParsedCharge[] {
         ...span(parseSlashDate(label[2]!), parseSlashDate(label[3]!)),
         ...(measured ? { quantity: Number(measured[1]), unit: measured[2] ?? 'kL' } : {}),
         ...(rated ? { unitRateCents: Math.round(Number(rated[1]) * 100) } : {}),
-        suggestSharedWithB: true,
+        suggestShared: true,
         confidence: 'high' as const,
       },
     ];
@@ -438,7 +438,7 @@ function readWaterRatesLines(text: string): ParsedCharge[] {
     label: 'Water',
     amountCents: parseAmount(match[3]!),
     ...span(parseSlashDate(match[1]!), parseSlashDate(match[2]!)),
-    suggestSharedWithB: true,
+    suggestShared: true,
     confidence: 'high' as const,
   }));
 }
@@ -472,7 +472,7 @@ function combineAsWater(charges: ParsedCharge[]): ParsedCharge[] {
       label: 'Water',
       amountCents: total(charges),
       ...span(froms[0], tos[tos.length - 1]),
-      suggestSharedWithB: true,
+      suggestShared: true,
       confidence: charges.every((c) => c.confidence === 'high') ? 'high' : 'low',
     },
   ];

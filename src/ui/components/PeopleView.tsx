@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { localDate } from '../../domain/dates';
+import { houseName } from '../../domain/houses';
 import { formatMoney } from '../../domain/money';
 import type { Room, UserProfile } from '../../domain/types';
 import { DemoBackend, newId } from '../../storage';
@@ -104,7 +105,7 @@ export default function PeopleView({ household }: { household: Household }) {
               setEditing({
                 id: newId('room'),
                 name: '',
-                houseId: data.houses[0]?.id ?? 'A',
+                houseId: data.houses[0]?.id ?? '',
                 persons: 1,
                 active: true,
               })
@@ -125,7 +126,7 @@ export default function PeopleView({ household }: { household: Household }) {
             return (
               <section key={houseId}>
                 <h3 className="flex justify-between gap-3 border-b border-ink-100 bg-ink-50 px-4 py-1.5 font-sans text-xs font-semibold text-ink-500 sm:px-5">
-                  <span>House {houseId}</span>
+                  <span>House {houseName(data.houses, houseId)}</span>
                   <span className="font-medium">
                     {rooms.length} {rooms.length === 1 ? 'room' : 'rooms'}, {people}{' '}
                     {people === 1 ? 'person' : 'people'}
