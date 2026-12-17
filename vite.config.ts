@@ -8,5 +8,5 @@ export default defineConfig({
   base: process.env.BASE_PATH ?? '/',
   plugins: [react(), tailwindcss()],
   build: { outDir: 'dist', sourcemap: true },
-  test: { exclude: [...configDefaults.exclude, 'rules-tests/**'] },
+  test: { exclude: [...configDefaults.exclude, 'rules-tests/**', 'browser-tests/**'] },
 });
