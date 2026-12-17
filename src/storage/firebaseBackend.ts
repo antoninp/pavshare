@@ -157,6 +157,10 @@ export class FirebaseBackend implements Backend {
     await setDoc(doc(this.db, SETTINGS_DOC), stripUndefined(settings));
   }
 
+  async saveHouses(houses: House[]): Promise<void> {
+    await setDoc(doc(this.db, HOUSES_DOC), { houses });
+  }
+
   async saveUser(user: UserProfile): Promise<void> {
     await setDoc(doc(this.db, 'users', user.uid), stripUndefined(user));
   }

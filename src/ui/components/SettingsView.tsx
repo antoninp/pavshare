@@ -9,6 +9,7 @@ import { encodeBase64 } from '../../storage/fileChunks';
 import { snapshotJson } from '../../storage/snapshot';
 import type { Household } from '../useHousehold';
 import BillKindsCard from './BillKindsCard';
+import HousesCard from './HousesCard';
 import { Banner, Button, Card, DownloadIcon, Field, formatDate, inputClass } from './primitives';
 
 const REGIONS = [
@@ -149,6 +150,8 @@ export default function SettingsView({ household }: { household: Household }) {
           </Button>
         </div>
       </Card>
+
+      {household.access.manageAdmins && <HousesCard household={household} />}
 
       <BillKindsCard household={household} />
 

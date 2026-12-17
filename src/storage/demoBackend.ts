@@ -6,6 +6,7 @@ import { DEMO_B_MANAGER, buildDemoHousehold } from './demoHousehold';
 import type {
   Attachment,
   BillPeriod,
+  House,
   HouseholdData,
   Payment,
   Room,
@@ -173,6 +174,10 @@ export class DemoBackend implements Backend {
 
   async saveSettings(settings: Settings): Promise<void> {
     this.mutate((d) => ({ ...d, settings }));
+  }
+
+  async saveHouses(houses: House[]): Promise<void> {
+    this.mutate((d) => ({ ...d, houses }));
   }
 
   async saveUser(user: UserProfile): Promise<void> {
