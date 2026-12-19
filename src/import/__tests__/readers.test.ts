@@ -22,4 +22,8 @@ describe('the bill readers', () => {
     expect(bill.supplier).toBe('watercare');
     expect(suggestPeriod(bill).label).toBe('Water April 2026');
   });
+
+  it('know a Mercury bill by its broadband plan when the logo is not in the picture', () => {
+    expect(parseBill('FibreMax 1 Aug 2026 - 31 Aug 2026\n$111.00').supplier).toBe('mercury');
+  });
 });

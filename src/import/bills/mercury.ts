@@ -14,7 +14,7 @@ import { parseAmount } from '../../domain/money';
 export const mercury: BillReader = {
   id: 'mercury',
   billWord: 'Mercury',
-  recognises: (text) => /mercury|ELECTRICITY\s*TOTAL|BROADBAND\s*TOTAL/i.test(text),
+  recognises: (text) => /mercury|ELECTRICITY\s*TOTAL|BROADBAND\s*TOTAL|FibreMax/i.test(text),
   read: parseMercury,
 };
 
