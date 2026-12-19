@@ -17,6 +17,7 @@ import {
   type MonthStats,
   type Summary,
 } from '../../domain/stats';
+import { lineRenames } from '../../domain/billNames';
 import { usePinnedBar } from '../pinned';
 import PinnedBar from './PinnedBar';
 import type { Household } from '../useHousehold';
@@ -54,9 +55,10 @@ export default function StatsView({ household }: { household: Household }) {
   const symbol = moneyStyle(data.settings);
   const locale = data.settings.locale;
 
+  const renames = useMemo(() => lineRenames(data.settings.billNames), [data.settings.billNames]);
   const everyone = useMemo(
-    () => buildStats(data.periods, data.rooms, data.payments),
-    [data.periods, data.rooms, data.payments],
+    () => buildStats(data.periods, data.rooms, data.payments, renames),
+    [data.periods, data.rooms, data.payments, renames],
   );
 
   const houses = data.houses.filter((h) => everyone.rooms.some((r) => r.houseId === h.id));
@@ -75,11 +77,11 @@ export default function StatsView({ household }: { household: Household }) {
       ? new Set(data.rooms.filter((r) => r.houseId === house).map((r) => r.id))
       : null;
     const periodsById = new Map(data.periods.map((period) => [period.id, period]));
-    return buildBills(data.periods, data.rooms, data.payments, stats.categories, inHouse).map((bill) => {
+    return buildBills(data.periods, data.rooms, data.payments, stats.categories, inHouse, renames).map((bill) => {
       const look = lookOf(periodsById.get(bill.periodId)!);
       return { ...bill, kind: look.kind?.name ?? bill.kind, look };
     });
-  }, [data.periods, data.rooms, data.payments, stats.categories, house, lookOf]);
+  }, [data.periods, data.rooms, data.payments, stats.categories, house, lookOf, renames]);
   const summary = useMemo(() => summarise(stats, months), [stats, months]);
   const before = useMemo(() => {
     const previous = monthsBefore(stats, count);

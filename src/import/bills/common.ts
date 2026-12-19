@@ -31,7 +31,9 @@ export interface ParsedBill {
 
 export interface BillReader {
   id: string;
+  name: string;
   billWord: string;
+  lines: readonly string[];
   recognises(text: string): boolean;
   read(text: string): ParsedBill;
 }

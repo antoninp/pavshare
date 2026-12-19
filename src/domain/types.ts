@@ -143,6 +143,19 @@ export interface Settings {
   householdName: string;
   landlord?: string;
   billKinds?: BillKind[];
+  billNames?: BillNames[];
+}
+
+/** What the household calls one kind of bill the app reads, where not the bill's own words. */
+export interface BillNames {
+  reader: string;
+  bill?: string;
+  lines?: LineName[];
+}
+
+export interface LineName {
+  from: string;
+  to: string;
 }
 
 export type BillColor = 'yellow' | 'blue' | 'green' | 'violet' | 'pink' | 'forest' | 'grey';

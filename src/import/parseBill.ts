@@ -3,7 +3,7 @@
 import { daysBetween } from '../domain/calc';
 import { localDate } from '../domain/dates';
 import { parseAmount } from '../domain/money';
-import type { ParsedBill } from './bills/common';
+import type { BillReader, ParsedBill } from './bills/common';
 import { READERS } from './bills';
 
 export {
@@ -31,7 +31,7 @@ export interface PeriodSuggestion {
   issueDate?: string;
 }
 
-export function suggestPeriod(bill: ParsedBill, locale = "en-NZ"): PeriodSuggestion {
+export function suggestPeriod(bill: ParsedBill, locale = "en-NZ", word = supplierWord(bill)): PeriodSuggestion {
   const dated = bill.charges.filter((c) => c.coversFrom && c.coversTo);
   const biggest = [...dated].sort((a, b) => b.amountCents - a.amountCents)[0];
 
@@ -48,13 +48,17 @@ export function suggestPeriod(bill: ParsedBill, locale = "en-NZ"): PeriodSuggest
   }
 
   return {
-    label: `${supplierWord(bill)} ${monthAndYear(bill.issueDate ?? endDate, locale)}`.trim(),
+    label: `${word} ${monthAndYear(bill.issueDate ?? endDate, locale)}`.trim(),
     startDate,
     endDate,
     daysInPeriod: daysBetween(startDate, endDate),
     dueDate: bill.dueDate,
     issueDate: bill.issueDate,
   };
+}
+
+export function readerOf(bill: ParsedBill): BillReader | undefined {
+  return READERS.find((r) => r.id === bill.supplier);
 }
 
 function supplierWord(bill: ParsedBill): string {

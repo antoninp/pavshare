@@ -13,7 +13,9 @@ import { parseAmount } from '../../domain/money';
 
 export const mercury: BillReader = {
   id: 'mercury',
+  name: 'Mercury',
   billWord: 'Mercury',
+  lines: ['Electricity', 'Broadband', 'eero device', 'Other charges and credits', 'Late payment fee'],
   recognises: (text) => /mercury|ELECTRICITY\s*TOTAL|BROADBAND\s*TOTAL|FibreMax/i.test(text),
   read: parseMercury,
 };

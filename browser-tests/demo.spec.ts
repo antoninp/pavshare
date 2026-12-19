@@ -211,6 +211,34 @@ test.describe('the admin', () => {
     expect(elsewhere).toEqual([]);
   });
 
+  test('remembers a line renamed while adding a bill, for new bills of that kind', async ({ page }) => {
+    test.setTimeout(120_000);
+    await openTab(page, 'Bills');
+    await page.getByRole('button', { name: 'Add a bill' }).click();
+    await page.locator('input[type=file]').first().setInputFiles('browser-tests/sample-bill.png');
+    const dialog = page.getByRole('dialog');
+    const charge = dialog.getByRole('textbox', { name: 'Charge' }).first();
+    await expect(charge).toHaveValue('Electricity', { timeout: 90_000 });
+
+    await charge.fill('Power');
+    await dialog.getByRole('button', { name: 'Call it “Power” on new Mercury bills' }).click();
+    await expect(dialog.getByText('New Mercury bills will say “Power”.')).toBeVisible();
+    await fitsTheScreen(page, 'Add a bill, with a line remembered');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await openTab(page, 'Settings');
+    const reads = card(page, 'Bills the app reads');
+    await expect(reads.getByText('1 line renamed')).toBeVisible();
+    await reads.getByRole('button', { name: /Mercury/ }).click();
+    const sheet = page.getByRole('dialog');
+    await expect(sheet.getByLabel('Electricity')).toHaveValue('Power');
+    await fitsTheScreen(page, 'Mercury bills in Settings');
+    await sheet.getByLabel('Electricity').fill('');
+    await sheet.getByRole('button', { name: 'Save' }).click();
+    await expect(reads.getByText('As on the bill').first()).toBeVisible();
+    await expect(reads.getByText('1 line renamed')).toHaveCount(0);
+  });
+
   test('closes a sheet with Escape and Back', async ({ page }) => {
     await openTab(page, 'Bills');
     await page.getByRole('button', { name: 'Add a bill' }).click();

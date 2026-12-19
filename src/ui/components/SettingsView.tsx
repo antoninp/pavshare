@@ -10,6 +10,7 @@ import { encodeBase64 } from '../../storage/fileChunks';
 import { snapshotJson } from '../../storage/snapshot';
 import type { Household } from '../useHousehold';
 import BillKindsCard from './BillKindsCard';
+import BillNamesCard from './BillNamesCard';
 import HousesCard from './HousesCard';
 import { Banner, Button, Card, DownloadIcon, Field, formatDate, inputClass } from './primitives';
 
@@ -204,6 +205,8 @@ export default function SettingsView({ household }: { household: Household }) {
       {household.access.manageAdmins && <HousesCard household={household} />}
 
       <BillKindsCard household={household} />
+
+      <BillNamesCard household={household} />
 
       <Card title="Your data" subtitle="Everything in the app, as one file, for safe keeping.">
         <div className="space-y-3 px-4 py-4 sm:px-5">

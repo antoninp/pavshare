@@ -4,6 +4,7 @@ import {
   parseLongDate,
   parseShortDate,
   parseSlashDate,
+  readerOf,
   suggestPeriod,
 } from '../parseBill';
 import {
@@ -374,6 +375,18 @@ describe('the period a bill belongs to', () => {
     expect(suggestion.endDate).toBe('2026-08-05');
     expect(suggestion.daysInPeriod).toBe(29);
     expect(suggestion.dueDate).toBe('2026-08-25');
+  });
+
+  it("names a bill in the household's word when it has one", () => {
+    expect(suggestPeriod(parseBill(MERCURY_BILL), 'en-NZ', 'Power').label).toBe('Power August 2026');
+  });
+
+  it('says what each reader is called and every line it can write', () => {
+    const bill = parseBill(MERCURY_BILL);
+    const reader = readerOf(bill)!;
+    expect(reader.name).toBe('Mercury');
+    for (const charge of bill.charges) expect(reader.lines).toContain(charge.label);
+    expect(readerOf(parseBill('nothing a reader knows'))).toBeUndefined();
   });
 
   it('calls both water suppliers "Water", so the house sees one kind of bill', () => {
