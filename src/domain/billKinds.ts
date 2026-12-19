@@ -34,7 +34,7 @@ export function iconColor(icon: BillIcon): BillColor {
 export function iconOf(label: string): BillIcon {
   if (/electric|power/i.test(label)) return 'power';
   if (/water/i.test(label)) return 'water';
-  if (/broadband|internet|fibre|wi-?fi|router|router|modem/i.test(label)) return 'internet';
+  if (/broadband|internet|fibre|wi-?fi|eero|router|modem/i.test(label)) return 'internet';
   if (/\bgas\b/i.test(label)) return 'gas';
   if (/\brent\b|\brates\b/i.test(label)) return 'home';
   if (/rubbish|\bbins?\b|refuse/i.test(label)) return 'rubbish';

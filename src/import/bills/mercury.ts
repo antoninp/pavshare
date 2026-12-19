@@ -13,7 +13,7 @@ import { parseAmount } from '../../domain/money';
 
 export const mercury: BillReader = {
   id: 'mercury',
-  billWord: 'Power',
+  billWord: 'Mercury',
   recognises: (text) => /mercury|ELECTRICITY\s*TOTAL|BROADBAND\s*TOTAL/i.test(text),
   read: parseMercury,
 };
@@ -62,8 +62,8 @@ function parseMercury(text: string): ParsedBill {
 
     if (rest !== 0) {
       charges.push({
-        label: /router|cero|charged\s*=/i.test(text)
-          ? 'Router'
+        label: /eero|cero|charged\s*=/i.test(text)
+          ? 'eero device'
           : 'Other charges and credits',
         amountCents: rest,
         suggestShared: true,

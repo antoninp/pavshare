@@ -74,6 +74,7 @@ describe('iconOf', () => {
     expect(iconOf('Water')).toBe('water');
     expect(iconOf('Broadband')).toBe('internet');
     expect(iconOf('Router')).toBe('internet');
+    expect(iconOf('eero device')).toBe('internet');
     expect(iconOf('Gas')).toBe('gas');
     expect(iconOf('Council rates')).toBe('home');
     expect(iconOf('Rubbish bins')).toBe('rubbish');
