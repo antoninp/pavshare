@@ -198,14 +198,14 @@ function billsFor({ month, electricitya, water, electricityB }: Month): BillPeri
     ],
   };
 
-  const contactFrom = day(month - 1, 12);
-  const contactTo = day(month, 11);
-  const contact: BillPeriod = {
-    id: `demo-contact-${month}`,
-    label: `Contact ${name}`,
-    startDate: contactFrom,
-    endDate: contactTo,
-    daysInPeriod: daysFrom(contactFrom, contactTo),
+  const electricFrom = day(month - 1, 12);
+  const electricTo = day(month, 11);
+  const electric: BillPeriod = {
+    id: `demo-electric-${month}`,
+    label: `Electric ${name}`,
+    startDate: electricFrom,
+    endDate: electricTo,
+    daysInPeriod: daysFrom(electricFrom, electricTo),
     issueDate: day(month, 13),
     dueDate: day(month, 28),
     status: 'published',
@@ -217,31 +217,31 @@ function billsFor({ month, electricitya, water, electricityB }: Month): BillPeri
     updatedAt: stamp(day(month, 14)),
     charges: [
       charge({
-        id: `demo-contact-${month}-electricity`,
+        id: `demo-electric-${month}-electricity`,
         label: 'Electricity',
         source: 'Example Energy',
         reference: `CE-8812${month}`,
         amountCents: electricityB,
-        coversFrom: contactFrom,
-        coversTo: contactTo,
-        daysCovered: daysFrom(contactFrom, contactTo),
+        coversFrom: electricFrom,
+        coversTo: electricTo,
+        daysCovered: daysFrom(electricFrom, electricTo),
         dueDate: day(month, 28),
         houseIds: [HOUSE_B],
       }),
     ],
   };
 
-  return [power, waterBill, contact];
+  return [power, waterBill, electric];
 }
 
 const STILL_OWING: Record<string, string[]> = {
   'demo-water-10': ['room-leo', 'room-jules'],
   'demo-power-11': ['room-leo', 'room-jules', 'room-zoe'],
   'demo-water-11': ['room-leo', 'room-tom', 'room-jules', 'room-kai', 'room-zoe'],
-  'demo-contact-11': ['room-zoe'],
+  'demo-electric-11': ['room-zoe'],
 };
 
-const NOT_PAID_ON = new Set(['demo-power-10', 'demo-water-10', 'demo-power-11', 'demo-water-11', 'demo-contact-11']);
+const NOT_PAID_ON = new Set(['demo-power-10', 'demo-water-10', 'demo-power-11', 'demo-water-11', 'demo-electric-11']);
 
 const BANK_LOOK: Record<string, { background: string; ink: string; accent: string; from: string }> = {
   'room-priya': { background: '#ffffff', ink: '#1d2433', accent: '#0b5cad', from: '12-3456-0012345-00' },
@@ -316,7 +316,7 @@ export function buildDemoHousehold(): DemoHousehold {
 
     if (!NOT_PAID_ON.has(period.id)) {
       const paidOn = addDays(period.dueDate!, -3);
-      const paidTo = period.id.startsWith('demo-contact') ? 'Example Energy' : LANDLORD;
+      const paidTo = period.id.startsWith('demo-electric') ? 'Example Energy' : LANDLORD;
       period.settlement = {
         paidTo,
         amountCents: result.billedCents,
