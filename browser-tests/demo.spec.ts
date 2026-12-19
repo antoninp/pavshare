@@ -89,6 +89,13 @@ test.describe('a housemate', () => {
   test('sees only their own tabs', async ({ page }) => {
     await expect(sections(page).getByRole('button')).toHaveText(['My share', 'Stats']);
   });
+
+  test('finds the source code in their account', async ({ page }) => {
+    await page.getByRole('button', { name: 'Your account' }).click();
+    const link = page.getByRole('dialog').getByRole('link', { name: 'Source code' });
+    await expect(link).toHaveAttribute('href', 'https://github.com/antoninp/pavshare');
+    await fitsTheScreen(page, 'Your account');
+  });
 });
 
 test.describe('a manager', () => {
