@@ -347,7 +347,9 @@ FITNESS FOR A PARTICULAR PURPOSE. See [LICENSE](./LICENSE) for the full text.
 
 In short: run it, change it and share it as you like. If you run a changed
 version for other people to use over a network, you must offer them its
-source code under the same licence.
+source code under the same licence. Every login finds a **Source code** link in
+their account sheet: point `SOURCE_CODE_URL` in `src/about.ts` at your own
+copy and that is done.
 
 It includes [Tabler Icons](https://github.com/tabler/tabler-icons) (MIT,
 copyright (c) 2020-2024 Paweł Kuna) and the

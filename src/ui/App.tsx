@@ -4,6 +4,7 @@ import { whereTo } from '../domain/notifications';
 import { heightInto } from './pinned';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
 import { isLocal } from '../storage';
+import { SOURCE_CODE_URL } from '../about';
 import { useHousehold, type Household } from './useHousehold';
 import LoginScreen from './components/LoginScreen';
 import RoomView from './components/RoomView';
@@ -169,6 +170,18 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
           )}
         </div>
       )}
+
+      <p className="mt-6 text-sm text-ink-500">
+        Pavshare is free software.{' '}
+        <a
+          href={SOURCE_CODE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="font-medium text-ink-700 underline decoration-ink-300 underline-offset-2 hover:text-ink-900"
+        >
+          Source code
+        </a>
+      </p>
     </Sheet>
   );
 }
