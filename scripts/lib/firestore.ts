@@ -14,7 +14,16 @@ import type { Documents } from '../../src/backup/household';
 
 export const PROJECT =
   process.env.FIREBASE_PROJECT ||
-  (JSON.parse(readFileSync(new URL('../../firebase.config.json', import.meta.url), 'utf8')) as { projectId: string }).projectId;
+  (
+    JSON.parse(
+      readFileSync(
+        process.env.PAVSHARE_SITE
+          ? join(process.env.PAVSHARE_SITE, 'firebase.config.json')
+          : new URL('../../firebase.config.json', import.meta.url),
+        'utf8',
+      ),
+    ) as { projectId: string }
+  ).projectId;
 const ROOT = `projects/${PROJECT}/databases/(default)/documents`;
 const API = 'https://firestore.googleapis.com/v1';
 
