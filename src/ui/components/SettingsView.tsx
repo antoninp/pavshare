@@ -95,7 +95,7 @@ export default function SettingsView({ household }: { household: Household }) {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `bill-split-${localDate()}.json`;
+    link.download = `pavshare-${localDate()}.json`;
     link.click();
     URL.revokeObjectURL(url);
   };

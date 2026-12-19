@@ -29,7 +29,7 @@ export async function readSnapshotFile(file: Blob): Promise<Snapshot> {
     .filter((e) => e.name === 'data.json' || e.name.endsWith('/data.json'))
     .sort((a, b) => a.name.length - b.name.length)[0];
   if (!entry) {
-    throw new Error('That zip has no data.json in it. Choose one of the nightly backups, named like bill-split-2026-10-12.zip.');
+    throw new Error('That zip has no data.json in it. Choose one of the nightly backups, named like pavshare-2026-10-12.zip.');
   }
   return parseSnapshot(new TextDecoder().decode(await readZipEntry(file, entry)));
 }

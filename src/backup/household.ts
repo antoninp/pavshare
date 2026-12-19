@@ -102,10 +102,10 @@ export function backupDate(now: Date): string {
 }
 
 export function backupZipName(date: string): string {
-  return `bill-split-${date}.zip`;
+  return `pavshare-${date}.zip`;
 }
 
-const BACKUP_ZIP = /^bill-split-(\d{4}-\d{2}-\d{2})\.zip$/;
+const BACKUP_ZIP = /^(?:pavshare|bill-split)-(\d{4}-\d{2}-\d{2})\.zip$/;
 
 export const KEEP_DAILY_DAYS = 30;
 

@@ -1,5 +1,7 @@
 # Pavshare
 
+*Everyone gets their slice.*
+
 Splits a shared house's utility bills room by room, works out what everyone
 owes, and keeps track of who has paid. One bill can be shared by more than one
 house, a room is only charged for the days someone lived there, and whoever

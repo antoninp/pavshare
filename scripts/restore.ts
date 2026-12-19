@@ -10,7 +10,7 @@ import { PROJECT, accessToken, deleteDocument, readAllDocuments, writeDocument }
 function readBackup(source: string): Documents {
   let folder = source;
   if (source.toLowerCase().endsWith('.zip')) {
-    folder = mkdtempSync(join(tmpdir(), 'bill-split-restore-'));
+    folder = mkdtempSync(join(tmpdir(), 'pavshare-restore-'));
     try {
       execFileSync('tar', ['-xf', source, '-C', folder, 'documents.json'], { stdio: 'ignore' });
     } catch {

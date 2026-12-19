@@ -141,14 +141,20 @@ describe('backupsToRemove', () => {
   it('keeps the last 30 days and the first backup of every month', () => {
     const dates = ['2026-07-01', '2026-07-02', '2026-08-03', '2026-08-04', '2026-09-20', '2026-10-11'];
     expect(backupsToRemove(dates.map(backupZipName), '2026-10-12')).toEqual([
+      'pavshare-2026-07-02.zip',
+      'pavshare-2026-08-04.zip',
+    ]);
+  });
+
+  it('still recognises a backup named before the app was renamed', () => {
+    expect(backupsToRemove(['bill-split-2026-07-02.zip', 'pavshare-2026-07-01.zip'], '2026-10-12')).toEqual([
       'bill-split-2026-07-02.zip',
-      'bill-split-2026-08-04.zip',
     ]);
   });
 
   it('never touches a file not named as a backup', () => {
     expect(
-      backupsToRemove(['notes.txt', '2020-01-01', 'bill-split-2020-01-01 (1).zip'], '2026-10-12'),
+      backupsToRemove(['notes.txt', '2020-01-01', 'pavshare-2020-01-01 (1).zip'], '2026-10-12'),
     ).toEqual([]);
   });
 });

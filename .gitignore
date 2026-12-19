@@ -15,6 +15,7 @@ coverage
 /*.heic
 /*.pdf
 
+/pavshare-*.json
 /bill-split-*.json
 
 dist-demo

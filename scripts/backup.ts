@@ -46,7 +46,7 @@ async function readLogins(token: string): Promise<{ users: unknown[] }> {
   return { users: logins };
 }
 
-const README = `Bill Split backup, taken {when}.
+const README = `Pavshare backup, taken {when}.
 
 documents.json  Everything in the app's database, exactly as it was. Restoring
                 writes this back: see "Backups" in the project's README.

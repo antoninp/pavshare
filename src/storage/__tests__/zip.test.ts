@@ -70,7 +70,7 @@ describe('readSnapshotFile', () => {
 
   it('takes a nightly backup zip as it is, files and all', async () => {
     const zip = makeZip([
-      { name: 'README.txt', text: 'Bill Split backup' },
+      { name: 'README.txt', text: 'Pavshare backup' },
       { name: 'documents.json', text: '[]', deflate: true },
       { name: 'data.json', text: copy, deflate: true },
     ]);
@@ -80,7 +80,7 @@ describe('readSnapshotFile', () => {
   });
 
   it('finds data.json in a folder, for a backup zipped again by hand', async () => {
-    const zip = makeZip([{ name: 'bill-split-2026-10-12/data.json', text: copy, deflate: true }]);
+    const zip = makeZip([{ name: 'pavshare-2026-10-12/data.json', text: copy, deflate: true }]);
     expect((await readSnapshotFile(zip)).data.periods).toEqual(household.periods);
   });
 

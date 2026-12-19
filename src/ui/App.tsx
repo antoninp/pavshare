@@ -319,7 +319,7 @@ export default function App() {
               </h1>
               <div className="hidden min-w-0 sm:block">
                 <h1 className="truncate text-[17px] font-semibold leading-tight text-wall">
-                  {data.settings.householdName || 'Bill Split'}
+                  {data.settings.householdName || 'Pavshare'}
                 </h1>
                 <p className="flex items-center gap-1.5 text-xs text-glass">
                   <span className="truncate">

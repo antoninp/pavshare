@@ -1,6 +1,7 @@
 {
-  "name": "bill-split",
+  "name": "pavshare",
   "private": true,
+  "license": "AGPL-3.0-or-later",
   "version": "1.0.0",
   "type": "module",
   "scripts": {
@@ -12,7 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "test:browser": "playwright test",
-    "test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-bill-split \"vitest run --config vitest.rules.config.ts\"",
+    "test:rules": "npx --yes firebase-tools@15 emulators:exec --only firestore --project demo-pavshare \"vitest run --config vitest.rules.config.ts\"",
     "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.scripts.json",
     "backup": "vite-node scripts/backup.ts",
     "restore": "vite-node scripts/restore.ts",

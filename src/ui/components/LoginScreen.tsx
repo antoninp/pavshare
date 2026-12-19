@@ -30,7 +30,7 @@ export default function LoginScreen({
             className="-mx-4 block w-[calc(100%+2rem)] max-w-none lg:mx-0 lg:w-full"
           />
           <h1 className="mt-2 text-[32px] font-bold leading-[1.1] tracking-tight text-wall lg:text-5xl">
-            {data.settings.householdName || 'Bill Split'}
+            {data.settings.householdName || 'Pavshare'}
           </h1>
           <p className="mt-2 text-base text-glass">Utility bills, split and settled.</p>
         </header>
@@ -123,7 +123,7 @@ function SandboxLogin({ backend, data }: { backend: LocalBackend; data: Househol
           <h2 className="text-lg font-semibold">Load a copy of the live data</h2>
           <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-ink-600">
             <li>
-              Choose a nightly backup zip from Google Drive, “Bill split backups”. Or, on the live
+              Choose a nightly backup zip from Google Drive, “Pavshare backups”. Or, on the live
               app, open Settings and choose Download a copy.
             </li>
             <li>Load that file here, as it is.</li>
