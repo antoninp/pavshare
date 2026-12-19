@@ -1,6 +1,6 @@
 import { deflateRawSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
-import { buildSeedData } from '../../domain/seed';
+import { buildExampleHousehold } from '../../domain/__tests__/exampleHousehold';
 import { readSnapshotFile, snapshotJson } from '../snapshot';
 import { isZip, listZip, readZipEntry } from '../zip';
 
@@ -65,7 +65,7 @@ describe('zip', () => {
 });
 
 describe('readSnapshotFile', () => {
-  const household = buildSeedData();
+  const household = buildExampleHousehold();
   const copy = snapshotJson(household, { 'file-1': 'YWJj' });
 
   it('takes a nightly backup zip as it is, files and all', async () => {

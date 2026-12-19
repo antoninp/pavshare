@@ -126,7 +126,7 @@ export default function SettingsView({ household }: { household: Household }) {
             <input
               className={inputClass}
               value={settings.landlord ?? ''}
-              placeholder="Example Property"
+              placeholder="Landlord"
               onChange={(e) => patch({ landlord: e.target.value || undefined })}
             />
           </Field>

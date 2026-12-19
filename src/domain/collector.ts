@@ -32,7 +32,7 @@ export function awaitsReceipt(period: BillPeriod, collectibleCents: number): boo
   return period.status !== 'draft' && !!period.collectorUid && !period.settlement && collectibleCents > 0;
 }
 
-const DEFAULT_LANDLORD = 'Example Property';
+const DEFAULT_LANDLORD = 'the landlord';
 
 export function landlordOf(settings: Settings, periods: BillPeriod[]): string {
   return (

@@ -1,10 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { buildSeedData } from '../../domain/seed';
+import { buildExampleHousehold } from '../../domain/__tests__/exampleHousehold';
 import { parseSnapshot, snapshotJson } from '../snapshot';
 
 describe('parseSnapshot', () => {
   it('reads the file Settings → Download a copy saves', () => {
-    const household = buildSeedData();
+    const household = buildExampleHousehold();
     const copy = parseSnapshot(JSON.stringify(household, null, 2));
     expect(copy.data.rooms).toEqual(household.rooms);
     expect(copy.data.periods).toEqual(household.periods);
@@ -13,14 +13,14 @@ describe('parseSnapshot', () => {
   });
 
   it('brings the bill files along when the copy has them', () => {
-    const household = buildSeedData();
+    const household = buildExampleHousehold();
     const copy = parseSnapshot(snapshotJson(household, { 'file-1': 'YWJj' }));
     expect(copy.files).toEqual({ 'file-1': 'YWJj' });
     expect(copy.data).not.toHaveProperty('files');
   });
 
   it('takes a copy from before bill files existed', () => {
-    const { attachments: _none, ...older } = buildSeedData();
+    const { attachments: _none, ...older } = buildExampleHousehold();
     expect(parseSnapshot(JSON.stringify(older)).data.attachments).toEqual([]);
   });
 

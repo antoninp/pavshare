@@ -377,7 +377,7 @@ export default function PaymentDialog({
                 className={inputClass}
                 value={payee}
                 onChange={(e) => setPayee(e.target.value)}
-                placeholder="Example Property"
+                placeholder="Landlord"
                 required
               />
             </Field>

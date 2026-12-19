@@ -121,7 +121,7 @@ describe('landlordOf', () => {
     expect(landlordOf(settings, periods)).toBe('Example Property');
   });
 
-  it('is Example Property before anything has been paid on', () => {
-    expect(landlordOf({ ...settings, landlord: '  ' }, [bill()])).toBe('Example Property');
+  it('is the landlord before anything has been paid on', () => {
+    expect(landlordOf({ ...settings, landlord: '  ' }, [bill()])).toBe('the landlord');
   });
 });

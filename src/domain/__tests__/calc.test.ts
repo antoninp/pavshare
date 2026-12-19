@@ -11,7 +11,7 @@ import {
   paidOnGap,
   splitCharge,
 } from '../calc';
-import { HOUSE_A, HOUSE_B, buildSeedData } from '../seed';
+import { HOUSE_A, HOUSE_B, buildExampleHousehold } from './exampleHousehold';
 import type { BillPeriod, Charge, Payment, Room } from '../types';
 
 const rooms: Room[] = [
@@ -119,8 +119,8 @@ describe('splitting weights', () => {
 });
 
 describe('reconciliation', () => {
-  it('allocates every cent of every charge in the seeded household', () => {
-    const data = buildSeedData();
+  it('allocates every cent of every charge in the example household', () => {
+    const data = buildExampleHousehold();
     for (const p of data.periods) {
       const result = computePeriod(p, data.rooms, []);
       expect(result.warnings).toEqual([]);
