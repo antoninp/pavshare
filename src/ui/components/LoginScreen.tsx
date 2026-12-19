@@ -23,7 +23,7 @@ export default function LoginScreen({
       <div className="mx-auto grid w-full max-w-md gap-6 px-4 pb-10 pt-4 lg:max-w-5xl lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-14 lg:px-8 lg:pt-16">
         <header>
           <img
-            src="/login-house.jpg"
+            src="/login-picture.jpg"
             alt=""
             width={1200}
             height={800}

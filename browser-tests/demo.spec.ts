@@ -197,7 +197,7 @@ test.describe('the admin', () => {
 
     await openTab(page, 'Bills');
     await page.getByRole('button', { name: 'Add a bill' }).click();
-    await page.locator('input[type=file]').first().setInputFiles('demo/Mercury December 2026.png');
+    await page.locator('input[type=file]').first().setInputFiles('browser-tests/sample-bill.png');
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText('Mercury NZ')).toBeVisible({ timeout: 90_000 });
     await expect(dialog.getByRole('textbox', { name: 'Charge' }).first()).toHaveValue('Electricity');

@@ -14,7 +14,7 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     env:
-      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' || secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE != '' }}
+      HAS_KEY: ${{ secrets.FIREBASE_SERVICE_ACCOUNT != '' }}
     steps:
       - uses: actions/checkout@v5
 
@@ -40,7 +40,7 @@ jobs:
       - uses: google-github-actions/auth@v3
         if: env.HAS_KEY == 'true'
         with:
-          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT || secrets.FIREBASE_SERVICE_ACCOUNT_PAVSHARE_EXAMPLE }}
+          credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
 
       - name: Publish Firestore rules
         if: env.HAS_KEY == 'true'
