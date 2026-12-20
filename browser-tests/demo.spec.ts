@@ -150,6 +150,18 @@ test.describe('the admin', () => {
     await expect(page.getByRole('dialog')).toHaveCount(0);
   });
 
+  test("makes a room's invite link, and stops it", async ({ page }) => {
+    await openTab(page, 'People');
+    await card(page, 'Rooms').getByRole('button').filter({ hasText: 'Priya' }).first().click();
+    const sheet = page.getByRole('dialog');
+    await sheet.getByRole('button', { name: 'Make an invite link' }).click();
+    await expect(sheet.getByText(/^Works until /)).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Send on WhatsApp' })).toHaveAttribute('href', /join%2F[A-Za-z0-9_-]{24}/);
+    await fitsTheScreen(page, 'Invite link');
+    await sheet.getByRole('button', { name: 'Stop this link' }).click();
+    await expect(sheet.getByRole('button', { name: 'Make an invite link' })).toBeVisible();
+  });
+
   test('adds, renames and removes a house, but not one with rooms', async ({ page }) => {
     await openTab(page, 'Settings');
     const houses = card(page, 'Houses');

@@ -1,6 +1,7 @@
 /** Demo backend: everything in this browser's localStorage. */
 
 import { withCollectorRoom } from '../domain/collector';
+import { inviteExpiry, newInviteCode } from '../domain/invites';
 import { buildSeedData } from '../domain/seed';
 import { DEMO_B_MANAGER, buildDemoHousehold } from './demoHousehold';
 import type {
@@ -8,6 +9,7 @@ import type {
   BillPeriod,
   House,
   HouseholdData,
+  Invite,
   Payment,
   Room,
   Settings,
@@ -69,6 +71,8 @@ export class DemoBackend implements LocalBackend {
   private auth: AuthState = { status: 'loading', user: null };
   private dataListeners = new Set<(d: HouseholdData) => void>();
   private authListeners = new Set<(s: AuthState) => void>();
+  private invites: Invite[] = [];
+  private inviteListeners = new Set<(invites: Invite[]) => void>();
 
   constructor(local: LocalKind = 'demo') {
     this.kind = local;
@@ -180,6 +184,36 @@ export class DemoBackend implements LocalBackend {
 
   async deleteUser(uid: string): Promise<void> {
     this.mutate((d) => ({ ...d, users: d.users.filter((u) => u.uid !== uid) }));
+  }
+
+  onInvites(listener: (invites: Invite[]) => void): () => void {
+    this.inviteListeners.add(listener);
+    listener(this.invites);
+    return () => this.inviteListeners.delete(listener);
+  }
+
+  async createInvite(roomId: string): Promise<Invite> {
+    const invite: Invite = {
+      code: newInviteCode(),
+      roomId,
+      createdBy: this.auth.user?.uid ?? '',
+      expiresAt: inviteExpiry(new Date()),
+    };
+    this.setInvites([...this.invites, invite]);
+    return invite;
+  }
+
+  async deleteInvite(code: string): Promise<void> {
+    this.setInvites(this.invites.filter((invite) => invite.code !== code));
+  }
+
+  async joinWithInvite(): Promise<void> {
+    throw new Error('Invite links only work in a shared copy of the app, not here.');
+  }
+
+  private setInvites(invites: Invite[]): void {
+    this.invites = invites;
+    this.inviteListeners.forEach((l) => l(invites));
   }
 
   async addAttachment(periodId: string, file: File, tag: AttachmentTag = {}): Promise<Attachment> {

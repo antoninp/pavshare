@@ -16,21 +16,26 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   getFirestore,
   onSnapshot,
   setDoc,
+  Timestamp,
+  updateDoc,
   writeBatch,
   type Firestore,
 } from 'firebase/firestore';
 
 import { withCollectorRoom } from '../domain/collector';
+import { inviteExpiry, newInviteCode } from '../domain/invites';
 import { DEFAULT_SETTINGS, buildSeedData } from '../domain/seed';
 import type {
   Attachment,
   BillPeriod,
   House,
   HouseholdData,
+  Invite,
   Payment,
   Room,
   Settings,
@@ -65,6 +70,9 @@ export class FirebaseBackend implements Backend {
   private dataListeners = new Set<(d: HouseholdData) => void>();
   private unsubscribeData: Array<() => void> = [];
   private unsubscribeProfile: (() => void) | null = null;
+  private invites: Invite[] = [];
+  private inviteListeners = new Set<(invites: Invite[]) => void>();
+  private unsubscribeInvites: (() => void) | null = null;
 
   constructor() {
     this.app = initializeApp(firebaseConfig);
@@ -169,6 +177,42 @@ export class FirebaseBackend implements Backend {
     await deleteDoc(doc(this.db, 'users', uid));
   }
 
+  onInvites(listener: (invites: Invite[]) => void): () => void {
+    this.inviteListeners.add(listener);
+    listener(this.invites);
+    return () => this.inviteListeners.delete(listener);
+  }
+
+  async createInvite(roomId: string): Promise<Invite> {
+    const invite: Invite = {
+      code: newInviteCode(),
+      roomId,
+      createdBy: this.auth.currentUser?.uid ?? '',
+      expiresAt: inviteExpiry(new Date()),
+    };
+    await setDoc(doc(this.db, 'invites', invite.code), {
+      ...invite,
+      expiresAt: Timestamp.fromDate(new Date(invite.expiresAt)),
+    });
+    return invite;
+  }
+
+  async deleteInvite(code: string): Promise<void> {
+    await deleteDoc(doc(this.db, 'invites', code));
+  }
+
+  async joinWithInvite(code: string): Promise<void> {
+    const uid = this.auth.currentUser?.uid;
+    if (!uid) throw new Error('Sign in first.');
+    const snap = await getDoc(doc(this.db, 'invites', code)).catch(() => null);
+    const roomId = snap?.exists() ? (snap.data() as { roomId?: string }).roomId : undefined;
+    const expiresAt = snap?.exists() ? (snap.data() as { expiresAt?: Timestamp }).expiresAt : undefined;
+    if (!roomId || !expiresAt || expiresAt.toMillis() <= Date.now()) {
+      throw new Error('This invite link has expired or was stopped. Ask for a new one.');
+    }
+    await updateDoc(doc(this.db, 'users', uid), { roomId, inviteId: code });
+  }
+
   async addAttachment(periodId: string, file: File, tag: AttachmentTag = {}): Promise<Attachment> {
     checkSize(file.name, file.size);
     const parts = splitChunks(encodeBase64(new Uint8Array(await file.arrayBuffer())));
@@ -220,6 +264,7 @@ export class FirebaseBackend implements Backend {
     this.unsubscribeProfile?.();
     this.unsubscribeProfile = null;
     this.detachData();
+    this.watchInvites(false);
     if (!user) {
       this.hasData = false;
       this.setAuth({ status: 'signedOut', user: null });
@@ -246,6 +291,8 @@ export class FirebaseBackend implements Backend {
         role: 'room',
       },
     });
+
+    this.watchInvites(!!profile && (profile.role === 'admin' || profile.role === 'manager'));
 
     if (member && this.unsubscribeData.length === 0) {
       this.attachData();
@@ -287,6 +334,27 @@ export class FirebaseBackend implements Backend {
         this.emitData();
       }),
     ];
+  }
+
+  private watchInvites(on: boolean): void {
+    if (on && !this.unsubscribeInvites) {
+      this.unsubscribeInvites = onSnapshot(
+        collection(this.db, 'invites'),
+        (snap) => {
+          this.invites = snap.docs.map((d) => {
+            const stored = d.data() as Omit<Invite, 'expiresAt'> & { expiresAt: Timestamp };
+            return { ...stored, expiresAt: stored.expiresAt.toDate().toISOString() };
+          });
+          this.inviteListeners.forEach((l) => l(this.invites));
+        },
+        (error) => console.error('Could not read invites:', error),
+      );
+    } else if (!on && this.unsubscribeInvites) {
+      this.unsubscribeInvites();
+      this.unsubscribeInvites = null;
+      this.invites = [];
+      this.inviteListeners.forEach((l) => l(this.invites));
+    }
   }
 
   private detachData(): void {

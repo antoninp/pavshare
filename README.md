@@ -167,9 +167,10 @@ create yours before telling anyone else. Under **Settings → Houses**, name
 your house (and add a second if a flat or a house next door shares bills);
 under **People → Rooms**, add the rooms.
 
-Then send everyone the link. Each person signs up with their own email and
-password and appears under **People**, where you link them to a room. Until
-then they can sign in but see nothing.
+Then invite everyone: open a room under **People → Rooms** and make its
+invite link, which works for a week. Whoever signs up with it goes straight
+into that room. Anyone who signs up without one appears under **People**,
+where you put them in a room; until then they can sign in but see nothing.
 
 To remove someone for good, delete their row under People *and* their login in
 the Firebase console under Authentication → Users.
