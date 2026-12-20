@@ -21,14 +21,14 @@
   },
   "dependencies": {
     "@tesseract.js-data/eng": "1.0.0",
-    "firebase": "^11.3.1",
+    "firebase": "^13.5.1",
     "pdfjs-dist": "^4.10.38",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
     "tesseract.js": "^5.1.1"
   },
   "devDependencies": {
-    "@firebase/rules-unit-testing": "^4.0.1",
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@napi-rs/canvas": "^0.1.100",
     "@playwright/test": "^1.66.0",
     "@tailwindcss/vite": "^4.0.6",
