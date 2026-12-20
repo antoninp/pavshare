@@ -40,7 +40,7 @@ All of this is covered by tests: `npm test`.
 
 ---
 
-## Getting it running
+## Try it
 
 ```bash
 npm install
@@ -51,61 +51,152 @@ npm run dev:demo
 sign-in as the admin, a manager or any room. Nothing in it is real, and nothing
 leaves the browser.
 
-`npm run dev` uses the database named in
-[`firebase.config.json`](./firebase.config.json): once you have set yours up
-(below), that is your household's live data.
+---
 
-### Set up the free database
+## Run your household's own copy
 
-Ten minutes, once, to turn on real logins and shared data.
+About an hour, once. At the end your household has its own address,
+`https://<your-project>.web.app`, its own free database, and a private
+repository on GitHub that publishes the app whenever you merge to it and
+offers you each new version of Pavshare as a pull request.
+
+You need a GitHub account, a Google account, [Git](https://git-scm.com),
+[Node 26](https://nodejs.org) and the [GitHub CLI](https://cli.github.com),
+signed in with `gh auth login`.
+
+```text
+your-repository/            private, yours
+  app/                      Pavshare, pinned to one version
+  household/
+    firebase.config.json    which Firebase project is yours
+    public/                 your name and pictures, laid over the app's
+  .github/                  publishing, checks, new versions, backups
+```
+
+### 1. Try the demo
+
+As above. If it suits your household, carry on.
+
+### 2. Create the free database
 
 1. **Create a Firebase project** at <https://console.firebase.google.com> on
    the free **Spark** plan: no card, no expiry. Analytics is optional.
-
 2. **Turn on email sign-in.** Build → Authentication → Get started →
    Email/Password → enable → Save.
-
 3. **Create the database.** Build → Firestore Database → Create database →
-   **Start in production mode** → pick a location near you.
+   **Start in production mode** → pick a location near you. It refuses every
+   read and write until step 4 publishes the app's rules.
+4. **Add a web app.** On **Project Overview**, click the **`</>`** (Web) icon,
+   give it any nickname, and leave Firebase Hosting unticked. Keep the
+   `firebaseConfig` values it shows for the next step.
 
-4. **Publish the rules.** Firestore Database → Rules: replace what is there
-   with [`firestore.rules`](./firestore.rules) and press Publish. **Do not
-   skip this**: it is the only thing stopping a signed-in stranger from
-   rewriting the bills.
+### 3. Make your household's repository
 
-5. **Add a web app.** On **Project Overview**, click the **`</>`** (Web) icon
-   (or **+ Add app** first if the project already has one), give it any
-   nickname, and leave Firebase Hosting unticked. Copy the `firebaseConfig`
-   values it shows into [`firebase.config.json`](./firebase.config.json):
+On GitHub, create a new **private** repository with nothing in it (no README,
+no licence). Then:
 
-   ```json
-   {
-     "apiKey": "AIza…",
-     "authDomain": "your-project.firebaseapp.com",
-     "projectId": "your-project",
-     "appId": "1:123…:web:abc…",
-     "storageBucket": "your-project.firebasestorage.app",
-     "messagingSenderId": "123…"
-   }
-   ```
+```bash
+git clone https://github.com/<you>/<your-repository>.git
+cd <your-repository>
+git submodule add https://github.com/antoninp/pavshare.git app
+cp -r app/starter/. .
+```
 
-   These are safe to commit: Firebase web config is public by design, and the
-   rules from step 4 protect the data. To keep them out of git, use the
-   `VITE_FIREBASE_*` variables in [`.env.example`](./.env.example) instead.
+That copies in the [`starter/`](./starter) folder. Make it yours:
 
-6. **Restart the app. The first account to sign up becomes the admin**, so
-   create yours before telling anyone else.
+- **`household/firebase.config.json`**: replace the values with the ones from
+  step 2.4. They are safe to commit: Firebase web settings are public by
+  design, and the rules protect the data.
+- **`household/public/site.webmanifest`**: `name` titles the browser tab;
+  `short_name` goes under the icon on a phone and on the sign-in screen.
+- **Your own pictures**, if you like: put them in `household/public/` under
+  the app's own names, the ones in [`public/`](./public): `login-picture.jpg`
+  for the sign-in screen, `icon-192.png`, `icon-512.png`,
+  `icon-maskable-512.png`, `apple-touch-icon.png` and the `favicon` files.
+  Anything you leave out comes from the app, `privacy.html` included.
 
-### Adding your housemates
+To look at it on your computer first:
 
-Send them the link. Each person signs up with their own email and password,
-then appears under **People**, where you link them to a room. Until then they
-can sign in but see nothing.
+```bash
+cd app
+npm ci
+PAVSHARE_SITE=../household npm run dev
+```
+
+In PowerShell: `$env:PAVSHARE_SITE = '../household'; npm run dev`. This is
+your real database, so anything you do there is real.
+
+Then save it to GitHub, from the repository's top folder:
+
+```bash
+git add .gitmodules app household .github
+git commit -m "Set up our household's Pavshare"
+git push
+```
+
+Every push to `main` runs **Deploy**, which tests and builds the app with your
+files. It publishes nothing until the next step.
+
+### 4. Publish it from GitHub
+
+1. **A key that can publish.** In the [Google Cloud
+   console](https://console.cloud.google.com), choose your Firebase project at
+   the top, then **IAM & Admin → Service Accounts → Create service account**.
+   Any name, such as `github-deploy`, with the roles **Firebase Hosting
+   Admin**, **Firebase Rules Admin**, **Service Usage Consumer** and **API
+   Keys Viewer**.
+2. **Store it on GitHub.** Open the account, **Keys → Add key → Create new key
+   → JSON**, then from your repository's folder store it and delete the file:
+   `gh secret set FIREBASE_SERVICE_ACCOUNT < key.json`
+   (in PowerShell: `Get-Content -Raw key.json | gh secret set FIREBASE_SERVICE_ACCOUNT`).
+3. **Publish.** On GitHub, **Actions → Deploy → Run workflow**. It publishes
+   the security rules first and the app only once they are in place. When it
+   is done, your app is at `https://<your-project>.web.app`.
+
+> **Hosting, not App Hosting.** The Firebase console lists both. *App Hosting*
+> asks for the paid Blaze plan; this app does not need it. Plain **Hosting**
+> is free on the Spark plan.
+
+### 5. Sign up first, then add your housemates
+
+Open your address and sign up. **The first account becomes the admin**, so
+create yours before telling anyone else. Under **Settings → Houses**, name
+your house (and add a second if a flat or a house next door shares bills);
+under **People → Rooms**, add the rooms.
+
+Then send everyone the link. Each person signs up with their own email and
+password and appears under **People**, where you link them to a room. Until
+then they can sign in but see nothing.
 
 To remove someone for good, delete their row under People *and* their login in
 the Firebase console under Authentication → Users.
 
-### Who can do what
+### 6. Get new versions
+
+Each week, Dependabot checks for a new version of Pavshare and, when there is
+one, opens a pull request in your repository moving `app/` to it. Its checks
+test and build that version with your files. **Merging it publishes it**;
+leaving it open changes nothing.
+
+To try a new version first, with your own data:
+
+```bash
+gh pr checkout <number>
+git submodule update
+cd app && npm ci && PAVSHARE_SITE=../household npm run dev
+```
+
+If a release goes wrong anyway: Firebase console → Hosting → release history →
+Roll back.
+
+### 7. Nightly backups (optional)
+
+Your repository already has the backup workflow. [Backups](#backups) says what
+it saves and how to turn it on.
+
+---
+
+## Who can do what
 
 | | Housemate | Manager | Admin |
 |---|---|---|---|
@@ -171,74 +262,19 @@ spread over the days they cover, so each calendar month gets its own share.
 ## Putting it online
 
 The built app is a plain static site, hosted free on **Firebase Hosting** in
-the same project as the database.
+the same project as the database. [Run your household's own
+copy](#run-your-households-own-copy) is the way to publish it and keep it up
+to date. A few things hold however you publish it:
 
-> **Hosting, not App Hosting.** The Firebase console lists both. *App Hosting*
-> asks for the paid Blaze plan; this app does not need it. Plain **Hosting**
-> is free on the Spark plan.
-
-### From your computer
-
-```bash
-npx firebase-tools login     # once
-npm run deploy
-```
-
-`deploy` runs the tests, builds the app and uploads it with the security
-rules, so the two never drift apart. If a test fails, nothing is uploaded. The
-last lines print your address, `https://<your-project>.web.app`. Open it and
-sign up first: the first account becomes the admin. The project it deploys to
-is set in [`.firebaserc`](./.firebaserc) (`npx firebase-tools use --add`
-changes it).
-
-### From GitHub
-
-[`.github/workflows/deploy.yml`](./.github/workflows/deploy.yml) tests, builds
-and publishes on every push to `main`. It needs a deploy key, set up once:
-
-1. Run `npx firebase-tools init hosting:github`, sign in to GitHub and choose
-   your repository. Answer **No** to the build script and **No** to deploying
-   on merged pull requests: the workflow does both. Save the key it creates
-   again as a repository secret named `FIREBASE_SERVICE_ACCOUNT`, and delete
-   any `firebase-hosting-*.yml` it writes.
-2. In the Google Cloud console, **IAM & Admin → IAM**, give the
-   `github-action-…` principal the roles **Firebase Rules Admin** and
-   **Service Usage Consumer**, so it can publish the rules too.
-
-Until the secret exists, pushes are tested and built and nothing is published.
-
-### Your own settings and pictures, outside the code
-
-To run your copy straight from this repository, without changing its files,
-keep what is yours in a folder of its own and name it in `PAVSHARE_SITE`:
-
-```text
-my-site/
-  firebase.config.json     your project's settings, as in Set up the free database
-  public/                  laid over the app's own public/ folder
-    site.webmanifest       its "name" also titles the page
-    login-picture.jpg      the picture on the sign-in screen
-    icon-192.png …         your own icons
-```
-
-```bash
-PAVSHARE_SITE=../my-site npm run dev
-PAVSHARE_SITE=../my-site npm run build
-```
-
-Everything you leave out comes from the app. The backup and restore scripts
-read the project from the same folder. Deploy with `--project <your-project>`,
-since `.firebaserc` stays the app's.
-
-**Good to know**
-
-- **Undo a bad release:** Firebase console → Hosting → release history → Roll
-  back.
+- `PAVSHARE_SITE` names the folder with your settings and pictures; the dev
+  server, the build and the backup and restore scripts all read it. Without
+  it they use this repository's own [`firebase.config.json`](./firebase.config.json),
+  Pavshare's example project.
+- **From your computer** instead of GitHub: `npx firebase-tools login` once,
+  then in `app/`, `PAVSHARE_SITE=../household npm run build` and
+  `npx firebase-tools deploy --only firestore:rules,hosting --project <your-project>`.
 - **Your own domain:** Hosting → Add custom domain, then add it under
   Authentication → Settings → Authorised domains, or sign-in is refused.
-- **Source maps are published**, so anyone can read the app's code in their
-  browser. Set `sourcemap: false` in [`vite.config.ts`](./vite.config.ts) to
-  stop that.
 
 ---
 
@@ -262,7 +298,8 @@ look around safely.
 
 ### Setting it up (once)
 
-It stays off until the repository variable `NIGHTLY_BACKUP` is `on`
+Do this in your household's repository. The backup stays off until its
+variable `NIGHTLY_BACKUP` is `on`
 (**Settings → Secrets and variables → Actions → Variables**). Two more
 variables change the defaults: `BACKUP_FOLDER` (`gdrive:Pavshare backups`)
 and `TIME_ZONE`, the zone whose date names each zip (set it to yours, e.g.
@@ -291,6 +328,8 @@ and `TIME_ZONE`, the zone whose date names each zip (set it to yours, e.g.
 **Actions → Backup → Run workflow** takes one straight away.
 
 ### Restoring
+
+In `app/`, with `PAVSHARE_SITE=../household` set as in step 3:
 
 ```bash
 npm run restore -- path/to/pavshare-2026-10-12.zip           # shows what would change
