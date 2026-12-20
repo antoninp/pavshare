@@ -207,6 +207,29 @@ and publishes on every push to `main`. It needs a deploy key, set up once:
 
 Until the secret exists, pushes are tested and built and nothing is published.
 
+### Your own settings and pictures, outside the code
+
+To run your copy straight from this repository, without changing its files,
+keep what is yours in a folder of its own and name it in `PAVSHARE_SITE`:
+
+```text
+my-site/
+  firebase.config.json     your project's settings, as in Set up the free database
+  public/                  laid over the app's own public/ folder
+    site.webmanifest       its "name" also titles the page
+    login-picture.jpg      the picture on the sign-in screen
+    icon-192.png …         your own icons
+```
+
+```bash
+PAVSHARE_SITE=../my-site npm run dev
+PAVSHARE_SITE=../my-site npm run build
+```
+
+Everything you leave out comes from the app. The backup and restore scripts
+read the project from the same folder. Deploy with `--project <your-project>`,
+since `.firebaserc` stays the app's.
+
 **Good to know**
 
 - **Undo a bad release:** Firebase console → Hosting → release history → Roll
