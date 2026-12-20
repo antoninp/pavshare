@@ -9,6 +9,7 @@ import { newId } from '../../storage';
 import type { Household } from '../useHousehold';
 import { ChevronRightIcon, PlusIcon } from './icons';
 import { Badge, Button, Card, Empty, Field, formatDate, inputClass } from './primitives';
+import RoomInvite from './RoomInvite';
 import Sheet, { focusOnOpen } from './Sheet';
 
 export default function PeopleView({ household }: { household: Household }) {
@@ -212,7 +213,7 @@ export default function PeopleView({ household }: { household: Household }) {
             ? 'In the sandbox you sign in as anyone in the copy, without a password.'
             : backend?.kind === 'demo'
             ? 'In the demo these are made up: you pick a name to sign in as.'
-            : 'Housemates sign up from the sign-in page and appear here. To remove someone for good, also delete their account in the Firebase console.'}
+            : 'Open a room to send its invite link, or put whoever signs up into a room here. To remove someone for good, also delete their account in the Firebase console.'}
         </p>
       </Card>
 
@@ -227,6 +228,11 @@ export default function PeopleView({ household }: { household: Household }) {
               : undefined
           }
           onCancel={() => setEditing(null)}
+          invite={
+            data.rooms.some((r) => r.id === editing.id) ? (
+              <RoomInvite household={household} roomId={editing.id} />
+            ) : undefined
+          }
         />
       )}
 
@@ -366,12 +372,14 @@ function RoomDialog({
   onSave,
   onDelete,
   onCancel,
+  invite,
 }: {
   room: Room;
   houses: Array<{ id: string; name: string }>;
   onSave: (room: Room) => Promise<void>;
   onDelete?: () => void;
   onCancel: () => void;
+  invite?: React.ReactNode;
 }) {
   const [room, setRoom] = useState(initial);
   const [busy, setBusy] = useState(false);
@@ -481,6 +489,7 @@ function RoomDialog({
             onChange={(e) => patch({ note: e.target.value || undefined })}
           />
         </Field>
+        {invite}
       </div>
     </Sheet>
   );

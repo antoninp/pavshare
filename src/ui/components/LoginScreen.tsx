@@ -7,6 +7,7 @@ import { readSnapshotFile } from '../../storage/snapshot';
 import type { HouseholdData } from '../../domain/types';
 import { siteName } from '../siteName';
 import { publicFile } from '../publicFile';
+import { pendingInvite } from '../pendingInvite';
 import { SOURCE_CODE_URL } from '../../about';
 import { ChevronLeftIcon } from './icons';
 import { Banner, Button, Field, formatDate, inputClass } from './primitives';
@@ -228,7 +229,8 @@ function DemoLogin({ backend, data }: { backend: Backend; data: HouseholdData })
 }
 
 function AccountLogin({ backend }: { backend: Backend }) {
-  const [mode, setMode] = useState<'signIn' | 'register' | 'reset'>('signIn');
+  const [invited] = useState(() => pendingInvite() !== null);
+  const [mode, setMode] = useState<'signIn' | 'register' | 'reset'>(invited ? 'register' : 'signIn');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [displayName, setDisplayName] = useState('');
@@ -262,6 +264,12 @@ function AccountLogin({ backend }: { backend: Backend }) {
       <h2 className="text-xl font-semibold">
         {mode === 'signIn' ? 'Sign in' : mode === 'register' ? 'Create an account' : 'Reset your password'}
       </h2>
+      {invited && mode !== 'reset' && (
+        <Banner tone="info">
+          You have an invite. Create an account, or sign in if you already have one, and you will go
+          straight into your room.
+        </Banner>
+      )}
       {error && <Banner tone="error">{error}</Banner>}
       {notice && <Banner tone="success">{notice}</Banner>}
 

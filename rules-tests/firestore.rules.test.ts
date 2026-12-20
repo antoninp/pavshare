@@ -61,6 +61,19 @@ const attachment = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
+const DAY = 24 * 60 * 60 * 1000;
+const INVITE = 'invite-code-for-room-a-0001';
+const EXPIRED = 'invite-code-long-gone-00001';
+const ROOM_GONE = 'invite-code-room-removed-01';
+
+const invite = (code: string, over: Record<string, unknown> = {}) => ({
+  code,
+  roomId: 'room-a',
+  createdBy: 'manager',
+  expiresAt: new Date(Date.now() + 7 * DAY),
+  ...over,
+});
+
 async function seed({ claimed = true } = {}) {
   await testEnv.withSecurityRulesDisabled(async (context) => {
     const db = context.firestore();
@@ -78,6 +91,9 @@ async function seed({ claimed = true } = {}) {
     await db.doc('payments/pay-rejected').set(payment({ id: 'pay-rejected', status: 'rejected' }));
     await db.doc('attachments/bill-1').set(attachment({ id: 'bill-1', name: 'bill.pdf', uploadedBy: 'manager' }));
     await db.doc('attachments/bill-1/chunks/0').set({ data: 'AAAA' });
+    await db.doc(`invites/${INVITE}`).set(invite(INVITE));
+    await db.doc(`invites/${EXPIRED}`).set(invite(EXPIRED, { expiresAt: new Date(Date.now() - DAY) }));
+    await db.doc(`invites/${ROOM_GONE}`).set(invite(ROOM_GONE, { roomId: 'room-gone' }));
   });
 }
 
@@ -303,5 +319,57 @@ describe('files', () => {
   it('lets the people who run the bills add and remove files', async () => {
     await assertSucceeds(as('manager').doc('attachments/bill-2').set(attachment({ id: 'bill-2', uploadedBy: 'manager' })));
     await assertSucceeds(as('admin').doc('attachments/bill-1').delete());
+  });
+});
+
+describe('invite links', () => {
+  const fresh = 'invite-code-made-just-now-1';
+
+  it('lets the people who run the bills make, list and stop invite links', async () => {
+    await assertSucceeds(as('manager').doc(`invites/${fresh}`).set(invite(fresh, { roomId: 'room-b' })));
+    await assertSucceeds(as('admin').collection('invites').get());
+    await assertSucceeds(as('manager').doc(`invites/${INVITE}`).delete());
+  });
+
+  it('lets whoever holds a link read that one invite, signed in', async () => {
+    await assertSucceeds(as('stranger').doc(`invites/${INVITE}`).get());
+    await assertSucceeds(as('noProfile').doc(`invites/${INVITE}`).get());
+    await assertFails(as('nobody').doc(`invites/${INVITE}`).get());
+  });
+
+  it('never lets anyone else make, list or stop one', async () => {
+    await assertFails(as('alex').doc(`invites/${fresh}`).set(invite(fresh, { createdBy: 'alex' })));
+    await assertFails(as('stranger').doc(`invites/${fresh}`).set(invite(fresh, { createdBy: 'stranger' })));
+    await assertFails(as('alex').collection('invites').get());
+    await assertFails(as('stranger').collection('invites').get());
+    await assertFails(as('alex').doc(`invites/${INVITE}`).delete());
+    await assertFails(as('stranger').doc(`invites/${INVITE}`).update({ roomId: 'room-b' }));
+  });
+
+  it('never accepts a guessable, long-lived, mislabelled or roomless invite', async () => {
+    const db = as('manager');
+    await assertFails(db.doc('invites/short').set(invite('short')));
+    await assertFails(db.doc(`invites/${fresh}`).set(invite(fresh, { expiresAt: new Date(Date.now() + 30 * DAY) })));
+    await assertFails(db.doc(`invites/${fresh}`).set(invite(fresh, { expiresAt: '2099-01-01' })));
+    await assertFails(db.doc(`invites/${fresh}`).set(invite(fresh, { createdBy: 'admin' })));
+    await assertFails(db.doc(`invites/${fresh}`).set(invite(fresh, { code: INVITE })));
+    await assertFails(db.doc(`invites/${fresh}`).set(invite(fresh, { roomId: 'room-gone' })));
+    await assertFails(db.doc(`invites/${fresh}`).set(invite(fresh, { role: 'manager' })));
+  });
+
+  it("puts a login that is in no room yet into the invite's room", async () => {
+    await assertSucceeds(as('stranger').doc('users/stranger').update({ roomId: 'room-a', inviteId: INVITE }));
+    await assertSucceeds(as('stranger').doc('periods/water-oct').get());
+  });
+
+  it('never lets an invite move someone already in a room, pick another room, or work once it is gone', async () => {
+    const db = as('stranger');
+    await assertFails(as('alex').doc('users/alex').update({ roomId: 'room-a', inviteId: INVITE }));
+    await assertFails(db.doc('users/stranger').update({ roomId: 'room-b', inviteId: INVITE }));
+    await assertFails(db.doc('users/stranger').update({ roomId: 'room-a', inviteId: EXPIRED }));
+    await assertFails(db.doc('users/stranger').update({ roomId: 'room-gone', inviteId: ROOM_GONE }));
+    await assertFails(db.doc('users/stranger').update({ roomId: 'room-a', inviteId: 'invite-code-never-made-0001' }));
+    await assertFails(db.doc('users/stranger').update({ roomId: 'room-a', inviteId: INVITE, role: 'manager' }));
+    await assertFails(db.doc('users/stranger').update({ roomId: 'room-a' }));
   });
 });

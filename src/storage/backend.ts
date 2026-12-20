@@ -5,6 +5,7 @@ import type {
   BillPeriod,
   House,
   HouseholdData,
+  Invite,
   Payment,
   Room,
   Settings,
@@ -47,6 +48,11 @@ export interface Backend {
   saveHouses(houses: House[]): Promise<void>;
   saveUser(user: UserProfile): Promise<void>;
   deleteUser(uid: string): Promise<void>;
+
+  onInvites(listener: (invites: Invite[]) => void): () => void;
+  createInvite(roomId: string): Promise<Invite>;
+  deleteInvite(code: string): Promise<void>;
+  joinWithInvite(code: string): Promise<void>;
 
   addAttachment(periodId: string, file: File, tag?: AttachmentTag): Promise<Attachment>;
   readAttachment(id: string): Promise<Blob>;

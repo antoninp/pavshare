@@ -7,7 +7,7 @@ import { buildLedger, computePeriod, NEAR_ENOUGH_CENTS, type PeriodResult } from
 import { collectorRoomOf as collectorRoomFor, needsCollectorRoom } from '../domain/collector';
 import { firstName } from '../domain/names';
 import { DEFAULT_SETTINGS } from '../domain/seed';
-import type { BillPeriod, HouseholdData } from '../domain/types';
+import type { BillPeriod, HouseholdData, Invite } from '../domain/types';
 import type { AuthState, Backend } from '../storage/backend';
 import { initBackend } from '../storage';
 
@@ -30,6 +30,7 @@ export interface Household {
   backend: Backend | null;
   auth: AuthState;
   data: HouseholdData;
+  invites: Invite[];
   periods: HouseholdData['periods'];
   resultsById: Map<string, PeriodResult>;
   ledgerFor: (roomId: string) => ReturnType<typeof buildLedger>;
@@ -48,6 +49,7 @@ export function useHousehold(): Household {
   const [backend, setBackend] = useState<Backend | null>(null);
   const [auth, setAuth] = useState<AuthState>({ status: 'loading', user: null });
   const [data, setData] = useState<HouseholdData>(EMPTY);
+  const [invites, setInvites] = useState<Invite[]>([]);
   const [adminMode, setAdminMode] = useState(false);
 
   useEffect(() => {
@@ -59,6 +61,7 @@ export function useHousehold(): Household {
       setBackend(instance);
       cleanups.push(instance.onAuth(setAuth));
       cleanups.push(instance.onData((next) => setData({ ...EMPTY, ...next })));
+      cleanups.push(instance.onInvites(setInvites));
     });
 
     return () => {
@@ -142,6 +145,7 @@ export function useHousehold(): Household {
     backend,
     auth: me,
     data: { ...data, rooms },
+    invites,
     periods,
     resultsById,
     ledgerFor,

@@ -4,8 +4,9 @@ import { whereTo } from '../domain/notifications';
 import { heightInto } from './pinned';
 import { siteName } from './siteName';
 import { publicFile } from './publicFile';
+import { forgetInvite, keepInvite, pendingInvite } from './pendingInvite';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
-import { isLocal } from '../storage';
+import { isLocal, type Backend } from '../storage';
 import { SOURCE_CODE_URL } from '../about';
 import { useHousehold, type Household } from './useHousehold';
 import LoginScreen from './components/LoginScreen';
@@ -188,6 +189,32 @@ function AccountSheet({ household, onClose }: { household: Household; onClose: (
   );
 }
 
+function JoinRoom({ backend }: { backend: Backend }) {
+  const [code] = useState(pendingInvite);
+  const [problem, setProblem] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!code) return;
+    backend
+      .joinWithInvite(code)
+      .catch((error: unknown) =>
+        setProblem(error instanceof Error ? error.message : 'That invite link did not work. Ask for a new one.'),
+      )
+      .finally(forgetInvite);
+  }, [backend, code]);
+
+  if (code && !problem) return <Banner tone="info">Putting you in your room…</Banner>;
+  return (
+    <>
+      {problem && <Banner tone="warn">{problem}</Banner>}
+      <Banner tone="info">
+        Your login is not linked to a room yet, so there is nothing to show. Ask whoever runs the
+        bills for an invite link, or to add you under <strong>People</strong>.
+      </Banner>
+    </>
+  );
+}
+
 function capitalise(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
@@ -204,6 +231,14 @@ export default function App() {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [uid]);
+
+  if (route.tab === 'join' && route.id) keepInvite(route.id);
+  useEffect(() => {
+    if (route.tab === 'join') switchTo({ tab: null, id: null });
+  }, [route.tab]);
+  useEffect(() => {
+    if (access.member) forgetInvite();
+  }, [access.member]);
 
   if (!backend || auth.status === 'loading') {
     return (
@@ -236,10 +271,7 @@ export default function App() {
             <p className="truncate text-sm text-ink-500">{auth.user.displayName || auth.user.email}</p>
           </div>
         </div>
-        <Banner tone="info">
-          Your login is not linked to a room yet, so there is nothing to show. Ask whoever runs the
-          bills to add you under <strong>People</strong>, then sign in again.
-        </Banner>
+        <JoinRoom backend={backend} />
         <Button onClick={() => void backend.signOut()}>Sign out</Button>
       </div>
     );

@@ -106,8 +106,16 @@ export interface UserProfile {
   displayName?: string;
   role: Role;
   roomId?: string;
+  inviteId?: string;
   payTo?: string;
   seenAt?: string;
+}
+
+export interface Invite {
+  code: string;
+  roomId: string;
+  createdBy: string;
+  expiresAt: string;
 }
 
 export interface Attachment {
