@@ -6,6 +6,8 @@ import { isLocal, type Backend, type LocalBackend } from '../../storage/backend'
 import { readSnapshotFile } from '../../storage/snapshot';
 import type { HouseholdData } from '../../domain/types';
 import { siteName } from '../siteName';
+import { publicFile } from '../publicFile';
+import { SOURCE_CODE_URL } from '../../about';
 import { ChevronLeftIcon } from './icons';
 import { Banner, Button, Field, formatDate, inputClass } from './primitives';
 
@@ -24,7 +26,7 @@ export default function LoginScreen({
       <div className="mx-auto grid w-full max-w-md gap-6 px-4 pb-10 pt-4 lg:max-w-5xl lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:items-center lg:gap-14 lg:px-8 lg:pt-16">
         <header>
           <img
-            src="/login-picture.jpg"
+            src={publicFile('login-picture.jpg')}
             alt=""
             width={1200}
             height={800}
@@ -181,9 +183,12 @@ function DemoLogin({ backend, data }: { backend: Backend; data: HouseholdData })
   return (
     <div className="space-y-5 rounded-3xl bg-white p-5 text-ink-900 sm:p-6">
       <Banner tone="warn">
-        <strong className="font-semibold">Demo mode.</strong> Everything is saved in this browser
-        only. Housemates cannot see it, and it disappears if you clear your site data. Follow
-        “Set up the free database” in the README to turn on real logins.
+        <strong className="font-semibold">Demo mode.</strong> A made-up household, saved in this
+        browser only: nothing you do here reaches anyone. To run one for your own house, see{' '}
+        <a className="font-semibold underline" href={`${SOURCE_CODE_URL}#run-your-households-own-copy`}>
+          Run your household’s own copy
+        </a>
+        .
       </Banner>
 
       <div>

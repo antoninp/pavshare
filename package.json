@@ -9,6 +9,7 @@
     "dev:demo": "vite --mode demo",
     "dev:sandbox": "vite --mode sandbox",
     "build": "tsc --noEmit && vite build",
+    "build:demo": "tsc --noEmit && vite build --mode demo --base ./ --outDir dist-demo",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

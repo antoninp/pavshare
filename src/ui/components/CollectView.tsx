@@ -6,6 +6,7 @@ import { collectOrder, collectRows, type CollectRow } from '../../domain/collect
 import { landlordOf } from '../../domain/collector';
 import { neighbours } from '../../domain/swipeBetween';
 import { usePinnedBar } from '../pinned';
+import { siteAddress } from '../siteAddress';
 import PinnedBar from './PinnedBar';
 import SwipeBetween, { type SwipeNeighbour } from './SwipeBetween';
 import { billsToMatch, paymentsForParts, type Part } from '../../domain/matchPayment';
@@ -919,7 +920,7 @@ function PaidOnCard({
                   paidTo: settlement.paidTo,
                   amountCents: settlement.amountCents,
                   symbol,
-                  url: window.location.origin,
+                  url: siteAddress(),
                 })}
               />
               {canRemove && (
