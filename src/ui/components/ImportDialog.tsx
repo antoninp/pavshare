@@ -4,10 +4,12 @@ import { useState } from 'react';
 import { daysBetween } from '../../domain/calc';
 import { localDate } from '../../domain/dates';
 import { currencySign, formatMoney, moneyStyle, parseAmount, toDecimal } from '../../domain/money';
-import type { BillPeriod, Charge } from '../../domain/types';
+import type { BillNames, BillPeriod, Charge } from '../../domain/types';
 import { extractText, isImage, isPdf } from '../../import/extractText';
+import { billWordOf, lineNameOf, renamedWord, withBillWord, withLineName } from '../../domain/billNames';
 import {
   parseBill,
+  readerOf,
   suggestPeriod,
   type ParsedBill,
   type PeriodSuggestion,
@@ -23,6 +25,7 @@ interface Draft {
   key: string;
   include: boolean;
   label: string;
+  readAs: string;
   amount: string;
   shared: boolean;
   coversFrom?: string;
@@ -63,6 +66,8 @@ export default function ImportDialog({
   const [keepFile, setKeepFile] = useState(true);
   const [details, setDetails] = useState<PeriodSuggestion | null>(null);
   const [applyDetails, setApplyDetails] = useState(true);
+  const [suggested, setSuggested] = useState<{ label: string; word: string } | null>(null);
+  const [remembered, setRemembered] = useState<Set<string>>(new Set());
 
   const handleFile = async (file: File) => {
     setError(null);
@@ -80,14 +85,21 @@ export default function ImportDialog({
         setProgress(ratio ?? null);
       });
       const parsed = parseBill(extracted.text);
+      const reader = readerOf(parsed);
+      const names = data.settings.billNames;
+      const word = reader ? billWordOf(names, reader.id, reader.billWord) : undefined;
+      const suggestion = suggestPeriod(parsed, locale, word);
       setBill(parsed);
-      setDetails(suggestPeriod(parsed, locale));
+      setDetails(suggestion);
+      setSuggested(word ? { label: suggestion.label, word } : null);
+      setRemembered(new Set());
       setApplyDetails(!period || period.charges.length === 0);
       setDrafts(
         parsed.charges.map((charge, i) => ({
           key: `${i}`,
           include: true,
-          label: charge.label,
+          label: reader ? lineNameOf(names, reader.id, charge.label) : charge.label,
+          readAs: charge.label,
           amount: toDecimal(charge.amountCents),
           shared: charge.suggestShared,
           coversFrom: charge.coversFrom,
@@ -196,6 +208,17 @@ export default function ImportDialog({
       setBusy(false);
     }
   };
+
+  const reader = bill ? readerOf(bill) : undefined;
+  const billNames = data.settings.billNames;
+  const canRemember = !!reader && !!backend && household.access.runBills;
+  const remember = async (key: string, next: BillNames[]) => {
+    await backend?.saveSettings({ ...data.settings, billNames: next });
+    setRemembered((done) => new Set(done).add(key));
+  };
+  const newWord =
+    canRemember && suggested && details ? renamedWord(suggested.label, details.label, suggested.word) : undefined;
+  const wordNow = reader ? billWordOf(billNames, reader.id, reader.billWord) : '';
 
   const selectedTotal = drafts
     .filter((d) => d.include)
@@ -368,6 +391,21 @@ export default function ImportDialog({
                       </Field>
                     </div>
 
+                    {reader && newWord && newWord.toLowerCase() !== wordNow.toLowerCase() ? (
+                      <RememberButton
+                        onClick={() => void remember('bill', withBillWord(billNames, reader.id, newWord, reader.billWord))}
+                      >
+                        Call new {reader.name} bills “{newWord}”
+                      </RememberButton>
+                    ) : (
+                      reader &&
+                      remembered.has('bill') && (
+                        <Remembered>
+                          New {reader.name} bills will be called “{wordNow}”.
+                        </Remembered>
+                      )
+                    )}
+
                     {clash && (
                       <div className="mt-3">
                         <Banner tone="warn">
@@ -416,6 +454,28 @@ export default function ImportDialog({
                       </Field>
                     </div>
                   </div>
+
+                  {reader && canRemember && draft.label.trim() &&
+                  draft.label.trim().toLowerCase() !== lineNameOf(billNames, reader.id, draft.readAs).toLowerCase() ? (
+                    <div className="pl-7">
+                      <RememberButton
+                        onClick={() =>
+                          void remember(draft.key, withLineName(billNames, reader.id, draft.readAs, draft.label.trim()))
+                        }
+                      >
+                        Call it “{draft.label.trim()}” on new {reader.name} bills
+                      </RememberButton>
+                    </div>
+                  ) : (
+                    reader &&
+                    remembered.has(draft.key) && (
+                      <div className="pl-7">
+                        <Remembered>
+                          New {reader.name} bills will say “{lineNameOf(billNames, reader.id, draft.readAs)}”.
+                        </Remembered>
+                      </div>
+                    )
+                  )}
 
                   <div className="mt-2 flex flex-wrap items-center gap-2 pl-7">
                     <button
@@ -498,4 +558,20 @@ export default function ImportDialog({
       </div>
     </Sheet>
   );
+}
+
+function RememberButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className="mt-2 text-left text-sm font-medium text-ink-600 underline-offset-2 hover:text-ink-900 hover:underline"
+    >
+      {children}
+    </button>
+  );
+}
+
+function Remembered({ children }: { children: React.ReactNode }) {
+  return <p className="mt-2 text-sm text-ink-500">{children}</p>;
 }

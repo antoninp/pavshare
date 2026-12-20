@@ -12,7 +12,9 @@ import {
 
 export const watercare: BillReader = {
   id: 'watercare',
+  name: 'Watercare',
   billWord: 'Water',
+  lines: ['Water'],
   recognises: (text) => /watercare/i.test(text),
   read: parseWatercare,
 };

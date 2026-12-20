@@ -1,7 +1,7 @@
 /** What the household actually spends. */
 
 import { computePeriod } from './calc';
-import type { BillPeriod, Payment, Room } from './types';
+import type { BillPeriod, LineName, Payment, Room } from './types';
 
 export const MAX_CATEGORIES = 4;
 export const OTHER_LABEL = 'Other';
@@ -59,15 +59,25 @@ export interface Summary {
 
 export type Measure = 'house' | 'person' | 'room';
 
-export function categoryOf(label: string): string {
-  const base = label
+export function categoryOf(label: string, renames: readonly LineName[] = []): string {
+  const base = baseOf(label);
+  const renamed = renames.find((r) => baseOf(r.from).toLowerCase() === base.toLowerCase());
+  return (renamed ? baseOf(renamed.to) : base) || 'Unnamed charge';
+}
+
+function baseOf(label: string): string {
+  return label
     .replace(/\s*\([^)]*\)\s*$/, '')
     .replace(/\s+instal{1,2}ments?$/i, '')
     .trim();
-  return base || 'Unnamed charge';
 }
 
-export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payment[]): Stats {
+export function buildStats(
+  periods: BillPeriod[],
+  rooms: Room[],
+  payments: Payment[],
+  renames: readonly LineName[] = [],
+): Stats {
   const days = new Map<string, Map<string, DayCell>>();
   const names = new Map<string, string>();
   const totals = new Map<string, number>();
@@ -83,7 +93,7 @@ export function buildStats(periods: BillPeriod[], rooms: Room[], payments: Payme
       if (window.length === 0) window = eachDay(period.startDate, period.endDate);
       if (window.length === 0) continue;
 
-      const label = categoryOf(charge.label);
+      const label = categoryOf(charge.label, renames);
       const key = label.toLowerCase();
       if (!names.has(key)) names.set(key, label);
       totals.set(key, (totals.get(key) ?? 0) + charge.amountCents);
@@ -421,9 +431,10 @@ export function buildBills(
   payments: Payment[],
   categories: string[],
   inHouse?: Set<string> | null,
+  renames: readonly LineName[] = [],
 ): BillSpend[] {
   const slotOf = (label: string) => {
-    const key = categoryOf(label).toLowerCase();
+    const key = categoryOf(label, renames).toLowerCase();
     const found = categories.findIndex((c) => c.toLowerCase() === key);
     return found >= 0 ? found : categories.indexOf(OTHER_LABEL);
   };
@@ -436,7 +447,7 @@ export function buildBills(
       let biggest: { cents: number; source?: string; category: string } | null = null;
       for (const { charge, shares } of result.charges) {
         if (!biggest || charge.amountCents > biggest.cents) {
-          biggest = { cents: charge.amountCents, source: charge.source, category: categoryOf(charge.label) };
+          biggest = { cents: charge.amountCents, source: charge.source, category: categoryOf(charge.label, renames) };
         }
         const slot = slotOf(charge.label);
         if (slot < 0) continue;

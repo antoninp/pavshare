@@ -13,7 +13,9 @@ import { parseAmount } from '../../domain/money';
 
 export const waterStatement: BillReader = {
   id: 'water-statement',
+  name: 'Water statement',
   billWord: 'Water',
+  lines: ['Water'],
   recognises: (text) => /wastewater|tenancy\s+invoice|property\s+services/i.test(text),
   read: parseWaterStatement,
 };
