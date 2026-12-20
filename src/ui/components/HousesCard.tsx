@@ -141,7 +141,7 @@ function HouseSheet({
           hint={
             name.trim() && problem
               ? problem
-              : 'Shown as "House B", and in messages to the group chat.'
+              : `Shown as "House ${name.trim() || 'B'}", and in messages to the group chat.`
           }
         >
           <input
