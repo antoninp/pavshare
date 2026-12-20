@@ -1,0 +1,8 @@
+{
+  "apiKey": "",
+  "authDomain": "your-project.firebaseapp.com",
+  "projectId": "your-project",
+  "appId": "",
+  "storageBucket": "your-project.firebasestorage.app",
+  "messagingSenderId": ""
+}

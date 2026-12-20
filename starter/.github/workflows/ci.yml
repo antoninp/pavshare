@@ -1,0 +1,39 @@
+# Tests and builds the pinned Pavshare with the household's own files on every pull request.
+name: CI
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      PAVSHARE_SITE: ${{ github.workspace }}/household
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          submodules: true
+
+      - name: Find the project
+        run: echo "PROJECT=$(node -p "require('../household/firebase.config.json').projectId")" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 26
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+
+      - name: Check the build uses the household's project
+        run: grep -rqF "\"$PROJECT\"" dist/assets || { echo "::error::The build does not use $PROJECT. Check household/firebase.config.json."; exit 1; }
