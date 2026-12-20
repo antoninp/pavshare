@@ -5,6 +5,7 @@ import { localDateOf } from '../../domain/dates';
 import { isLocal, type Backend, type LocalBackend } from '../../storage/backend';
 import { readSnapshotFile } from '../../storage/snapshot';
 import type { HouseholdData } from '../../domain/types';
+import { siteName } from '../siteName';
 import { ChevronLeftIcon } from './icons';
 import { Banner, Button, Field, formatDate, inputClass } from './primitives';
 
@@ -30,7 +31,7 @@ export default function LoginScreen({
             className="-mx-4 block w-[calc(100%+2rem)] max-w-none lg:mx-0 lg:w-full"
           />
           <h1 className="mt-2 text-[32px] font-bold leading-[1.1] tracking-tight text-wall lg:text-5xl">
-            {data.settings.householdName || 'Pavshare'}
+            {data.settings.householdName || siteName()}
           </h1>
           <p className="mt-2 text-base text-glass">Utility bills, split and settled.</p>
         </header>

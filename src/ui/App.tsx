@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { closeInTab, openInTab, switchTo, useRoute } from './history';
 import { whereTo } from '../domain/notifications';
 import { heightInto } from './pinned';
+import { siteName } from './siteName';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
 import { isLocal } from '../storage';
 import { SOURCE_CODE_URL } from '../about';
@@ -332,7 +333,7 @@ export default function App() {
               </h1>
               <div className="hidden min-w-0 sm:block">
                 <h1 className="truncate text-[17px] font-semibold leading-tight text-wall">
-                  {data.settings.householdName || 'Pavshare'}
+                  {data.settings.householdName || siteName()}
                 </h1>
                 <p className="flex items-center gap-1.5 text-xs text-glass">
                   <span className="truncate">
