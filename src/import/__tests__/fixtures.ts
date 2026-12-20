@@ -53,10 +53,10 @@ BROADBAND TOTAL   $111.00
 Page 2 of 3
 OTHER CHARGES AND CREDITS
 DATE   DESCRIPTION   AMOUNT   GST   TOTAL
-07 Aug 26   Router (Balance to be
+07 Aug 26   eero device (Balance to be
 charged=45.00)
 $5.00   -   $5.00
-07 Aug 26   Router (Balance to be
+07 Aug 26   eero device (Balance to be
 charged=45.00)
 $5.00   -   $5.00
 OTHER CHARGES AND CREDITS TOTAL   $10.00
@@ -294,9 +294,9 @@ BROADBAND TOTAL $11.00
 Ss) Page 2 of 3
 <P OTHER CHARGES AND CREDITS
 DATE ~~ DESCRIPTION AMOUNT GST TOTAL
-09 Jul 26  Router (Balance to be $5.00 $5.00
+09 Jul 26  eero device (Balance to be $5.00 $5.00
 charged =50.00})
-09 Jul 26  Router (Balance to be $500 $5.00
+09 Jul 26  eero device (Balance to be $500 $5.00
 charged=50.00)
 OTHER CHARGES AND CREDITS TOTAL $10.00`;
 
@@ -339,7 +339,7 @@ cH Page 2of3
 i Ld Fage cots
 © ‘OTHER CHARGES AND CREDITS
 DATE DESCRIPTION AMOUNT GST TOTAL
-09 Jul 26 Router (Balance to be $5.00 - $5.00
+09 Jul 26 eero device (Balance to be $5.00 - $5.00
 charged=50.00)
-09 Jul 26  Router (Balance to be $5.00 - $5.00
+09 Jul 26  eero device (Balance to be $5.00 - $5.00
 charged=50.00)`;

@@ -17,7 +17,7 @@ export const CATEGORY_COLORS: Array<{ match: RegExp; color: string }> = [
   { match: /electric|power/i, color: '#eda100' },
   { match: /water/i, color: '#2a78d6' },
   { match: /broadband|internet|fibre|wi-?fi/i, color: '#1baf7a' },
-  { match: /router|router|modem/i, color: '#4a3aa7' },
+  { match: /eero|router|modem/i, color: '#4a3aa7' },
   { match: /late\s*payment|\bfees?\b|penalt/i, color: '#eb6834' },
 ];
 

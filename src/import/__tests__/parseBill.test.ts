@@ -53,16 +53,16 @@ describe('Mercury power bill', () => {
     expect(bill.charges.map((c) => c.label)).toEqual([
       'Electricity',
       'Broadband',
-      'Router',
+      'eero device',
     ]);
     expect(bill.charges.map((c) => c.amountCents)).toEqual([88_802, 11_100, 1_000]);
   });
 
   it('keeps electricity to house A and shares the rest with B', () => {
-    const [electricity, broadband, router] = bill.charges;
+    const [electricity, broadband, eero] = bill.charges;
     expect(electricity!.suggestShared).toBe(false);
     expect(broadband!.suggestShared).toBe(true);
-    expect(router!.suggestShared).toBe(true);
+    expect(eero!.suggestShared).toBe(true);
   });
 
   it('picks up the different window each line covers', () => {
@@ -108,7 +108,7 @@ describe('Mercury bill as a screenshot', () => {
     expect(bill.charges.map((c) => c.label)).toEqual([
       'Electricity',
       'Broadband',
-      'Router',
+      'eero device',
       'Late payment fee',
     ]);
     expect(bill.charges.map((c) => c.amountCents)).toEqual([78_353, 11_100, 1_000, 800]);
@@ -131,7 +131,7 @@ describe('Mercury bill as a screenshot', () => {
   });
 
   it('names the period from the window, since page 1 is not in shot', () => {
-    expect(suggestPeriod(bill).label).toBe('Power June 2026');
+    expect(suggestPeriod(bill).label).toBe('Mercury June 2026');
   });
 });
 
@@ -144,14 +144,14 @@ describe('Mercury bill as a small forwarded screenshot', () => {
     expect(july.charges.map((c) => c.label)).toEqual([
       'Electricity',
       'Broadband',
-      'Router',
+      'eero device',
     ]);
     expect(july.charges.map((c) => c.amountCents)).toEqual([81_614, 11_100, 1_000]);
     expect(july.charges[0]!.coversFrom).toBe('2026-06-09');
     expect(july.charges[0]!.coversTo).toBe('2026-07-07');
     expect(july.charges[1]!.coversFrom).toBe('2026-07-01');
     expect(july.charges[1]!.coversTo).toBe('2026-07-31');
-    expect(suggestPeriod(july).label).toBe('Power July 2026');
+    expect(suggestPeriod(july).label).toBe('Mercury July 2026');
   });
 
   it('does not take the opening balance summary for a charge', () => {
@@ -169,7 +169,7 @@ describe('Mercury bill as a small forwarded screenshot', () => {
   });
 
   it('adds up the other charges row by row when their total is missing', () => {
-    expect(faint.charges[2]).toMatchObject({ label: 'Router', amountCents: 1_000 });
+    expect(faint.charges[2]).toMatchObject({ label: 'eero device', amountCents: 1_000 });
     expect(faint.notes.join(' ')).toContain('rows above it have been added up');
   });
 
@@ -202,19 +202,19 @@ ${otherCharges}
 OTHER CHARGES AND CREDITS TOTAL $18.00`;
 
   it('finds a total that landed on the line below its label', () => {
-    const bill = parseBill(roughed('10 Jun 26 Router $5.00 - $5.00'));
+    const bill = parseBill(roughed('10 Jun 26 eero device $5.00 - $5.00'));
     expect(bill.charges[0]!.label).toBe('Electricity');
     expect(bill.charges[0]!.amountCents).toBe(78_353);
   });
 
   it('reads an S where the dollar sign should be', () => {
-    const bill = parseBill(roughed('10 Jun 26 Router $5.00 - $5.00'));
+    const bill = parseBill(roughed('10 Jun 26 eero device $5.00 - $5.00'));
     expect(bill.charges[1]!.amountCents).toBe(11_100);
   });
 
-  it('still knows the router instalments when the word itself is mangled', () => {
+  it('still knows the eero instalments when the word itself is mangled', () => {
     const bill = parseBill(roughed('10 Jun 26 eeto devlce (Balance to be charged=55.00) $5.00'));
-    expect(bill.charges.map((c) => c.label)).toContain('Router');
+    expect(bill.charges.map((c) => c.label)).toContain('eero device');
   });
 });
 
@@ -369,7 +369,7 @@ describe('unrecognised bills', () => {
 describe('the period a bill belongs to', () => {
   it('names a Mercury bill by its invoice month and dates it by the power window', () => {
     const suggestion = suggestPeriod(parseBill(MERCURY_BILL));
-    expect(suggestion.label).toBe('Power August 2026');
+    expect(suggestion.label).toBe('Mercury August 2026');
     expect(suggestion.startDate).toBe('2026-07-08');
     expect(suggestion.endDate).toBe('2026-08-05');
     expect(suggestion.daysInPeriod).toBe(29);
