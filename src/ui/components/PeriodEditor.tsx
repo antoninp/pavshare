@@ -9,6 +9,7 @@ import { formatMoney, moneyStyle, parseAmount, toDecimal } from '../../domain/mo
 import type { Attachment, BillPeriod, Charge } from '../../domain/types';
 import { newId } from '../../storage';
 import { billFileName, humanSize } from '../../storage/fileChunks';
+import { siteAddress } from '../siteAddress';
 import type { Household } from '../useHousehold';
 import ChargeEditor from './ChargeEditor';
 import FilePreview from './FilePreview';
@@ -151,7 +152,7 @@ export default function PeriodEditor({
             totalCents: result.collectibleCents,
             due: period.dueDate ? formatDate(period.dueDate, data.settings.locale) : undefined,
             symbol,
-            url: window.location.origin,
+            url: siteAddress(),
           })}
           onClose={() => setSharing(false)}
         />

@@ -42,14 +42,17 @@ All of this is covered by tests: `npm test`.
 
 ## Try it
 
+**<https://antoninp.github.io/pavshare/>** opens a made-up household in your
+browser only, with one-click sign-in as the admin, a manager or any room.
+Nothing in it is real, and nothing leaves the browser: add a bill, record a
+payment, and Settings → Reset demo data starts it again.
+
+The same demo runs from a copy of the code:
+
 ```bash
 npm install
 npm run dev:demo
 ```
-
-`dev:demo` opens a made-up household in your browser only, with one-click
-sign-in as the admin, a manager or any room. Nothing in it is real, and nothing
-leaves the browser.
 
 ---
 

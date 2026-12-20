@@ -3,6 +3,7 @@ import { closeInTab, openInTab, switchTo, useRoute } from './history';
 import { whereTo } from '../domain/notifications';
 import { heightInto } from './pinned';
 import { siteName } from './siteName';
+import { publicFile } from './publicFile';
 import { setThemeChoice, themeChoice, type ThemeChoice } from './theme';
 import { isLocal } from '../storage';
 import { SOURCE_CODE_URL } from '../about';
@@ -208,7 +209,7 @@ export default function App() {
     return (
       <div className="flex min-h-full items-center justify-center bg-night">
         <img
-          src="/icon-192.png"
+          src={publicFile('icon-192.png')}
           alt="Loading"
           width={72}
           height={72}
@@ -229,7 +230,7 @@ export default function App() {
         style={{ paddingTop: 'calc(var(--sat) + 1.5rem)', paddingBottom: 'calc(var(--sab) + 1.5rem)' }}
       >
         <div className="flex items-center gap-3">
-          <img src="/icon-192.png" alt="" width={48} height={48} className="size-12 rounded-xl" />
+          <img src={publicFile('icon-192.png')} alt="" width={48} height={48} className="size-12 rounded-xl" />
           <div className="min-w-0">
             <h1 className="text-xl font-semibold text-ink-900">You're signed in</h1>
             <p className="truncate text-sm text-ink-500">{auth.user.displayName || auth.user.email}</p>
@@ -317,7 +318,7 @@ export default function App() {
           <div className="flex items-center justify-between gap-3 pb-2.5">
             <div className="flex min-w-0 items-center gap-3">
               <img
-                src="/icon-192.png"
+                src={publicFile('icon-192.png')}
                 alt=""
                 width={36}
                 height={36}
