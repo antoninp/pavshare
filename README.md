@@ -396,6 +396,9 @@ is not linked to a room under People.
 **Sign-in fails on your own domain.** Add the domain under Firebase →
 Authentication → Settings → Authorised domains.
 
+**You found a security problem.** Report it privately, as
+[`SECURITY.md`](./SECURITY.md) says, not in a public issue.
+
 ## Licence
 
 Pavshare is copyright (C) 2026 Antonin ([github.com/antoninp](https://github.com/antoninp)).
