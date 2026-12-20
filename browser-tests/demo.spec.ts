@@ -159,6 +159,7 @@ test.describe('the admin', () => {
     await expect(dialog.getByText('There is a house B already.')).toBeVisible();
     await expect(dialog.getByRole('button', { name: 'Save' })).toBeDisabled();
     await dialog.getByLabel('Name').fill('Granny flat');
+    await expect(dialog.getByText('Shown as "House Granny flat", and in messages to the group chat.')).toBeVisible();
     await fitsTheScreen(page, 'A new house');
     await dialog.getByRole('button', { name: 'Save' }).click();
     await expect(houses.getByRole('button', { name: /House Granny flat\s*0 rooms, 0 bills/ })).toBeVisible();
